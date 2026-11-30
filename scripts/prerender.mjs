@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderBlogContent } from './blog-content.mjs';
 import { loadSeasonContent, seasonPages } from './season-pages.mjs';
-import { writeLegacyRoutes } from './public-redirects.mjs';
+import { sharedPostHead, writeLegacyRoutes } from './public-redirects.mjs';
 import { renderSitemap } from './sitemap.mjs';
 import { frostPage, homeGuideLinksMarkup, loadSowingGuideLib, relatedSatiderMarkup, satiderPages, writeZoneCalendars } from './sowing-guide-pages.mjs';
 import {
@@ -210,17 +210,21 @@ async function loadViteShell(dist) {
 export async function prerenderDist(dist = join(root, 'dist')) {
   const template = await loadViteShell(dist);
   const staticPages = staticPagesForYear();
+  const [guideLib, season] = await Promise.all([loadSowingGuideLib(), loadSeasonContent()]);
+  const oldShareLinks = sharedPostHead(season.BLOG_DESTINATIONS);
 
   async function writePage(page) {
     const output = routeOutput(dist, page.route);
-    const html = renderPage(template, page);
+    const pageHtml = renderPage(template, page);
+    // Unknown archived tags can also arrive via the production host's homepage fallback.
+    const handlesSharedPost = page.route === '/' || page.route === '/blogg' || page.route.startsWith('/blogg/tagg/');
+    const html = handlesSharedPost ? pageHtml.replace('</head>', () => oldShareLinks + '</head>') : pageHtml;
     if (page.route !== '/') assertUniqueFirstByte(html, page);
     await mkdir(dirname(output), { recursive: true });
     await writeFile(output, html, 'utf8');
     return output;
   }
 
-  const [guideLib, season] = await Promise.all([loadSowingGuideLib(), loadSeasonContent()]);
   const home = staticPages.find((page) => page.route === '/');
   if (home) home.contentHtml = homeGuideLinksMarkup(guideLib, home.description);
   const { pages: cmsPages, published } = await loadDynamicPages(guideLib, season);

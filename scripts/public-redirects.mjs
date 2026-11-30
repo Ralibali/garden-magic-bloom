@@ -1,9 +1,28 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { MONTH_SLUGS, escapeHtml } from './prerender-lib.mjs';
+import { sharedPostQuery } from '../src/lib/sharedPostQuery.mjs';
 
 const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url)));
 const ORIGIN = 'https://odlingsdagboken.com';
+
+export function sharedPostHead(destinations) {
+  const routes = JSON.stringify(destinations).replaceAll('<', '\\u003c');
+  return `<script id="od-shared-post">
+if (location.search && /^\\/blogg(?:\\/tagg\\/[^/]+)?\\/?$/.test(location.pathname)) {
+  const routes = ${routes};
+  const target = (${sharedPostQuery.toString()})(location.search, slug =>
+    Object.prototype.hasOwnProperty.call(routes, slug) ? routes[slug] : '/blogg/' + encodeURIComponent(slug));
+  if (target) {
+    const next = new URL(target, location.origin);
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) canonical.href = ${JSON.stringify(ORIGIN)} + next.pathname;
+    next.hash = location.hash;
+    location.replace(next.href);
+  }
+}
+</script>`;
+}
 
 export async function writeLegacyRoutes(dist, guide, season) {
   const paths = new Map(config.redirects.filter(rule => !rule.source.includes(':')).map(rule => [rule.source, rule.destination]));

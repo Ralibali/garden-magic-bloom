@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { loadSeasonContent, seasonPages } from '../../scripts/season-pages.mjs';
 import { renderPage } from '../../scripts/prerender-lib.mjs';
 import { renderSitemap } from '../../scripts/sitemap.mjs';
+import { sharedPostHead } from '../../scripts/public-redirects.mjs';
 import { legacyBlogTarget } from '@/lib/legacyBlog';
 import { publicArticle } from '@/lib/seasonArticles';
 import blogMiddleware from '../../middleware';
@@ -58,5 +60,19 @@ describe('public SEO destinations', async () => {
     expect(blogMiddleware(new Request(url)).headers.get('location')).toBeNull();
     const article = publicArticle({ slug: 'artikel', title: 'Artikel', content: '<a href="/blogg?post=odla-gurka&amp;utm_source=brev#skord">Gurka</a>' });
     expect(article.content).toBe('<a href="/vaxter/gurka?utm_source=brev#skord">Gurka</a>');
+  });
+
+  it('updates the canonical and opens the article on hosts serving static tag HTML', () => {
+    const script = new JSDOM(sharedPostHead(BLOG_DESTINATIONS)).window.document.querySelector('script')!.textContent!;
+    const origin = 'https://odlingsdagboken.com';
+    for (const [slug, expected] of Object.entries(BLOG_DESTINATIONS)) {
+      const canonical = { href: origin + '/blogg/tagg/störbönor' };
+      let next: string | undefined;
+      const location = { pathname: '/blogg/tagg/st%C3%B6rb%C3%B6nor', search: '?post=' + slug + '&utm_source=brev',
+        origin, hash: '#guide', replace: (url: string) => { next = url; } };
+      runInNewContext(script, { document: { querySelector: () => canonical }, location, URL, URLSearchParams });
+      expect(canonical.href).toBe(origin + expected);
+      expect(next).toBe(origin + expected + '?utm_source=brev#guide');
+    }
   });
 });
