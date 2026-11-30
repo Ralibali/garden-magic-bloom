@@ -31,7 +31,7 @@ const TABLE_BY_TYPE: Record<SeoType, "seo_plants" | "seo_months" | "seo_zones"> 
 const PUBLIC_PATH_BY_TYPE: Record<SeoType, string> = {
   plant: "/vaxter",
   month: "/odlingskalender",
-  zone: "/zoner",
+  zone: "/odlingszon",
 };
 
 async function generateOne(payload: { type: SeoType; name?: string; monthNumber?: number; zoneNumber?: number }) {
@@ -48,12 +48,12 @@ export default function SeoContentManager() {
     try {
       const tables = ["seo_plants", "seo_months", "seo_zones"] as const;
       const prefixByTable: Record<string, string> = {
-        seo_plants: "/vaxter/", seo_months: "/odlingskalender/", seo_zones: "/zoner/",
+        seo_plants: "/vaxter/", seo_months: "/odlingskalender/", seo_zones: "/odlingszon/",
       };
       const paths: string[] = [];
       for (const t of tables) {
         const { data } = await supabase.from(t).select("slug").eq("published", true);
-        (data || []).forEach((r: any) => paths.push(prefixByTable[t] + r.slug));
+        (data || []).forEach((r: any) => paths.push(prefixByTable[t] + (t === 'seo_zones' ? r.slug.replace(/^zon-/, '') : r.slug)));
       }
       if (!paths.length) { toast.info("Inga publicerade sidor att pinga."); return; }
       const { error } = await supabase.functions.invoke("indexnow-ping", { body: { paths } });
@@ -534,7 +534,7 @@ function SeoRow({
                 {existing.published ? "Avpublicera" : "Publicera"}
               </Button>
               <a
-                href={`${PUBLIC_PATH_BY_TYPE[type]}/${slug}`}
+                href={`${PUBLIC_PATH_BY_TYPE[type]}/${type === 'zone' ? slug.replace(/^zon-/, '') : slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-border hover:bg-muted"
@@ -708,7 +708,7 @@ function ReviewDialog({ type, id, title }: { type: SeoType; id: string; title: s
 
             {/* Preview link */}
             <a
-              href={`${PUBLIC_PATH_BY_TYPE[type]}/${draft.slug}`}
+              href={`${PUBLIC_PATH_BY_TYPE[type]}/${type === 'zone' ? draft.slug.replace(/^zon-/, '') : draft.slug}`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"

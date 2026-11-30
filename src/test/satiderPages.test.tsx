@@ -10,13 +10,14 @@ vi.mock('@/hooks/useAuth', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock('@/lib/analytics', () => ({ trackEvent: () => {} }));
+vi.mock('@/components/PublicEmailCapture', () => ({ default: () => null }));
 vi.mock('@/hooks/useSeo', () => ({ Seo: () => null }));
 vi.mock('@/hooks/usePublishedSeoSlugs', () => ({
   usePublishedSeoSlugs: () => ({ data: { plants: [{ slug: 'tomat', name: 'Tomat' }], zones: [{ slug: 'zon-3', zone_number: 3 }] } }),
 }));
 
 import SatiderCrop from '@/pages/SatiderCrop';
-import SatiderIndex from '@/pages/SatiderIndex';
+import Sakalender from '@/pages/Sakalender';
 import SistaFrost from '@/pages/SistaFrost';
 import RelatedSowingTimes from '@/components/RelatedSowingTimes';
 import { destinationFromSearch, navigationForIntent } from '@/lib/productIntent';
@@ -32,8 +33,8 @@ function show(path: string) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/satider" element={<SatiderIndex />} />
-          <Route path="/satider/:slug" element={<SatiderCrop />} />
+          <Route path="/sakalender" element={<Sakalender />} />
+          <Route path="/sakalender/:slug" element={<SatiderCrop />} />
           <Route path="/sista-frost" element={<SistaFrost />} />
           <Route path="/blogg/test" element={<RelatedSowingTimes text="Så lyckas du med tomater och vitlök" />} />
           <Route path="*" element={<Where />} />
@@ -46,21 +47,21 @@ function show(path: string) {
 beforeEach(() => { localStorage.clear(); auth.isAuthenticated = false; });
 afterEach(cleanup);
 
-describe('/satider/:gröda', () => {
+describe('/sakalender/:gröda', () => {
   it('visar svaret, tabellen för alla zoner och länkar vidare', () => {
-    show('/satider/tomat');
+    show('/sakalender/tomat');
     expect(screen.getByRole('heading', { level: 1, name: 'När ska man så tomater?' })).toBeInTheDocument();
     expect(screen.getByTestId('quick-answer')).toHaveTextContent('förodlar du tomater inomhus vecka');
     const table = screen.getByRole('table');
     expect(within(table).getAllByRole('row')).toHaveLength(9);
-    expect(within(table).getByRole('link', { name: 'Zon 3' })).toHaveAttribute('href', '/zoner/zon-3');
+    expect(within(table).getByRole('link', { name: 'Zon 3' })).toHaveAttribute('href', '/odlingszon/3');
     expect(screen.getByRole('link', { name: 'Odla tomat – hela odlingsguiden' })).toHaveAttribute('href', '/vaxter/tomat');
     expect(screen.getByRole('link', { name: 'Odlingskalender för mars' })).toHaveAttribute('href', '/odlingskalender/mars');
     expect(screen.getByText('Hur långt före sista frost ska man förodla tomater?')).toBeInTheDocument();
   });
 
   it('markerar besökarens zon och kommer ihåg valet', () => {
-    show('/satider/tomat');
+    show('/sakalender/tomat');
     fireEvent.click(screen.getByRole('button', { name: '5' }));
     expect(localStorage.getItem('odlingszon')).toBe('5');
     const rows = within(screen.getByRole('table')).getAllByRole('row');
@@ -69,7 +70,7 @@ describe('/satider/:gröda', () => {
   });
 
   it('skickar nya besökare via registreringen till kalenderns planerare', () => {
-    show('/satider/morot');
+    show('/sakalender/morot');
     const cta = screen.getByRole('link', { name: /Planera morötter i min kalender/ });
     const href = new URL(cta.getAttribute('href')!, 'https://odlingsdagboken.com');
     expect(href.pathname).toBe('/login');
@@ -80,22 +81,22 @@ describe('/satider/:gröda', () => {
 
   it('tar inloggade direkt till planeraren med grödan förvald', () => {
     auth.isAuthenticated = true;
-    show('/satider/morot');
+    show('/sakalender/morot');
     fireEvent.click(screen.getByRole('link', { name: /Planera morötter i min kalender/ }));
     expect(screen.getByTestId('where')).toHaveTextContent('/app/calendar{"planCrops":["Morot"],"zone":3}');
   });
 
   it('visar en hjälpsam 404 för okända grödor', () => {
-    show('/satider/fikon');
+    show('/sakalender/fikon');
     expect(screen.getByText('Grödan finns inte i såtiderna')).toBeInTheDocument();
   });
 });
 
-describe('/satider', () => {
+describe('/sakalender', () => {
   it('listar alla grödor per kategori med länkar', () => {
-    show('/satider');
-    expect(screen.getByRole('heading', { level: 1, name: /När ska man så\? Såtider för 44 grödor/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Såtider för tomat/ })).toHaveAttribute('href', '/satider/tomat');
+    show('/sakalender');
+    expect(screen.getByRole('heading', { level: 1, name: /Såkalender \d{4} för din odlingszon/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Såtider för tomat/ })).toHaveAttribute('href', '/sakalender/tomat');
     expect(screen.getByRole('heading', { level: 2, name: 'Bär' })).toBeInTheDocument();
   });
 });
@@ -119,8 +120,8 @@ describe('/sista-frost', () => {
     expect(screen.getByRole('heading', { level: 1, name: /När är sista frosten/ })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Ort'), { target: { value: 'umeå' } });
     const status = screen.getByRole('status');
-    expect(status).toHaveTextContent('Umeå ligger i odlingszon 6');
-    expect(status).toHaveTextContent('Sista frost normalt: vecka 23');
+    expect(status).toHaveTextContent('För Umeå visar kalendern zon 6 som riktvärde');
+    expect(status).toHaveTextContent('Riktvärde för sista vårfrost: vecka 23');
     fireEvent.click(screen.getByRole('button', { name: 'Spara zon 6 som min zon på sajten' }));
     expect(localStorage.getItem('odlingszon')).toBe('6');
     const alert = new URL(screen.getByRole('link', { name: /Slå på frostvarning/ }).getAttribute('href')!, 'https://x.se');
@@ -137,7 +138,7 @@ describe('/sista-frost', () => {
 describe('såtidsrutan i bloggartiklar', () => {
   it('länkar till grödorna artikeln handlar om, med rätt verb', () => {
     show('/blogg/test');
-    expect(screen.getByRole('link', { name: 'När ska man så tomater?' })).toHaveAttribute('href', '/satider/tomat');
-    expect(screen.getByRole('link', { name: 'När ska man sätta vitlök?' })).toHaveAttribute('href', '/satider/vitlok');
+    expect(screen.getByRole('link', { name: 'När ska man så tomater?' })).toHaveAttribute('href', '/sakalender/tomat');
+    expect(screen.getByRole('link', { name: 'När ska man sätta vitlök?' })).toHaveAttribute('href', '/sakalender/vitlok');
   });
 });

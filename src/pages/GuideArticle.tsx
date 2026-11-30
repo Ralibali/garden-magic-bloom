@@ -1,3 +1,6 @@
+import { readPrerenderBoot } from '@/lib/prerenderBoot';
+import { Navigate, useLocation } from 'react-router-dom';
+import { blogDestination } from '../../supabase/functions/_shared/publicSeoRoutes';
 import ContentToc from '@/components/ContentToc';
 import React, { useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -122,9 +125,21 @@ function renderContent(
 }
 
 export default function GuideArticle() {
+  const { slug = '' } = useParams();
+  const location = useLocation();
+  const target = blogDestination(slug);
+  if (target !== `/blogg/${encodeURIComponent(slug)}`) return <Navigate replace to={target + location.search + location.hash} />;
+  return <PublishedArticle />;
+}
+
+function PublishedArticle() {
   const { slug } = useParams<{ slug: string }>();
 
-  const { data: post, isLoading, isError } = useQuery({
+  const boot = readPrerenderBoot();
+  const seed = boot?.article?.slug === slug ? boot.article : undefined;
+  const { data: post, isLoading, error } = useQuery({
+    initialData: seed,
+    initialDataUpdatedAt: 0,
     queryKey: ['blog-post', slug],
     queryFn: () => loadPublicBlogPost(slug!),
     retry: 1,
@@ -164,7 +179,7 @@ export default function GuideArticle() {
   const seoImage = post?.cover_image_url || '/blog-images/spring-garden.jpg';
 
   const rawHtml = useMemo(
-    () => post ? renderContent(post.content, allPosts.filter(p => p.slug !== slug).map(p => ({ title: p.title, slug: p.slug })), glossary) : '',
+    () => post ? renderContent(post.content, allPosts.filter(p => p.slug !== slug).map(p => ({ title: p.title, slug: p.slug })), glossary) + post.appendixHtml : '',
     [post, allPosts, slug, glossary],
   );
   const headings = useMemo(() => extractHeadings(rawHtml), [rawHtml]);
@@ -191,7 +206,7 @@ export default function GuideArticle() {
       </PublicLayout>
     );
   }
-  if (isError || !post) {
+  if (!post || (error && 'code' in error && error.code === 'PGRST116')) {
     return (
       <PublicLayout>
         <PublicNotFound path={`/blogg/${slug || ''}`} title="Artikeln hittades inte" description="Artikeln finns inte eller är inte längre publicerad." backTo="/blogg" backLabel="Tillbaka till bloggen" />

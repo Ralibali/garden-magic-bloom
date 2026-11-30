@@ -146,7 +146,7 @@ export default function OdlingskalenderIndex() {
             <h2 className="font-serif text-lg text-foreground mb-1">Odlingsplan</h2>
             <p className="text-sm text-muted-foreground">Osäker på vad du ska odla i år? Svara på några frågor och få ett förslag.</p>
           </Link>
-          <Link to="/zoner" className="rounded-2xl border border-border/60 bg-card/60 p-5 hover:shadow-md transition-shadow">
+          <Link to="/odlingszon" className="rounded-2xl border border-border/60 bg-card/60 p-5 hover:shadow-md transition-shadow">
             <h2 className="font-serif text-lg text-foreground mb-1">Odlingszoner i Sverige</h2>
             <p className="text-sm text-muted-foreground">Vet du inte vilken zon du bor i? Läs om zon ett till åtta och vad de betyder.</p>
           </Link>

@@ -13,14 +13,32 @@ import { Loader2, Sprout, ArrowLeft, Sun, Droplets, MapPin, Ruler, Calendar, Lea
 import DOMPurify from 'dompurify';
 import { formatMonthRange, CATEGORY_LABEL, ORG_AUTHOR, ORG_PUBLISHER, buildBreadcrumbs, rangeOrSingle } from '@/lib/seoData';
 import { ArticleAttribution } from '@/components/ArticleAttribution';
-import InlineSignupCTA from '@/components/InlineSignupCTA';
 import CalendarCrossLink from '@/components/CalendarCrossLink';
 import { guideCropForVaxt, SATIDER_PATH } from '@/lib/sowingGuide';
 import PublicNotFound from '@/components/PublicNotFound';
 import AddPlantCta from '@/components/AddPlantCta';
 import { plantCtaCrop, readPrerenderBoot } from '@/lib/prerenderBoot';
 
+import { GrowingGuideBody, GrowingGuidePhoto } from '@/components/GrowingGuideBody';
+import { growingGuideSchema, growingGuides } from '@/lib/growingGuides';
+
 export default function VaxtDetail() {
+  const { slug } = useParams();
+  const guide = growingGuides.find(item => item.slug === slug);
+  if (!guide) return <CmsPlantDetail />;
+  return <PublicLayout>
+    <Seo title={guide.title + ' | Odlingsdagboken'} description={guide.description} path={`/vaxter/${guide.slug}`} ogType="article" ogImage={guide.image || undefined} jsonLd={growingGuideSchema(guide)} />
+    <article className="mx-auto max-w-3xl px-4 py-10 sm:py-14">
+      <Link to="/vaxter" className="text-primary underline">Alla växtguider</Link>
+      <h1 className="mb-5 mt-5 font-serif text-4xl sm:text-5xl">{guide.title}</h1>
+      <GrowingGuidePhoto guide={guide} />
+      <GrowingGuideBody guide={guide} />
+      <AddPlantCta crop={guide.name} slug={guide.slug} className="mt-10" />
+    </article>
+  </PublicLayout>;
+}
+
+function CmsPlantDetail() {
   const { slug } = useParams<{ slug: string }>();
   const boot = readPrerenderBoot();
 
@@ -251,7 +269,7 @@ export default function VaxtDetail() {
             <h2 className="font-serif text-2xl text-foreground mb-3">Lämpliga klimatzoner</h2>
             <div className="grid sm:grid-cols-2 gap-3">
               {plant.zones.map((z: any, i: number) => z.zone && (
-                <Link key={i} to={`/zoner/${z.zone.slug}`} className="block p-3 rounded-lg border border-border/50 hover:border-primary/40 transition-colors">
+                <Link key={i} to={`/odlingszon/${z.zone.zone_number}`} className="block p-3 rounded-lg border border-border/50 hover:border-primary/40 transition-colors">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-sm text-foreground">{z.zone.title}</span>
                     {z.suitability && <Badge variant="outline" className="text-[10px]">{z.suitability}</Badge>}
@@ -280,14 +298,6 @@ export default function VaxtDetail() {
           ) : null;
         })()}
 
-        <AddPlantCta crop={plant.name} slug={plant.slug} className="mb-10" />
-
-        {/* Mjuk inline-CTA mitt i innehållet */}
-        <InlineSignupCTA
-          title={`Vill du komma ihåg vad som fungerar när du odlar ${plant.name}?`}
-          description="Skapa ett gratis konto i Odlingsdagboken och logga sådder, skördar och anteckningar år efter år."
-        />
-
         {/* FAQ */}
         {faqArr.length > 0 && (
           <section className="mb-10">
@@ -308,14 +318,7 @@ export default function VaxtDetail() {
 
         <ArticleAttribution updatedAt={plant.updated_at} publishedAt={plant.created_at} />
 
-        {/* Slut-CTA */}
-        <InlineSignupCTA
-          variant="card"
-          title={`Logga din odling av ${plant.name}`}
-          description="Skapa en gratis dagbok och håll koll på sådder, skörd och växtföljd – år efter år."
-          buttonLabel="Börja gratis"
-          className="mt-12"
-        />
+        <AddPlantCta crop={plant.name} slug={plant.slug} className="mt-10" />
       </article>
     </PublicLayout>
   );

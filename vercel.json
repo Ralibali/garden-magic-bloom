@@ -1,44 +1,103 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "redirects": [
-    { "source": "/vaxtguider", "destination": "/vaxter", "statusCode": 301 },
-    { "source": "/villkor", "destination": "/terms", "permanent": true },
-    { "source": "/integritet", "destination": "/terms#integritet", "permanent": true },
-    { "source": "/pris", "destination": "/priser", "permanent": true },
-    { "source": "/guider", "destination": "/blogg", "permanent": true },
-    { "source": "/guider/:slug", "destination": "/blogg/:slug", "permanent": true },
-    { "source": "/manad", "destination": "/odlingskalender", "permanent": true }
+    {"source": "/vaxtguider", "destination": "/vaxter", "statusCode": 301},
+    {"source": "/villkor", "destination": "/terms", "permanent": true},
+    {"source": "/integritet", "destination": "/terms#integritet", "permanent": true},
+    {"source": "/pris", "destination": "/priser", "permanent": true},
+    {"source": "/guider", "destination": "/blogg", "permanent": true},
+    {"source": "/guider/:slug", "destination": "/blogg/:slug", "permanent": true},
+    {"source": "/manad", "destination": "/odlingskalender", "permanent": true},
+    {"source": "/manad/:slug", "destination": "/odlingskalender/:slug", "statusCode": 301},
+    {"source": "/odlingsdagboken/odlingskalender", "destination": "/odlingskalender", "statusCode": 301},
+    {"source": "/satider", "destination": "/sakalender", "statusCode": 301},
+    {"source": "/satider/:slug", "destination": "/sakalender/:slug", "statusCode": 301},
+    {"source": "/zoner", "destination": "/odlingszon", "statusCode": 301},
+    {"source": "/zoner/zon-1", "destination": "/odlingszon/1", "statusCode": 301},
+    {"source": "/zoner/zon-2", "destination": "/odlingszon/2", "statusCode": 301},
+    {"source": "/zoner/zon-3", "destination": "/odlingszon/3", "statusCode": 301},
+    {"source": "/zoner/zon-4", "destination": "/odlingszon/4", "statusCode": 301},
+    {"source": "/zoner/zon-5", "destination": "/odlingszon/5", "statusCode": 301},
+    {"source": "/zoner/zon-6", "destination": "/odlingszon/6", "statusCode": 301},
+    {"source": "/zoner/zon-7", "destination": "/odlingszon/7", "statusCode": 301},
+    {"source": "/zoner/zon-8", "destination": "/odlingszon/8", "statusCode": 301},
+    {"source": "/blogg/vilken-klimatzon-har-jag", "destination": "/odlingszon", "statusCode": 301},
+    {"source": "/blogg/odla-basilika", "destination": "/vaxter/basilika", "statusCode": 301},
+    {"source": "/blogg/odla-gurka", "destination": "/vaxter/gurka", "statusCode": 301},
+    {"source": "/blogg/odla-groddar", "destination": "/vaxter/groddar", "statusCode": 301},
+    {"source": "/blogg/valj-ratt-app-for-att-planera-odling", "destination": "/blogg/basta-appar-for-odlingsplanering", "statusCode": 301},
+    {"source": "/blogg/odlingsapp-for-hobbyodlare", "destination": "/blogg/basta-appar-for-odlingsplanering", "statusCode": 301},
+    {"source": "/blogg/tradgard-app-for-odling-vad-den-ska-klara", "destination": "/blogg/basta-appar-for-odlingsplanering", "statusCode": 301},
+    {"source": "/blogg/guide-till-sasongsplanering-for-odling", "destination": "/blogg/arshjul-for-kokstradgard-hemma", "statusCode": 301},
+    {"source": "/blogg/hur-planerar-man-odlingssasongen-ratt", "destination": "/blogg/arshjul-for-kokstradgard-hemma", "statusCode": 301},
+    {"source": "/blogg/odlingsanteckningar-for-hela-sasongen", "destination": "/blogg/arshjul-for-kokstradgard-hemma", "statusCode": 301},
+    {"source": "/blogg/hur-ser-en-odlingsjournal-ut", "destination": "/blogg/exempel-pa-ifylld-odlingsjournal", "statusCode": 301},
+    {"source": "/blogg/vad-ska-sta-i-odlingsdagbok", "destination": "/blogg/exempel-pa-ifylld-odlingsjournal", "statusCode": 301},
+    {"source": "/blogg/vad-ska-man-dokumentera-i-odling", "destination": "/blogg/exempel-pa-ifylld-odlingsjournal", "statusCode": 301},
+    {"source": "/blogg/tradgardsjournal-for-hemmaodling", "destination": "/blogg/exempel-pa-ifylld-odlingsjournal", "statusCode": 301},
+    {"source": "/blogg/recension-odlingsplaneringsverktyg", "destination": "/blogg/jamfor-digitala-odlingsplanerare", "statusCode": 301},
+    {"source": "/blogg/digital-odlingsjournal-eller-excel", "destination": "/blogg/jamfor-digitala-odlingsplanerare", "statusCode": 301},
+    {"source": "/blogg/odlingsjournal-eller-excelmall", "destination": "/blogg/jamfor-digitala-odlingsplanerare", "statusCode": 301},
+    {"source": "/blogg/digital-odlingsdagbok-gratis", "destination": "/blogg/digital-odlingsdagbok", "statusCode": 301},
+    {"source": "/blogg/vaxtfoljd-i-kokstradgarden", "destination": "/blogg/vaxtfoljd-i-kokstradgard", "statusCode": 301}
   ],
   "headers": [
     {
       "source": "/app",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
       ]
     },
     {
       "source": "/app/:path*",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
       ]
     },
     {
       "source": "/login",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
       ]
     },
     {
       "source": "/reset-password",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
       ]
     },
     {
       "source": "/auth/:path*",
       "headers": [
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/blogg/tagg/:tag",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
       ]
     }
   ],
@@ -46,10 +105,6 @@
     {
       "source": "/llms.txt",
       "destination": "https://ysonnvbkrwajacvdkqut.supabase.co/functions/v1/llms-txt"
-    },
-    {
-      "source": "/sitemap.xml",
-      "destination": "https://ysonnvbkrwajacvdkqut.supabase.co/functions/v1/sitemap"
     },
     {
       "source": "/((?!api/).*)",

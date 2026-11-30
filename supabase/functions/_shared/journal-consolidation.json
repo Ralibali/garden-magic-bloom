@@ -1,0 +1,53 @@
+[
+  {
+    "target": "basta-appar-for-odlingsplanering",
+    "aliases": [
+      "valj-ratt-app-for-att-planera-odling",
+      "odlingsapp-for-hobbyodlare",
+      "tradgard-app-for-odling-vad-den-ska-klara"
+    ],
+    "contentHtml": "<h2>Prova appen med en av dina egna sådder</h2>\n<p>Ta fram en fröpåse och testa samma uppgift i de appar du överväger. Har du redan sått räcker en anteckning från den omgången.</p>\n<ol>\n<li>Lägg in gröda, sort, sådatum och bädd från mobilen. Prova där du brukar så, med telefonen i ena handen.</li>\n<li>Lägg till en andra omgång av samma gröda i en annan bädd. Går det att se vilken omgång som gav den första skörden?</li>\n<li>Stäng appen och försök hitta sådden igen från två håll. Sök först efter sorten och sedan efter platsen. Det första söksättet hjälper när du köper frö. Det andra hjälper när du står vid en tom bädd.</li>\n</ol>\n<p>Bestäm vilken fråga du själv vill ha svar på i vinter. Den som vill minnas hur länge sockerärterna gav skörd behöver kunna skriva in flera plockningar. För den som brukar missa nästa sallatssådd väger en påminnelse tyngre. Du kan prova <a href=\"/sakalender\">såkalendern för din zon</a> med samma gröda.</p>"
+  },
+  {
+    "target": "arshjul-for-kokstradgard-hemma",
+    "aliases": [
+      "guide-till-sasongsplanering-for-odling",
+      "hur-planerar-man-odlingssasongen-ratt",
+      "odlingsanteckningar-for-hela-sasongen"
+    ],
+    "contentHtml": "<h2>Planera ett byte i bädden redan i vår</h2>\n<p>Välj en bädd som blir ledig under sommaren, till exempel efter rädisor eller tidig potatis. Skriv in både första grödan och vad du vill göra med platsen efter skörd. Lämna utrymme för att våren kan bli senare än du tänkt.</p>\n<table><caption>Så kan en bädd få plats i årshjulet</caption><thead><tr><th scope=\"col\">Tidpunkt</th><th scope=\"col\">Din anteckning</th></tr></thead><tbody>\n<tr><th scope=\"row\">När du planerar</th><td>Vad odlade du här i fjol? När brukade bädden bli ledig? Välj nästa gröda med den tiden i åtanke.</td></tr>\n<tr><th scope=\"row\">Vid första sådden</th><td>Skriv upp sort, plats och verkligt sådatum. Notera om jorden fortfarande är kall.</td></tr>\n<tr><th scope=\"row\">Vid slutskörd</th><td>Fyll i dagen då ytan blev ledig. Hinner du med den tilltänkta följdgrödan? En kortare omgång bladgrönt eller gröngödsling kan passa en sen lucka.</td></tr>\n<tr><th scope=\"row\">I höst</th><td>Vilken gröda hann du äta och vad blev kvar? Spara ett beslut om mängd eller tidpunkt till nästa vår.</td></tr>\n</tbody></table>\n<p>För grödor du plockar ofta kan en veckonotering räcka. Skriv gärna upp oväntade händelser när de inträffar. Bladlöss på bondbönornas toppskott i juni och hur plantorna såg ut efter avspolning säger mer inför nästa säsong än en allmän kommentar om skadedjur. Se fler arbeten i <a href=\"/odlingskalender\">odlingskalendern månad för månad</a>.</p>"
+  },
+  {
+    "target": "exempel-pa-ifylld-odlingsjournal",
+    "aliases": [
+      "hur-ser-en-odlingsjournal-ut",
+      "vad-ska-sta-i-odlingsdagbok",
+      "vad-ska-man-dokumentera-i-odling",
+      "tradgardsjournal-for-hemmaodling"
+    ],
+    "contentHtml": "<h2>En journalrad som går att använda nästa vår</h2>\n<p>För en enkel journal räcker datum, plats, sort och vad som hände. Använd samma namn på bädden hela säsongen. Då kan du bläddra tillbaka till exempelvis ”Växthus vänster” även när grödorna där har bytts ut.</p>\n<table><caption>Exempel på hur du skiljer händelsen från nästa beslut</caption><thead><tr><th scope=\"col\">Sådd</th><th scope=\"col\">Vad du såg</th><th scope=\"col\">Vad du vill prova</th></tr></thead><tbody><tr><td>24 mars, spenat på friland</td><td>Jorden var kall vid sådd och få plantor kom upp.</td><td>Prova en andra omgång när jorden blivit varmare. Skriv datum för uppkomst i båda raderna.</td></tr></tbody></table>\n<p>Har du två morotssorter i samma pallkrage får de varsin rad. Fyll i första och sista skördedag för varje sort. Smak, sprickor och hur väl rötterna klarade lagringen kan avgöra vilken påse du köper igen även när skörden blev lika stor.</p>\n<h3>När något oväntat händer</h3>\n<p>Ange vad du såg, vad du gjorde och hur plantorna såg ut nästa gång du tittade. Skriv ”snigelskador på de nyutplanterade bladen” om det är vad du vet. Gissningar om orsaken kan stå i ett eget fält. Lägg bara till fler uppgifter när du har en fråga att besvara, till exempel om bädden med gräsklipp höll fukten längre under en torrperiod.</p>"
+  },
+  {
+    "target": "jamfor-digitala-odlingsplanerare",
+    "aliases": [
+      "recension-odlingsplaneringsverktyg",
+      "digital-odlingsjournal-eller-excel",
+      "odlingsjournal-eller-excelmall"
+    ],
+    "contentHtml": "<h2>Excelmall eller odlingsjournal? Jämför med samma två sådder</h2>\n<p>Ge en sallatssådd och dess nästa omgång varsin rad. I ett kalkylark kan du börja med kolumner för gröda, sort, bädd, sådatum, första skörd och kommentar. Prova sedan samma uppgift i den odlingsplanerare du funderar på.</p>\n<table><caption>Tre uppgifter att prova innan du väljer</caption><thead><tr><th scope=\"col\">Uppgift</th><th scope=\"col\">Detalj att kontrollera</th></tr></thead><tbody>\n<tr><th scope=\"row\">Lägg till nästa sådd</th><td>Behåller du första omgångens datum och skörd när du lägger in nästa? I ett ark kan varje såomgång få en egen rad.</td></tr>\n<tr><th scope=\"row\">Hitta tillbaka till en sort</th><td>Filtrera på år och bädd. Använd samma namn varje gång, exempelvis ”Tomat” i kolumnen för gröda och ”Matina” under sort.</td></tr>\n<tr><th scope=\"row\">Följ upp i trädgården</th><td>Öppna sidan på mobilen vid bädden och fyll i första skörden. Räkna hur många ställen du behöver uppdatera för att hitta den uppgiften nästa år.</td></tr>\n</tbody></table>\n<p>Om du vill räkna egna summor ger ett kalkylark dig kontroll över formler och enheter. Om du helst vill återse vad som vuxit i en viss bädd, prova hur lätt det går att hitta dess tidigare sådder. Du kan använda <a href=\"/blogg/exempel-pa-ifylld-odlingsjournal\">en ifylld journal som exempel</a> i båda verktygen.</p>"
+  },
+  {
+    "target": "digital-odlingsdagbok",
+    "aliases": [
+      "digital-odlingsdagbok-gratis"
+    ],
+    "contentHtml": "<h2>Räcker en gratis odlingsdagbok för din säsong?</h2>\n<p>Räkna först hur många platser du vill följa var för sig. Två pallkragar och en rad i växthuset kan ha helt olika jord, temperatur och bevattning. Kontrollera om gratisnivån rymmer dina platser och om du kan läsa deras historik nästa år.</p>\n<p>Prova med en rödbetssort du gärna odlar igen. Registrera sortnamn, bädd och sådatum. Lägg efter hand till första skörd och hur betorna blev. Försök sedan hitta sorten med bara bäddens namn som ledtråd. Det är just den sökningen du behöver när fröpåsen är borta. Odlingsdagbokens aktuella gränser för gratiskonto och Plus finns på <a href=\"/priser\">prissidan</a>.</p>"
+  },
+  {
+    "target": "vaxtfoljd-i-kokstradgard",
+    "aliases": [
+      "vaxtfoljd-i-kokstradgarden"
+    ],
+    "contentHtml": "<h2>Växtföljd när du bara har två bäddar</h2>\n<p>Ta fram fjolårets bäddskiss och märk ut växtfamiljerna. Rödkål och svartkål hör till samma familj. Det gör också tomat och potatis. Att byta från den ena till den andra inom paret räknas därför som samma familj på platsen.</p>\n<p>Om bäddarna är få kan du börja med att markera var kål och potatis stod. Bestäm var dessa ska få plats nästa gång. En del av odlingen kan flytta till stora kärl om utrymmet på friland är litet. Märk ut fleråriga grödor som fasta på skissen, så att du ser hur mycket yta du faktiskt har att växla mellan.</p>\n<p>Skriv också upp avsteg. Om tomaterna stod kvar vid den skyddade väggen, lägg in det i årets skiss och anteckna eventuella återkommande besvär. Nästa vår kan du planera efter vad som växte där i verkligheten.</p>"
+  }
+]

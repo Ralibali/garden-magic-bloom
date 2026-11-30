@@ -3,8 +3,13 @@
  * såmatrisen, så startsidan och andra sidor som laddas direkt kan länka hit
  * utan att dra in kalenderlogiken i första JavaScript-paketet.
  */
-export const SATIDER_PATH = '/satider';
+export const SATIDER_PATH = '/sakalender';
 export const FROST_PATH = '/sista-frost';
+
+/** Från november visas den kommande odlingssäsongens kalender. */
+export function guideSeasonYear(date = new Date()): number {
+  return date.getMonth() >= 10 ? date.getFullYear() + 1 : date.getFullYear();
+}
 
 /** "Rödbeta" → "rodbeta", "Pak choi" → "pak-choi". Samma regel som växtbibliotekets sluggar. */
 export function cropSlug(name: string): string {

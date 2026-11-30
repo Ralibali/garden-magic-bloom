@@ -1,5 +1,5 @@
 // Dynamiskt /llms.txt — AI-motsvarighet till robots.txt.
-// Streamas live från seo_plants/seo_months/seo_zones via Supabase.
+// Streamas live från seo_plants/seo_months via Supabase.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { FROST_PATH, SATIDER_CROPS, SATIDER_PATH } from "../_shared/satiderRoutes.ts";
 
@@ -20,10 +20,9 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
   );
 
-  const [{ data: plants = [] }, { data: months = [] }, { data: zones = [] }] = await Promise.all([
+  const [{ data: plants = [] }, { data: months = [] }] = await Promise.all([
     supabase.from("seo_plants").select("slug, name, description_short").eq("published", true).order("name"),
     supabase.from("seo_months").select("slug, month_name, intro").eq("published", true).order("month_number"),
-    supabase.from("seo_zones").select("slug, title, description").eq("published", true).order("zone_number"),
   ]);
 
   const truncate = (s: string | null, n = 80) =>
@@ -46,6 +45,7 @@ Deno.serve(async (req) => {
     "## Såtider per gröda",
     "",
     `- [Alla såtider](${BASE}${SATIDER_PATH}): När ska man så, förodla, plantera ut och skörda – vecka för vecka i zon 1–8`,
+    `- [Jordkalkylator för pallkrage](${BASE}/verktyg/jordkalkylator-pallkrage)`,
     `- [Sista frost](${BASE}${FROST_PATH}): Normal sista vårfrost och första höstfrost per ort och odlingszon`,
   );
   for (const crop of SATIDER_CROPS) {
@@ -55,6 +55,7 @@ Deno.serve(async (req) => {
 
   if (plants && plants.length) {
     lines.push("## Växtguider", "");
+    if (!plants.some(p => p.slug === "groddar")) lines.push(`- [Groddar](${BASE}/vaxter/groddar)`);
     for (const p of plants) {
       lines.push(`- [${p.name}](${BASE}/vaxter/${p.slug}): ${truncate(p.description_short)}`);
     }
@@ -64,18 +65,14 @@ Deno.serve(async (req) => {
   if (months && months.length) {
     lines.push("## Månadsguider", "");
     for (const m of months) {
-      lines.push(`- [${m.month_name}](${BASE}/manad/${m.slug}): ${truncate(m.intro) || `Vad odla i ${m.month_name}`}`);
+      lines.push(`- [${m.month_name}](${BASE}/odlingskalender/${m.slug}): ${truncate(m.intro) || `Vad odla i ${m.month_name}`}`);
     }
     lines.push("");
   }
 
-  if (zones && zones.length) {
-    lines.push("## Klimatzoner", "");
-    for (const z of zones) {
-      lines.push(`- [${z.title}](${BASE}/zoner/${z.slug}): ${truncate(z.description) || z.title}`);
-    }
-    lines.push("");
-  }
+  lines.push("## Odlingszoner", "", `- [Hitta din odlingszon](${BASE}/odlingszon)`);
+  for (let zone = 1; zone <= 8; zone++) lines.push(`- [Zon ${zone}](${BASE}/odlingszon/${zone})`);
+  lines.push("");
 
   lines.push(
     "## Kontakt",

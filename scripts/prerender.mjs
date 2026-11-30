@@ -2,6 +2,9 @@
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { renderBlogContent } from './blog-content.mjs';
+import { loadSeasonContent, seasonPages } from './season-pages.mjs';
+import { writeLegacyRoutes } from './public-redirects.mjs';
 import { renderSitemap } from './sitemap.mjs';
 import { frostPage, homeGuideLinksMarkup, loadSowingGuideLib, relatedSatiderMarkup, satiderPages, writeZoneCalendars } from './sowing-guide-pages.mjs';
 import {
@@ -10,6 +13,7 @@ import {
   assertUniqueFirstByte,
   calendarMonthFirstByte,
   extractIndexAsset,
+  escapeHtml,
   mergeRequiredPages,
   renderPage,
   supabaseConfig,
@@ -46,14 +50,12 @@ function staticPagesForYear(currentYear = new Date().getFullYear()) {
     },
     { route: '/priser', title: 'Priser – Odlingsdagboken Plus 99 kr/år', description: 'Börja gratis och uppgradera till Plus för fler bäddar, Gro, statistik och säsongsjämförelser.', heading: 'Priser för Odlingsdagboken' },
     { route: '/om-oss', title: 'Om Odlingsdagboken', description: 'Läs varför Odlingsdagboken är byggd för svenska hobbyodlare och hur tjänsten hjälper dig lära av varje säsong.', heading: 'Om Odlingsdagboken' },
-    { route: '/sakalender', title: `Såkalender ${currentYear} – personlig såkalender för din zon`, description: 'Skapa en gratis såkalender för svenska odlare. Välj klimatzon och få tider för förodling, utplantering, direktsådd och skörd.', heading: `Såkalender ${currentYear} för Sverige` },
     { route: '/odlingsplan', title: 'Skapa en odlingsplan för pallkrage, växthus och friland', description: 'Planera pallkrage, växthus, friland, balkong eller kolonilott och spara planen i din digitala odlingsdagbok.', heading: 'Skapa din odlingsplan' },
     { route: '/odlingsakuten', title: 'Odlingsakuten – hjälp med gula blad och växtproblem', description: 'Felsök gula blad, slokande plantor, skadedjur och svag tillväxt med råd anpassade för svenska förhållanden.', heading: 'Odlingsakuten' },
     { route: '/gro', title: 'Gro – personlig AI-coach för din odling', description: 'Fråga Gro om såtider, växtproblem, väder, växtföljd och planering utifrån din egen odlingshistorik.', heading: 'Möt odlingscoachen Gro' },
     { route: '/blogg', title: `Odlingstips och guider ${currentYear} | Odlingsdagboken`, description: 'Praktiska guider om sådd, jord, pallkrage, växtföljd, skötsel och skörd för svenska hobbyodlare.', heading: 'Odlingstips och guider för svenska hobbyodlare', schemaType: 'CollectionPage' },
     { route: '/vaxter', title: 'Växtbibliotek – såtid, skötsel och skörd', description: 'Se såtid, placering, plantavstånd, skötsel och skörd för populära grönsaker, örter och blommor i Sverige.', heading: 'Växtbibliotek för svenska odlare', schemaType: 'CollectionPage' },
     { route: '/odlingskalender', title: `Odlingskalender ${currentYear} – månad för månad i din zon`, description: 'Se vad du ska så, förodla, plantera och skörda varje månad. Anpassad efter svenska klimatzoner 1–8.', heading: `Odlingskalender ${currentYear}`, schemaType: 'CollectionPage' },
-    { route: '/zoner', title: 'Odlingszoner i Sverige – frost, såtid och utplantering', description: 'Lär dig hur svensk odlingszon påverkar frost, såtid, utplantering och vilka växter som passar där du bor.', heading: 'Odlingszoner i Sverige', schemaType: 'CollectionPage' },
     { route: '/install', title: 'Installera Odlingsdagboken som app', description: 'Installera Odlingsdagboken på mobil, surfplatta eller dator och öppna din odling direkt från hemskärmen.', heading: 'Installera Odlingsdagboken' },
     { route: '/terms', title: 'Villkor och integritet | Odlingsdagboken', description: 'Läs användarvillkor och information om hur Odlingsdagboken behandlar personuppgifter.', heading: 'Villkor och integritet' },
     { route: '/auth/connect', title: 'Koppla konton – Odlingsdagboken', description: 'Koppla dina konton.', heading: 'Odling + Höns', noindex: true },
@@ -67,7 +69,9 @@ function staticPagesForYear(currentYear = new Date().getFullYear()) {
 }
 
 function routeOutput(dist, route) {
-  return route === '/' ? join(dist, 'index.html') : join(dist, route.replace(/^\//, ''), 'index.html');
+  const segments = route.split('/').filter(Boolean).map(decodeURIComponent);
+  if (segments.some(value => /[/\\]/.test(value) || value === '..' || value === '.')) throw new Error('Invalid public path: ' + route);
+  return join(dist, ...segments, 'index.html');
 }
 
 async function fetchTable(table, query) {
@@ -86,7 +90,7 @@ async function fetchTable(table, query) {
   return response.json();
 }
 
-async function loadDynamicPages(guideLib) {
+async function loadDynamicPages(guideLib, season) {
   const { url, key } = supabaseConfig();
   if (!url || !key) {
     if (process.env.VERCEL === '1' || process.env.NETLIFY === 'true' || process.env.LOVABLE === 'true') {
@@ -97,14 +101,14 @@ async function loadDynamicPages(guideLib) {
   }
 
   try {
-    const [posts, plants, months, zones] = await Promise.all([
+    const [posts, plants, months] = await Promise.all([
       fetchTable('blog_posts', {
-        select: 'slug,title,excerpt,meta_title,meta_description,cover_image_url,published_at,updated_at,content,tags',
+        select: 'id,slug,title,excerpt,meta_title,meta_description,cover_image_url,published_at,updated_at,content,tags,glossary_ids,category',
         is_published: 'eq.true',
         order: 'published_at.desc',
       }),
       fetchTable('seo_plants', {
-        select: 'slug,name,latin_name,description_short,description_long,image_url,image_alt,created_at,updated_at',
+        select: 'slug,name,latin_name,description_short,description_long,image_url,image_alt,content_html,faq,created_at,updated_at',
         published: 'eq.true',
         order: 'name.asc',
       }),
@@ -113,17 +117,14 @@ async function loadDynamicPages(guideLib) {
         published: 'eq.true',
         order: 'month_number.asc',
       }),
-      fetchTable('seo_zones', {
-        select: 'slug,title,description,zone_number,created_at,updated_at',
-        published: 'eq.true',
-        order: 'zone_number.asc',
-      }),
     ]);
 
     const pages = [];
     const tagMap = new Map();
 
-    for (const post of posts || []) {
+    for (const original of posts || []) {
+      if (Object.hasOwn(season.BLOG_DESTINATIONS, original.slug)) continue;
+      const post = season.publicArticle(original);
       const description = truncate(post.meta_description || post.excerpt || post.content || `Läs ${post.title} hos Odlingsdagboken.`);
       pages.push({
         route: `/blogg/${post.slug}`,
@@ -131,16 +132,17 @@ async function loadDynamicPages(guideLib) {
         heading: post.title,
         description,
         body: post.excerpt || post.content,
-        articleContent: post.content,
+        contentHtml: (post.excerpt ? `<p>${escapeHtml(post.excerpt)}</p>` : '') + renderBlogContent(post.content) + post.appendixHtml,
         afterContentHtml: guideLib ? relatedSatiderMarkup(guideLib, `${post.title} ${(post.tags || []).join(' ')} ${post.excerpt || ''}`) : '',
         type: 'article',
         image: post.cover_image_url || DEFAULT_OG_IMAGE,
         imageAlt: post.title,
+        articleSeed: season.isSeasonArticle(post.slug) ? { ...post, author_name: 'Odlingsdagboken' } : undefined,
         publishedTime: post.published_at,
         modifiedTime: post.updated_at || post.published_at,
       });
       for (const tag of Array.isArray(post.tags) ? post.tags : []) {
-        if (!tag) continue;
+        if (!tag || /[/\\]/.test(tag) || tag === '.' || tag === '..') continue;
         const current = tagMap.get(tag) || [];
         current.push(post);
         tagMap.set(tag, current);
@@ -153,19 +155,22 @@ async function loadDynamicPages(guideLib) {
         title: `${tag} – guider och odlingstips | Odlingsdagboken`,
         heading: `Guider om ${tag}`,
         description: `Artiklar, guider och praktiska odlingstips om ${tag} för svenska hobbyodlare.`,
-        body: taggedPosts.map((post) => post.title).join('. '),
+        contentHtml: '<ul>' + taggedPosts.map(post => `<li><a href="/blogg/${escapeHtml(encodeURIComponent(post.slug))}">${escapeHtml(post.title)}</a></li>`).join('') + '</ul>',
+        noindex: 'follow',
         schemaType: 'CollectionPage',
       });
     }
 
     for (const plant of plants || []) {
+      if (season.FEATURED_PLANT_SLUGS.includes(plant.slug)) continue;
       const heading = `Odla ${plant.name} i Sverige – komplett guide`;
       pages.push({
         route: `/vaxter/${plant.slug}`,
         title: `${heading} | Odlingsdagboken`,
         heading,
         description: truncate(plant.description_short || plant.description_long || `Så odlar du ${plant.name} i svenska förhållanden.`),
-        body: plant.description_long || plant.description_short,
+        contentHtml: renderBlogContent(plant.description_long || plant.description_short) + renderBlogContent(plant.content_html?.trim().replace(/^`{3}(?:html)?\s*|\s*`{3}$/gi, ''))
+          + (Array.isArray(plant.faq) && plant.faq.length ? '<h2>Vanliga frågor</h2>' + plant.faq.map(f => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join('') : ''),
         type: 'article',
         image: plant.image_url || DEFAULT_OG_IMAGE,
         imageAlt: plant.image_alt || plant.name,
@@ -177,23 +182,9 @@ async function loadDynamicPages(guideLib) {
 
     for (const month of months || []) {
       pages.push(calendarMonthFirstByte(month, '/odlingskalender'));
-      pages.push(calendarMonthFirstByte(month, '/manad'));
     }
 
-    for (const zone of zones || []) {
-      pages.push({
-        route: `/zoner/${zone.slug}`,
-        title: `${zone.title} – odlingsguide | Odlingsdagboken`,
-        heading: zone.title,
-        description: truncate(zone.description || `Klimat, frost, såtid och lämpliga växter för odlingszon ${zone.zone_number}.`),
-        body: zone.description,
-        type: 'article',
-        publishedTime: zone.created_at,
-        modifiedTime: zone.updated_at || zone.created_at,
-      });
-    }
-
-    return { pages, published: { plants: plants || [], zones: zones || [] } };
+    return { pages, published: { plants: plants || [] } };
   } catch (error) {
     throw new Error('[prerender] Dynamisk SEO-data kunde inte hämtas; avbryter för att inte publicera ofullständiga artikelsidor och webbplatskarta.', { cause: error });
   }
@@ -229,19 +220,18 @@ export async function prerenderDist(dist = join(root, 'dist')) {
     return output;
   }
 
-  const guideLib = await loadSowingGuideLib();
+  const [guideLib, season] = await Promise.all([loadSowingGuideLib(), loadSeasonContent()]);
   const home = staticPages.find((page) => page.route === '/');
   if (home) home.contentHtml = homeGuideLinksMarkup(guideLib, home.description);
-  const { pages: cmsPages, published } = await loadDynamicPages(guideLib);
+  const { pages: cmsPages, published } = await loadDynamicPages(guideLib, season);
+  const plantIndex = staticPages.find(page => page.route === '/vaxter');
+  const plantNames = new Map([...published.plants, ...season.growingGuides].map(p => [p.slug, p.name]));
+  plantIndex.contentHtml = `<p>${escapeHtml(plantIndex.description)}</p><ul>${Array.from(plantNames, ([slug, name]) => `<li><a href="/vaxter/${escapeHtml(encodeURIComponent(slug))}">${escapeHtml(name)}</a></li>`).join('')}</ul>`;
   // Såtids- och frostsidorna kräver ingen databas – bara såmatrisen – men länkar till publicerade CMS-sidor.
-  const dynamicPages = [...cmsPages, ...(await satiderPages(published, new Date(), guideLib)), frostPage(guideLib)];
+  const dynamicPages = [...cmsPages, ...seasonPages(season), ...(await satiderPages(published, new Date(), guideLib)), frostPage(guideLib)];
   const allPages = mergeRequiredPages([...staticPages, ...dynamicPages]);
   for (const page of allPages) await writePage(page);
-  for (const [alias, destination] of [['/villkor', '/terms'], ['/integritet', '/terms#integritet'], ['/pris', '/priser']]) {
-    const output = routeOutput(dist, alias);
-    await mkdir(dirname(output), { recursive: true });
-    await writeFile(output, `<!doctype html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=${destination}"><link rel="canonical" href="https://odlingsdagboken.com${destination.split('#')[0]}"><title>Sidan har flyttat – Odlingsdagboken</title></head><body><p><a href="${destination}">Öppna sidan</a></p></body></html>`, 'utf8');
-  }
+  await writeLegacyRoutes(dist, guideLib, season);
   await writeFile(join(dist, 'sitemap.xml'), renderSitemap(allPages), 'utf8');
   await writeZoneCalendars(dist, new Date(), guideLib);
 

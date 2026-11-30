@@ -40,7 +40,6 @@ export default function SatiderCrop() {
 
   const mine = guide.rows.find((row) => row.zone === zone) ?? guide.rows[2];
   const vaxtSlug = published.data ? vaxtSlugFor(guide.crop, published.data.plants) : null;
-  const zoneSlugs = new Set(published.data?.zones.map((z) => z.slug) ?? []);
   const calendar = zoneCalendarLinks(zone);
 
   return (
@@ -101,13 +100,12 @@ export default function SatiderCrop() {
               </thead>
               <tbody>
                 {guide.rows.map((row) => {
-                  const zoneSlug = `zon-${row.zone}`;
                   const active = row.zone === zone;
                   return (
                     <tr key={row.zone} className={`border-t border-border/50 ${active ? 'bg-primary/[0.07]' : ''}`} aria-current={active ? 'true' : undefined}>
                       <th scope="row" className="p-3 text-left align-top font-normal">
                         <span className="block font-semibold text-foreground">
-                          {zoneSlugs.has(zoneSlug) ? <Link to={`/zoner/${zoneSlug}`} className="hover:text-primary hover:underline">Zon {row.zone}</Link> : `Zon ${row.zone}`}
+                          <Link to={`/odlingszon/${row.zone}`} className="hover:text-primary hover:underline">Zon {row.zone}</Link>
                           {active && <span className="ml-1.5 text-[10px] font-semibold uppercase text-primary">din</span>}
                         </span>
                         <span className="block text-xs text-muted-foreground">{row.places.slice(0, 2).join(', ')}</span>
@@ -213,7 +211,7 @@ export default function SatiderCrop() {
         </section>
 
         <p className="mt-10 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> Osäker på din zon? <Link to="/zoner" className="text-primary hover:underline">Hitta din odlingszon</Link>.
+          <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> Osäker på din zon? <Link to="/odlingszon" className="text-primary hover:underline">Hitta din odlingszon</Link>.
         </p>
       </article>
     </PublicLayout>

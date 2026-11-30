@@ -1,10 +1,10 @@
-/** Keep published Soro links usable after the embed is retired. */
-export function canonicalBlogSlug(slug: string): string {
-  return slug;
-}
+import { blogDestination } from '../../supabase/functions/_shared/publicSeoRoutes';
 
 export function legacyBlogTarget(search: string): string | null {
-  const post = new URLSearchParams(search).get('post');
+  const params = new URLSearchParams(search);
+  const post = params.get('post');
   if (!post || !/^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u.test(post) || post.length > 180) return null;
-  return `/blogg/${encodeURIComponent(canonicalBlogSlug(post))}`;
+  params.delete('post');
+  const rest = params.toString();
+  return blogDestination(post) + (rest ? '?' + rest : '');
 }

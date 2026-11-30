@@ -22,9 +22,9 @@ describe('sista frost', () => {
   it('svarar på frågan för Stockholm, Skåne och fjällen', () => {
     const guide = buildFrostGuide(2026);
     expect(guide.h1).toBe('När är sista frosten 2026?');
-    expect(guide.quickAnswer).toContain('runt vecka 19 (4–10 maj 2026)');
-    expect(guide.quickAnswer).toContain('Malmö och Skåne (zon 1) brukar frosten släppa redan vecka 16');
-    expect(guide.quickAnswer).toContain('Kiruna och fjällen (zon 8) får vänta till vecka 25');
+    expect(guide.quickAnswer).toContain('vecka 19 (4–10 maj 2026)');
+    expect(guide.quickAnswer).toContain('vecka 16 för zon 1');
+    expect(guide.quickAnswer).toContain('vecka 25 för zon 8');
     expect(guide.description.length).toBeLessThanOrEqual(160);
     expect(guide.places.length).toBeGreaterThan(30);
     expect(guide.faqs.every((f) => !/undefined|NaN/.test(f.answer))).toBe(true);

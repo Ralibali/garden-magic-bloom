@@ -33,7 +33,7 @@ describe('såtidssidornas adresser', () => {
   });
 
   it('sitemap och llms.txt i edge functions listar exakt samma sidor som appen', () => {
-    expect(SATIDER_ROUTES).toEqual(['/satider', ...GUIDE_CROPS.map((c) => `/satider/${c.slug}`)]);
+    expect(SATIDER_ROUTES).toEqual(['/sakalender', ...GUIDE_CROPS.map((c) => `/sakalender/${c.slug}`)]);
   });
 
   it('hittar grödor från namn och från växtbibliotekets sluggar', () => {
@@ -120,7 +120,7 @@ describe('buildSowingGuide', () => {
       expect(g.title.length, g.crop).toBeLessThanOrEqual(62);
       expect(g.description.length, g.crop).toBeLessThanOrEqual(160);
       expect(g.faqs.length, g.crop).toBeGreaterThanOrEqual(3);
-      expect(g.quickAnswer, g.crop).toMatch(/^I zon 3 – till exempel Stockholm/);
+      expect(g.quickAnswer, g.crop).toMatch(/^I zon 3 – till exempel Norra Lövsätter utanför Örebro och Hogstorp utanför Uddevalla – /);
       expect(g.quickAnswer, g.crop).not.toMatch(/och eller|undefined|null|NaN/);
       for (const faq of g.faqs) expect(faq.answer, `${g.crop}: ${faq.question}`).not.toMatch(/undefined|null|NaN/);
     }
@@ -136,7 +136,7 @@ describe('buildSowingGuide', () => {
     expect(graph.map((g) => g['@type'])).toEqual(['WebPage', 'FAQPage', 'BreadcrumbList']);
     const faq = graph[1] as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
     expect(faq.mainEntity[0].name).toBe('När ska man så morötter i Stockholm?');
-    expect(faq.mainEntity[0].acceptedAnswer.text).toMatch(/^Stockholm ligger i odlingszon 3\. Där sår du morötter/);
+    expect(faq.mainEntity[0].acceptedAnswer.text).toMatch(/^Kontrollera din adress i zonkartan\. Om du odlar i zon 3 i Stockholm sår du morötter/);
   });
 });
 

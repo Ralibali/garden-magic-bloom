@@ -1,4 +1,4 @@
-// Såtidssidorna (/satider och /satider/:gröda) och zonkalendrarna
+// Såtidssidorna (/sakalender och /sakalender/:gröda) och zonkalendrarna
 // (/kalender/sakalender-zon-N.ics) byggs vid prerender ur src/lib/sowingGuide.ts,
 // så att sökmotorer får hela innehållet i första svaret utan att köra JS.
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -46,11 +46,10 @@ function subscribeMarkup(lib, zone) {
   return `<section aria-label="Prenumerera på såkalendern"><h2>Såkalendern för zon ${zone} i din mobil</h2><p>Prenumerera gratis – varje vecka där något ska förodlas, sås eller planteras ut dyker upp i din vanliga kalender. Inget konto behövs.</p><p><a href="${esc(links.google)}" rel="noopener">Google Kalender</a> · <a href="${esc(links.webcal)}">Apple Kalender / iPhone</a> · <a href="${esc(links.https)}">Ladda ner .ics</a></p></section>`;
 }
 
-export function cropPageMarkup(lib, guide, { vaxtSlug = null, zoneSlugs = new Set() } = {}) {
+export function cropPageMarkup(lib, guide, { vaxtSlug = null } = {}) {
   const head = guide.steps.map((step) => `<th scope="col">${esc(lib.stepLabel(guide.crop, step))}</th>`).join('');
   const rows = guide.rows.map((row) => {
-    const zoneSlug = `zon-${row.zone}`;
-    const zoneCell = zoneSlugs.has(zoneSlug) ? `<a href="/zoner/${zoneSlug}">Zon ${row.zone}</a>` : `Zon ${row.zone}`;
+    const zoneCell = `<a href="/odlingszon/${row.zone}">Zon ${row.zone}</a>`;
     const cells = guide.steps.map((step) => {
       const w = row.steps[step];
       if (w) return `<td>${esc(w.weeks)}<br /><small>${esc(w.dates)}</small></td>`;
@@ -82,20 +81,19 @@ export function indexPageMarkup(lib, year) {
     const items = group.crops.map((crop) => `<li><a href="${lib.SATIDER_PATH}/${esc(crop.slug)}">Såtider för ${esc(crop.name.toLowerCase())}</a> – zon 3: ${esc(crop.summary)}</li>`).join('');
     return `<h2>${esc(group.title)}</h2><ul>${items}</ul>`;
   }).join('');
-  return `<p>Välj din odlingszon och se när du ska förodla, så, plantera ut och skörda – vecka för vecka med datum. Tiderna kommer från samma såmatris som Odlingsdagbokens kalender.</p>${groups}${subscribeMarkup(lib, lib.REFERENCE_ZONE)}`;
+  return `<h2 id="satider">Såtider gröda för gröda</h2><p>Välj din odlingszon och se när du ska förodla, så, plantera ut och skörda – vecka för vecka med datum. Tiderna kommer från samma såmatris som Odlingsdagbokens kalender.</p>${groups}${subscribeMarkup(lib, lib.REFERENCE_ZONE)}`;
 }
 
 /** Prerender-sidor för alla grödor. `published` styr länkar till befintliga CMS-sidor. */
-export async function satiderPages({ plants = [], zones = [] } = {}, now = new Date(), lib = null) {
+export async function satiderPages({ plants = [] } = {}, now = new Date(), lib = null) {
   lib = lib ?? await loadSowingGuideLib();
   const year = lib.guideSeasonYear(now);
-  const zoneSlugs = new Set(zones.map((z) => z.slug));
   const index = lib.buildSowingGuideIndex(year, lib.REFERENCE_ZONE);
   const total = index.reduce((sum, group) => sum + group.crops.length, 0);
   const pages = [{
     route: lib.SATIDER_PATH,
-    title: `Såtider ${year} – när ska man så? Alla grödor, zon 1–8`,
-    heading: `När ska man så? Såtider för ${total} grödor`,
+    title: `Såkalender ${year} – personlig såkalender för din zon`,
+    heading: `Såkalender ${year} för din odlingszon`,
     description: `När ska man så tomater, sätta potatis eller så morötter? Se såtider för ${total} grödor i din odlingszon, vecka för vecka med datum för ${year}.`,
     schemaType: 'CollectionPage',
     contentHtml: indexPageMarkup(lib, year),
@@ -109,7 +107,7 @@ export async function satiderPages({ plants = [], zones = [] } = {}, now = new D
       description: guide.description,
       type: 'article',
       schema: lib.sowingGuideJsonLd(guide),
-      contentHtml: cropPageMarkup(lib, guide, { vaxtSlug: lib.vaxtSlugFor(guide.crop, plants), zoneSlugs }),
+      contentHtml: cropPageMarkup(lib, guide, { vaxtSlug: lib.vaxtSlugFor(guide.crop, plants) }),
     });
   }
   return pages;
@@ -141,13 +139,13 @@ export function frostPageMarkup(lib, guide) {
     `<nav aria-label="Brödsmulor"><a href="/">Odlingsdagboken</a> / Sista frost</nav>`,
     `<p><strong>${esc(guide.quickAnswer)}</strong></p>`,
     `<h2>Sista och första frost per odlingszon</h2>`,
-    `<table><caption>Normal sista vårfrost och första höstfrost per zon ${guide.year}</caption><thead><tr><th scope="col">Zon</th><th scope="col">Sista vårfrost</th><th scope="col">Första höstfrost</th><th scope="col">Frostfritt</th><th scope="col">Tomater ut</th></tr></thead><tbody>${rows}</tbody></table>`,
-    `<p><small>Normalvärden för ett genomsnittligt år, datum för ${guide.year}. Lokalt läge kan skilja en till två veckor åt båda hållen.</small></p>`,
+    `<table><caption>Planeringsveckor för vårfrost och höstfrost per zon ${guide.year}</caption><thead><tr><th scope="col">Zon</th><th scope="col">Sista vårfrost</th><th scope="col">Första höstfrost</th><th scope="col">Frostfritt</th><th scope="col">Tomater ut</th></tr></thead><tbody>${rows}</tbody></table>`,
+    `<p><small>Riktvärden ur såkalendern, datum för ${guide.year}. Frost kan komma senare i din trädgård.</small></p>`,
     `<aside data-cta="frost-alert"><h2>Få frostvarning innan det är för sent</h2><p>Odlingsdagboken bevakar prognosen för din plats och varnar när en kall natt är på väg.</p><p><a href="${esc(alert)}">Slå på frostvarning</a></p></aside>`,
     `<h2>Sista frost ort för ort</h2><ul>${places}</ul>`,
     `<h2>Frostkänsliga grödor – när kan de ut?</h2><ul>${crops}<li><a href="${lib.SATIDER_PATH}">Alla såtider</a></li></ul>`,
     `<h2>Vanliga frågor om frost</h2>${faqs}`,
-    `<p><a href="/zoner">Sveriges odlingszoner</a> · <a href="/odlingskalender">Odlingskalendern månad för månad</a></p>`,
+    `<p><a href="/odlingszon">Sveriges odlingszoner</a> · <a href="/odlingskalender">Odlingskalendern månad för månad</a></p>`,
   ].join('');
 }
 

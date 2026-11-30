@@ -8,7 +8,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import React, { Suspense } from "react";
 import { HelmetProvider } from "react-helmet-async";
@@ -70,7 +70,7 @@ const OdlingskalenderIndex = React.lazy(() => import("./pages/OdlingskalenderInd
 const OdlingskalenderManad = React.lazy(() => import("./pages/OdlingskalenderManad"));
 const ZonerIndex = React.lazy(() => import("./pages/ZonerIndex"));
 const ZonDetail = React.lazy(() => import("./pages/ZonDetail"));
-const SatiderIndex = React.lazy(() => import("./pages/SatiderIndex"));
+const SoilCalculator = React.lazy(() => import("./pages/SoilCalculator"));
 const SatiderCrop = React.lazy(() => import("./pages/SatiderCrop"));
 const SistaFrost = React.lazy(() => import("./pages/SistaFrost"));
 
@@ -168,6 +168,13 @@ function GuiderRedirect() {
   return <Navigate to={`/blogg/${slug}`} replace />;
 }
 
+function LegacyPath({ to, zone = false }: { to: string; zone?: boolean }) {
+  const { slug } = useParams();
+  const { search, hash } = useLocation();
+  const segment = zone ? slug?.replace(/^zon-/, '') : slug;
+  return <Navigate replace to={to + (segment ? '/' + encodeURIComponent(segment) : '') + search + hash} />;
+}
+
 function CacheClearer() {
   const { user } = useAuth();
   const prevUserId = React.useRef<string | null>(user?.id ?? null);
@@ -222,12 +229,16 @@ const AppRoutes = () => (
           <Route path="/odlingskalender" element={<OdlingskalenderIndex />} />
           <Route path="/odlingskalender/:slug" element={<OdlingskalenderManad />} />
           <Route path="/manad" element={<Navigate to="/odlingskalender" replace />} />
-          {/* Existing /manad/:slug URLs — same CMS month page, self-canonical. */}
-          <Route path="/manad/:slug" element={<OdlingskalenderManad />} />
-          <Route path="/zoner" element={<ZonerIndex />} />
-          <Route path="/zoner/:slug" element={<ZonDetail />} />
-          <Route path="/satider" element={<SatiderIndex />} />
-          <Route path="/satider/:slug" element={<SatiderCrop />} />
+          <Route path="/odlingsdagboken/odlingskalender" element={<LegacyPath to="/odlingskalender" />} />
+          <Route path="/manad/:slug" element={<LegacyPath to="/odlingskalender" />} />
+          <Route path="/odlingszon" element={<ZonerIndex />} />
+          <Route path="/odlingszon/:slug" element={<ZonDetail />} />
+          <Route path="/zoner" element={<LegacyPath to="/odlingszon" />} />
+          <Route path="/zoner/:slug" element={<LegacyPath to="/odlingszon" zone />} />
+          <Route path="/satider" element={<LegacyPath to="/sakalender" />} />
+          <Route path="/satider/:slug" element={<LegacyPath to="/sakalender" />} />
+          <Route path="/verktyg/jordkalkylator-pallkrage" element={<SoilCalculator />} />
+          <Route path="/sakalender/:slug" element={<SatiderCrop />} />
           <Route path="/sista-frost" element={<SistaFrost />} />
           <Route path="/app" element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
             <Route index element={<Dashboard />} />

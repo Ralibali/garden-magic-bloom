@@ -1,10 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarPlus, Sprout } from 'lucide-react';
-import PublicLayout from '@/components/PublicLayout';
 import CalendarCrossLink from '@/components/CalendarCrossLink';
-import { Seo } from '@/hooks/useSeo';
-import { useOdlingszon } from '@/hooks/useOdlingszon';
 import { getWeekGuide, isoWeekOfKey } from '@/lib/gardenCalendar';
 import { localDateKey } from '@/lib/gardenToday';
 import {
@@ -12,15 +9,13 @@ import {
   cropSlug,
   guideSeasonYear,
   SATIDER_PATH,
-  SITE_ORIGIN,
   ZONE_REGION,
   zoneCalendarLinks,
   ZONES,
 } from '@/lib/sowingGuide';
 
-export default function SatiderIndex() {
+export default function SowingDirectory({ zone, setZone }: { zone: number; setZone: (value: number) => void }) {
   const year = guideSeasonYear();
-  const { zone, setZone } = useOdlingszon(3);
   const groups = useMemo(() => buildSowingGuideIndex(year, zone), [year, zone]);
   const today = localDateKey();
   const week = isoWeekOfKey(today);
@@ -36,43 +31,8 @@ export default function SatiderIndex() {
   const allCrops = groups.flatMap((group) => group.crops);
 
   return (
-    <PublicLayout>
-      <Seo
-        title={`Såtider ${year} – när ska man så? Alla grödor, zon 1–8`}
-        description={`När ska man så tomater, sätta potatis eller så morötter? Se såtider för ${allCrops.length} grödor i din odlingszon, vecka för vecka med datum för ${year}.`}
-        path={SATIDER_PATH}
-        jsonLd={[
-          {
-            '@type': 'CollectionPage',
-            '@id': `${SITE_ORIGIN}${SATIDER_PATH}#page`,
-            url: `${SITE_ORIGIN}${SATIDER_PATH}`,
-            name: `Såtider ${year}`,
-            inLanguage: 'sv-SE',
-            isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
-            mainEntity: {
-              '@type': 'ItemList',
-              itemListElement: allCrops.map((crop, i) => ({ '@type': 'ListItem', position: i + 1, name: crop.name, url: `${SITE_ORIGIN}${SATIDER_PATH}/${crop.slug}` })),
-            },
-          },
-          {
-            '@type': 'BreadcrumbList',
-            itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Odlingsdagboken', item: `${SITE_ORIGIN}/` },
-              { '@type': 'ListItem', position: 2, name: 'Såtider' },
-            ],
-          },
-        ]}
-      />
-
-      <div className="mx-auto max-w-5xl px-4 py-10 sm:py-14">
-        <header className="mb-8 max-w-3xl">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.16em] text-primary">Såtider {year}</p>
-          <h1 className="mb-4 font-serif text-4xl leading-tight text-foreground sm:text-5xl">När ska man så? Såtider för {allCrops.length} grödor</h1>
-          <p className="text-lg leading-relaxed text-muted-foreground">
-            Välj din odlingszon och se när du ska förodla, så, plantera ut och skörda – vecka för vecka med datum. Tiderna kommer från samma såmatris som Odlingsdagbokens kalender.
-          </p>
-        </header>
-
+    <section id="satider" className="mx-auto max-w-5xl px-4 py-10 sm:py-14">
+        <h2 className="mb-5 font-serif text-3xl">Såtider för {allCrops.length} grödor</h2>
         <div className="mb-8 flex flex-wrap items-center gap-1.5" role="group" aria-label="Välj din zon">
           <span className="mr-1 text-sm font-medium">Din zon:</span>
           {ZONES.map((z) => (
@@ -146,7 +106,6 @@ export default function SatiderIndex() {
         </section>
 
         <CalendarCrossLink className="mt-8" />
-      </div>
-    </PublicLayout>
+    </section>
   );
 }

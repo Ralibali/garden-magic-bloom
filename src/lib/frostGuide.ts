@@ -5,7 +5,7 @@
  */
 import { ZONE_LAST_FROST_WEEK, ZONE_SEASON_END_WEEK } from '@/data/sowingMatrix';
 import { ZONE_PLACES, zoneForPlace } from '@/lib/swedishZones';
-import { addDays, isoWeekMonday, MONTHS_SV } from '@/lib/gardenCalendar';
+import { addDays, isoWeekMonday } from '@/lib/gardenCalendar';
 import { cropSlug, guideSeasonYear, SATIDER_PATH, SITE_ORIGIN, ZONE_REGION, ZONES } from '@/lib/sowingGuide';
 
 import { FROST_PATH } from '@/lib/guideRoutes';
@@ -42,10 +42,6 @@ function weekDates(year: number, week: number): string {
   return fm === tm
     ? `${Number(from.slice(8, 10))}–${Number(to.slice(8, 10))} ${MONTH_SHORT[tm]}`
     : `${Number(from.slice(8, 10))} ${MONTH_SHORT[fm]}–${Number(to.slice(8, 10))} ${MONTH_SHORT[tm]}`;
-}
-
-function monthOfWeek(year: number, week: number): string {
-  return MONTHS_SV[Number(addDays(isoWeekMonday(year, week), 3).slice(5, 7)) - 1];
 }
 
 export function frostZoneRows(year: number): FrostZoneRow[] {
@@ -102,19 +98,19 @@ export function buildFrostGuide(year = guideSeasonYear()): FrostGuide {
   const z1 = rows[0];
   const z3 = rows[2];
   const z8 = rows[7];
-  const quickAnswer = `I Stockholm och resten av zon 3 är den sista frostnatten normalt över runt vecka ${z3.lastFrostWeek} (${z3.lastFrostDates} ${year}). I Malmö och Skåne (zon 1) brukar frosten släppa redan vecka ${z1.lastFrostWeek}, medan Kiruna och fjällen (zon 8) får vänta till vecka ${z8.lastFrostWeek}. Frostkänsliga plantor som tomat och gurka planteras ut veckan efter. Enstaka kalla nätter kan komma senare – följ alltid väderprognosen.`;
+  const quickAnswer = `Såkalendern använder vecka ${z1.lastFrostWeek} för zon 1, vecka ${z3.lastFrostWeek} (${z3.lastFrostDates} ${year}) för zon 3 och vecka ${z8.lastFrostWeek} för zon 8 som ungefärlig sista vårfrost. Frosten varierar mellan år och mellan lägen i samma ort. Kontrollera nattprognosen innan du planterar ut.`;
   const faqs = [
     {
       question: 'När är sista frosten i Stockholm?',
-      answer: `Stockholm ligger i odlingszon 3, där den sista frostnatten normalt inträffar runt vecka ${z3.lastFrostWeek}, alltså i början–mitten av ${monthOfWeek(year, z3.lastFrostWeek)}. Den första höstfrosten kommer ofta runt vecka ${z3.firstFrostWeek}.`,
+      answer: `Om du väljer zon 3 i såkalendern är planeringsveckan ${z3.lastFrostWeek} (${z3.lastFrostDates}). En innergård i stan kan vara frostfri tidigare än en svacka utanför Stockholm. Anteckna gärna den sista frostnatten där du själv odlar.`,
     },
     {
       question: 'När är sista frosten i Göteborg och Malmö?',
-      answer: `Göteborg (zon 2) har normalt sin sista frostnatt runt vecka ${rows[1].lastFrostWeek} och Malmö (zon 1) runt vecka ${z1.lastFrostWeek}. Kustnära lägen blir frostfria tidigare än inlandet.`,
+      answer: `I en trädgård i zon 1 använder kalendern vecka ${z1.lastFrostWeek} som riktmärke, och i zon 2 vecka ${rows[1].lastFrostWeek}. Kontrollera din adress på zonkartan. En öppen gräsyta och en skyddad gård kan ha olika nattlägsta även inom Göteborg eller Malmö.`,
     },
     {
       question: 'När är sista frosten i Norrland?',
-      answer: `Det varierar mycket: i Sundsvall och Falun (zon 5) runt vecka ${rows[4].lastFrostWeek}, i Umeå och Östersund (zon 6) runt vecka ${rows[5].lastFrostWeek}, i Luleå (zon 7) runt vecka ${rows[6].lastFrostWeek} och i Kiruna (zon 8) runt vecka ${z8.lastFrostWeek}. Där är den frostfria säsongen bara cirka ${z8.frostFreeWeeks} veckor.`,
+      answer: `I zonerna 5–8 ligger kalenderns riktvärden mellan vecka ${rows[4].lastFrostWeek} och ${z8.lastFrostWeek}. Längs norrlandskusten och i inlandets dalgångar kan skillnaden vara stor även på samma breddgrad. Följ prognosen för din egen ort och mät vid bädden.`,
     },
     {
       question: 'När kan man plantera ut tomater?',
@@ -122,7 +118,7 @@ export function buildFrostGuide(year = guideSeasonYear()): FrostGuide {
     },
     {
       question: 'Vad räknas som en frostnatt?',
-      answer: 'När temperaturen nära marken går ner till 0 °C eller lägre. Redan runt +2 °C i prognosen kan det bli frost vid marken en klar och vindstilla natt, särskilt i svackor.',
+      answer: 'Meteorologisk frost innebär att lufttemperaturen på två meters höjd understiger 0 °C. Marken kan få frost även när luften högre upp är varmare. Redan runt +2 °C i prognosen kan det bli frost vid marken en klar och vindstilla natt, särskilt i svackor.',
     },
     {
       question: 'Hur vet jag vilken odlingszon jag bor i?',
@@ -133,7 +129,7 @@ export function buildFrostGuide(year = guideSeasonYear()): FrostGuide {
     year,
     title: `Sista frost ${year} – när är frosten över där du bor?`,
     h1: `När är sista frosten ${year}?`,
-    description: `Normal sista vårfrost och första höstfrost för ${places.length} svenska orter och odlingszon 1–8, med vecka och datum för ${year}. Se när du kan plantera ut tomater.`,
+    description: `Planeringsveckor för vårfrost och höstfrost för ${places.length} svenska orter och odlingszon 1–8, med vecka och datum för ${year}. Se när du kan plantera ut tomater.`,
     quickAnswer,
     rows,
     places,

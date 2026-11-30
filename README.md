@@ -46,7 +46,7 @@ Domänlogiken i `src/lib` är avsiktligt ren och enhetstestad — nya regler ska
 
 ## Såtidssidor (SEO)
 
-`/satider` och `/satider/:gröda` (en sida per gröda i såmatrisen, t.ex. `/satider/tomat`) svarar på "när ska man så …?" med veckor och datum för zon 1–8, FAQ och interna länkar. Innehållet räknas fram i `src/lib/sowingGuide.ts`, och samma modell används av React-sidorna och av prerender (`scripts/sowing-guide-pages.mjs`), som skriver fullständig HTML med `FAQPage`- och `BreadcrumbList`-schema. Prerender skriver också prenumererbara zonkalendrar till `/kalender/sakalender-zon-N.ics`. Sidorna kommer med i sitemap och `llms.txt` via `supabase/functions/_shared/satiderRoutes.ts`.
+`/sakalender` och `/sakalender/:gröda` (en sida per gröda i såmatrisen, t.ex. `/sakalender/tomat`) svarar på "när ska man så …?" med veckor och datum för zon 1–8, FAQ och interna länkar. Innehållet räknas fram i `src/lib/sowingGuide.ts`, och samma modell används av React-sidorna och av prerender (`scripts/sowing-guide-pages.mjs`), som skriver fullständig HTML med `FAQPage`- och `BreadcrumbList`-schema. Prerender skriver också prenumererbara zonkalendrar till `/kalender/sakalender-zon-N.ics`. Sidorna kommer med i sitemap och `llms.txt` via `supabase/functions/_shared/satiderRoutes.ts`.
 
 `/sista-frost` visar normal sista vårfrost och första höstfrost per zon och ort, med ortsök (`src/lib/frostGuide.ts`, samma zonveckor som såmatrisen). Startsidan och bloggartiklarna länkar till såtiderna för grödorna de nämner (`relatedGuideCrops`). Länkhjälparna i `src/lib/guideRoutes.ts` har inga beroenden på såmatrisen, så startsidans första JavaScript-paket hålls lätt.
 

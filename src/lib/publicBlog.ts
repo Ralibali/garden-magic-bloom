@@ -1,3 +1,5 @@
+import { publicArticle } from './seasonArticles';
+import { BLOG_DESTINATIONS } from '../../supabase/functions/_shared/publicSeoRoutes';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 
@@ -26,16 +28,16 @@ export async function loadPublicBlogPost(slug: string) {
     publicContent.from('blog_posts').select('*')
       .eq('slug', slug).eq('is_published', true).abortSignal(signal).single());
   if (error) throw error;
-  return { ...data, author_name: 'Odlingsdagboken' };
+  return { ...publicArticle(data), author_name: 'Odlingsdagboken' };
 }
 
 export async function loadPublicBlogPosts() {
   const { data, error } = await withPublicTimeout(signal =>
     publicContent.from('blog_posts')
-      .select('id, title, slug, excerpt, cover_image_url, category, tags, published_at, content')
+      .select('id, title, slug, excerpt, cover_image_url, category, tags, published_at, updated_at, content')
       .eq('is_published', true).order('published_at', { ascending: false }).abortSignal(signal));
   if (error) throw error;
-  return data;
+  return data.filter(post => !Object.prototype.hasOwnProperty.call(BLOG_DESTINATIONS, post.slug)).map(publicArticle);
 }
 
 export async function loadPublicBlogGlossary(ids: string[]) {

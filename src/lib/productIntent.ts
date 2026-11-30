@@ -1,10 +1,13 @@
 import { registerUrl, safeAppReturnPath } from '@/lib/authReturn';
 
+import { isSoilBed, soilBedDraft, type SoilBed } from '@/lib/soilCalculator';
+
 const ODLINGSZON_STORAGE_KEY = 'odlingszon';
 
 export const PRODUCT_INTENT_KEY = 'odlingsdagboken_product_intent';
 
 export type ProductIntent =
+  | { kind: 'plan-beds'; bed: SoilBed; returnTo: '/app/beds' }
   | { kind: 'add-plant'; crop: string; slug?: string; returnTo: '/app/sowings' }
   | { kind: 'personalize-zone'; zone: number; place?: string; returnTo: '/app/calendar' }
   | { kind: 'plan-season'; crops: string[]; zone?: number; returnTo: '/app/calendar' }
@@ -13,6 +16,7 @@ export type ProductIntent =
 function isIntent(value: unknown): value is ProductIntent {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const raw = value as Record<string, unknown>;
+  if (raw.kind === 'plan-beds') return isSoilBed(raw.bed);
   if (raw.kind === 'add-plant' && typeof raw.crop === 'string' && raw.crop.trim()) {
     return true;
   }
@@ -69,6 +73,7 @@ export function clearProductIntent(): void {
 }
 
 export function intentToPublicPlan(intent: ProductIntent): Record<string, unknown> {
+  if (intent.kind === 'plan-beds') return { type: 'pallkrage', ...intent.bed };
   if (intent.kind === 'add-plant') {
     return {
       type: 'sakalender',
@@ -112,6 +117,11 @@ export function intentToPublicPlan(intent: ProductIntent): Record<string, unknow
 }
 
 export function registerUrlForIntent(intent: ProductIntent): string {
+  if (intent.kind === 'plan-beds') {
+    const { length, width, depth, layers, beds } = intent.bed;
+    const dimensions = [length, width, depth, layers, beds].join('x');
+    return registerUrl({ source: 'jordkalkylator', returnTo: '/app/beds' }) + '&bed=' + encodeURIComponent(dimensions);
+  }
   if (intent.kind === 'add-plant') {
     return registerUrl({ source: 'vaxt', returnTo: intent.returnTo, crop: intent.crop });
   }
@@ -130,6 +140,7 @@ export function registerUrlForIntent(intent: ProductIntent): string {
 }
 
 export function navigationForIntent(intent: ProductIntent): { path: string; state: Record<string, unknown> } {
+  if (intent.kind === 'plan-beds') return { path: '/app/beds', state: { soilDraft: soilBedDraft(intent.bed) } };
   if (intent.kind === 'add-plant') {
     return {
       path: '/app/sowings',
@@ -175,6 +186,12 @@ export function destinationFromSearch(
   stored = loadProductIntent(),
 ): { path: string; state?: Record<string, unknown> } {
   const returnTo = safeAppReturnPath(search.get('return'));
+  if (returnTo === '/app/beds' && search.get('source') === 'jordkalkylator') {
+    const parts = (search.get('bed') || '').split('x');
+    const [length, width, depth, layers, beds] = parts.map(Number);
+    const bed = { length, width, depth, layers, beds };
+    if (parts.length === 5 && isSoilBed(bed)) return navigationForIntent({ kind: 'plan-beds', bed, returnTo: '/app/beds' });
+  }
   const crop = (search.get('crop') || (stored?.kind === 'add-plant' || stored?.kind === 'save-problem' ? stored.crop : '') || '').trim();
   const symptom = (search.get('symptom') || (stored?.kind === 'save-problem' ? stored.symptom : '') || '').trim();
   const zoneRaw = search.get('zone');
