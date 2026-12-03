@@ -9,7 +9,7 @@ Uppdaterad 2026-12-02 av Claude. Märkning: **V** = kontrollerad 2026-12-02, **T
 | Publik domän | https://odlingsdagboken.com. Startsidan har canonical och `index, follow`. | V |
 | Repo | Ralibali/garden-magic-bloom | V |
 | Publicering | Lovable Cloud bakom Cloudflare enligt `scripts/lovable-host.mjs` (bevis från 2026-09-02). Repot har inga GitHub-deployments. | T |
-| Omdirigeringar | 301-regler finns i `vercel.json` och `public/_redirects`. `docs/ux-audit-2026-10-07.md` säger att Lovable-hostingen inte är bekräftad att läsa dem. | T |
+| Omdirigeringar | Hostingen svarar inte med 301 för gamla adresser. `/satider/tomat` ger den statiska sidan "Sidan har flyttat" från `scripts/public-redirects.mjs`, med canonical, omedelbar meta refresh och JavaScript-omdirigering till `/sakalender/tomat` (WebFetch 2026-12-03). | V |
 | Analys | GA4 (`G-C0XMZG0KDQ`) med samtycke i `index.html`. Ingen åtkomst till GA4 eller Search Console i denna omgång. | V |
 | Viktigaste konvertering | Registrering → första plan eller anteckning → återkommande användning → Plus | T |
 
@@ -25,7 +25,7 @@ Såtiderna för 2027 är alltså live, i HTML och med en väg till kontot.
 
 ## Inte kontrollerat
 
-- Att de gamla adresserna i `vercel.json` (till exempel `/satider/tomat` och `/vaxtguider`) ger HTTP 301 på den riktiga hostingen. Arbetsmiljön når inte domänen direkt. Kontrollera med `curl -I` eller i webbläsarens nätverksflik.
+- HTTP-statuskoden för de flyttade sidorna. Arbetsmiljön når inte domänen direkt, och WebFetch visar inte statuskoder. Kontrollera med `curl -I https://odlingsdagboken.com/satider/tomat`.
 - Sökdata. Utan Search Console går det inte att säga vilka såtidssidor som får visningar inför våren.
 
 ## Öppna PR:er som påverkar vårens trafik
@@ -39,7 +39,7 @@ Såtiderna för 2027 är alltså live, i HTML och med en väg till kontot.
 
 1. **Ge åtkomst till Search Console** för odlingsdagboken.com (lägg till egendomen i ChatSEO eller dela en export med sidor och frågor för 28 + 28 dagar). Utan den går det inte att prioritera vårens sidor på belägg.
 2. **Beslut om PR #44 före januari.** Planlänkar och planmejl är vårens väg från såkalendern till ett konto. Om den ska med behöver den läggas om på dagens main och testas.
-3. **Kontrollera 301-omdirigeringarna** på den riktiga hostingen.
+3. **Behåll flyttsidorna tills en riktig 301 finns.** Google tolkar en omedelbar meta refresh som en permanent omdirigering och anger den som ett alternativ när servern inte kan omdirigera ([Redirects and Google Search](https://developers.google.com/search/docs/crawling-indexing/301-redirects)). En serveromdirigering är ändå säkrare, så om hostingen byts eller får stöd för `_redirects` bör de gamla adresserna få 301.
 4. Hypotes att pröva när data finns: tydligare skillnad mellan växthus och friland på såtidssidorna för tomat, gurka och chili. Koden nämner i dag växthus för zon 7–8.
 
 ## Portföljregister 2026-12-02
