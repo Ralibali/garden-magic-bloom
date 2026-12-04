@@ -54,6 +54,8 @@ describe('prerender av frostsidan och interna länkar', async () => {
     assertUniqueFirstByte(html, page);
     expect(html).toContain('<h1>När är sista frosten 2026?</h1>');
     expect(html).toContain('Umeå (zon 6): vecka 23');
+    expect(html).toContain('Blåsut i Jägarvallen anger zon 2');
+    expect(html).toContain('Sök din adress på zonkartan');
     expect(html).toContain('<h3>När är sista frosten i Stockholm?</h3>');
     expect(html).toContain('href="/sakalender/tomat"');
   });

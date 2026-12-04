@@ -67,6 +67,7 @@ export function cropPageMarkup(lib, guide, { vaxtSlug = null } = {}) {
     `<h2>Såtider för ${esc(guide.query)} i zon 1–8</h2>`,
     `<table><caption>Veckor och ungefärliga datum för ${guide.year} per odlingszon</caption><thead><tr><th scope="col">Zon</th>${head}</tr></thead><tbody>${rows}</tbody></table>`,
     `<p><small>Veckor enligt Odlingsdagbokens såmatris, datum för ${guide.year}. Lokalt läge, sort och väder kan flytta tiderna.</small></p>`,
+    guide.slug === 'tomat' ? `${localZoneMarkup(lib)}<p><a href="/sista-frost">Se frostveckan för din zon</a></p>` : '',
     guide.tip ? `<h2>Odlingstips för ${esc(guide.query)}</h2><p>${esc(guide.tip)}</p>` : '',
     `<aside data-cta="plan-season"><h2>Lägg in ${esc(guide.query)} i din odlingskalender</h2><p>Odlingsdagboken gör om tiderna till påminnelser för din zon och räknar fram när just dina plantor ska ut.</p><p><a href="${esc(registerHref(guide.crop, lib.REFERENCE_ZONE))}">Planera ${esc(guide.query)} i min kalender</a></p></aside>`,
     subscribeMarkup(lib, lib.REFERENCE_ZONE),
@@ -74,6 +75,11 @@ export function cropPageMarkup(lib, guide, { vaxtSlug = null } = {}) {
     months ? `<h2>Månad för månad</h2><ul>${months}</ul>` : '',
     `<h2>Mer om ${esc(guide.query)}</h2><ul>${vaxt}${related}<li><a href="${lib.SATIDER_PATH}">Alla såtider</a></li></ul>`,
   ].join('');
+}
+
+function localZoneMarkup(lib) {
+  const { title, text, mapUrl, gardenUrl } = lib.LOCAL_ZONE_EXAMPLE;
+  return `<section><h2>${esc(title)}</h2><p>${esc(text)}</p><p><a href="${esc(mapUrl)}">Sök din adress på zonkartan</a> · <a href="${esc(gardenUrl)}">Blåsut hos Svensk Trädgård</a></p></section>`;
 }
 
 export function indexPageMarkup(lib, year) {
@@ -138,6 +144,8 @@ export function frostPageMarkup(lib, guide) {
   return [
     `<nav aria-label="Brödsmulor"><a href="/">Odlingsdagboken</a> / Sista frost</nav>`,
     `<p><strong>${esc(guide.quickAnswer)}</strong></p>`,
+    localZoneMarkup(lib),
+    `<p><a href="${lib.SATIDER_PATH}/tomat">Välj zon och planera dina tomater</a></p>`,
     `<h2>Sista och första frost per odlingszon</h2>`,
     `<table><caption>Planeringsveckor för vårfrost och höstfrost per zon ${guide.year}</caption><thead><tr><th scope="col">Zon</th><th scope="col">Sista vårfrost</th><th scope="col">Första höstfrost</th><th scope="col">Frostfritt</th><th scope="col">Tomater ut</th></tr></thead><tbody>${rows}</tbody></table>`,
     `<p><small>Riktvärden ur såkalendern, datum för ${guide.year}. Frost kan komma senare i din trädgård.</small></p>`,

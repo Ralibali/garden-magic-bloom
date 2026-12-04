@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BellRing, MapPin, Search, Snowflake } from 'lucide-react';
+import LocalZoneExample from '@/components/LocalZoneExample';
 import PublicLayout from '@/components/PublicLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,6 +72,9 @@ export default function SistaFrost() {
             </p>
           ) : null}
         </section>
+
+        <LocalZoneExample />
+        <p className="mb-6"><Link className="text-primary underline" to={`${SATIDER_PATH}/tomat`}>Välj zon och planera dina tomater</Link></p>
 
         <section aria-labelledby="zones-heading" className="mb-10">
           <h2 id="zones-heading" className="mb-3 font-serif text-2xl text-foreground">Sista och första frost per odlingszon</h2>

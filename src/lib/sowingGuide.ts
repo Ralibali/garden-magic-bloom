@@ -11,6 +11,13 @@ import { cropSlug, guideSeasonYear, POPULAR_CROP_NAMES, queryName, SATIDER_PATH,
 
 export { cropSlug, guideSeasonYear, queryName, SATIDER_PATH, verbFor };
 
+export const LOCAL_ZONE_EXAMPLE = {
+  title: 'Vilken zon ska jag välja i Linköping?',
+  text: 'Ortsökningen använder zon 3 som riktvärde för Linköping. Besöksträdgården Blåsut i Jägarvallen anger zon 2 för sin tomt och beskriver ändå läget som kallt. Slå upp din egen adress på zonkartan och välj den zonen i kalendern. Följ nattprognosen inför utplantering och mät gärna temperaturen vid bädden, särskilt om den ligger i en svacka.',
+  mapUrl: 'https://svensktradgard.se/tradgardsrad/zonkartan/digitala-zonkartan/',
+  gardenUrl: 'https://svensktradgard.se/besokstradgardar/blasut/',
+};
+
 export const SITE_ORIGIN = 'https://odlingsdagboken.com';
 /** Såguiderna visar zon 3 som exempel före tabellen för alla åtta zoner. */
 export const REFERENCE_ZONE = 3;

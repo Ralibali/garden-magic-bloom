@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, CalendarDays, CalendarPlus, Leaf, MapPin } from 'lucide-react';
+import LocalZoneExample from '@/components/LocalZoneExample';
 import PublicLayout from '@/components/PublicLayout';
 import PublicNotFound from '@/components/PublicNotFound';
 import PlanSeasonCta from '@/components/PlanSeasonCta';
 import { Badge } from '@/components/ui/badge';
 import { Seo } from '@/hooks/useSeo';
+import { trackEvent } from '@/lib/analytics';
 import { useOdlingszon } from '@/hooks/useOdlingszon';
 import { usePublishedSeoSlugs } from '@/hooks/usePublishedSeoSlugs';
 import {
@@ -136,6 +138,12 @@ export default function SatiderCrop() {
           <p className="mt-2 text-xs text-muted-foreground">
             Veckor enligt Odlingsdagbokens såmatris, datum för {guide.year}. Lokalt läge, sort och väder kan flytta tiderna – titta alltid på fröpåsen och jordtemperaturen.
           </p>
+          {guide.slug === 'tomat' && (
+            <>
+              <LocalZoneExample />
+              <Link to="/sista-frost" className="text-sm text-primary underline">Se frostveckan för din zon</Link>
+            </>
+          )}
           {mine.note && mine.note !== guide.tip && (
             <p className="mt-3 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200"><strong>Zon {mine.zone}:</strong> {mine.note}</p>
           )}
@@ -161,9 +169,9 @@ export default function SatiderCrop() {
             Prenumerera gratis – varje vecka där något ska förodlas, sås eller planteras ut dyker upp i din vanliga kalender. Inget konto behövs.
           </p>
           <div className="flex flex-wrap gap-2 text-sm">
-            <a href={calendar.google} target="_blank" rel="noopener noreferrer" className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Google Kalender</a>
-            <a href={calendar.webcal} className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Apple Kalender / iPhone</a>
-            <a href={calendar.https} className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Ladda ner .ics</a>
+            <a href={calendar.google} onClick={() => void trackEvent('calendar_export_click', { source: 'sakalender', format: 'google' })} target="_blank" rel="noopener noreferrer" className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Google Kalender</a>
+            <a href={calendar.webcal} onClick={() => void trackEvent('calendar_export_click', { source: 'sakalender', format: 'webcal' })} className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Apple Kalender / iPhone</a>
+            <a href={calendar.https} onClick={() => void trackEvent('calendar_export_click', { source: 'sakalender', format: 'ics' })} className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Ladda ner .ics</a>
           </div>
         </section>
 
