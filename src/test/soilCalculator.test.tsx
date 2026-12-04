@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { isSoilBed, soilEstimate } from '@/lib/soilCalculator';
@@ -28,6 +28,10 @@ describe('jordkalkylatorn', () => {
     fireEvent.change(screen.getByLabelText('Kragar på höjden'), { target: { value: '2' } });
     expect(screen.getByRole('heading', { name: '200 liter jord' })).toBeInTheDocument();
     expect(screen.getByText('4 säckar à 50 liter')).toBeInTheDocument();
+    const packs = within(screen.getByRole('table', { name: 'Jordsäckar för 200 liter jord' }));
+    expect(packs.getByRole('row', { name: '40 liter 5 0 liter' })).toBeInTheDocument();
+    expect(packs.getByRole('row', { name: '50 liter 4 0 liter' })).toBeInTheDocument();
+    expect(packs.getByRole('row', { name: '60 liter 4 40 liter' })).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /Planera dina pallkragar/ });
     const url = new URL(link.getAttribute('href')!, 'https://odlingsdagboken.com');
     fireEvent.click(link);
@@ -37,6 +41,7 @@ describe('jordkalkylatorn', () => {
     expect(destinationFromSearch(url.searchParams, null)).toEqual(dest);
     expect(dest.state).toMatchObject({ soilDraft: { name: 'Pallkrage', description: expect.stringContaining('200 liter') } });
     fireEvent.change(screen.getByLabelText('Antal bäddar'), { target: { value: '' } });
+    expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByRole('link', { name: /Planera dina pallkragar/ })).toBeNull();
   });
 });

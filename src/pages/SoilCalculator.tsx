@@ -83,7 +83,7 @@ export default function SoilCalculator() {
             }}>Planera dina pallkragar i Odlingsdagboken – gratis</Link></Button>}
         </section>
       </div>
-      <SoilExplanation />
+      <SoilExplanation litres={result?.litres ?? null} />
     </article>
   </PublicLayout>;
 }
