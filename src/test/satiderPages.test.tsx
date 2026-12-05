@@ -10,6 +10,8 @@ vi.mock('@/hooks/useAuth', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock('@/lib/analytics', () => ({ trackEvent: () => {} }));
+// The sowing calendar saves plans with an RPC; these tests never call it.
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: vi.fn() } }));
 vi.mock('@/components/PublicEmailCapture', () => ({ default: () => null }));
 vi.mock('@/hooks/useSeo', () => ({ Seo: () => null }));
 vi.mock('@/hooks/usePublishedSeoSlugs', () => ({

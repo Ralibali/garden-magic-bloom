@@ -133,7 +133,10 @@ async function loadDynamicPages(guideLib, season) {
         description,
         body: post.excerpt || post.content,
         contentHtml: (post.excerpt ? `<p>${escapeHtml(post.excerpt)}</p>` : '') + renderBlogContent(post.content) + post.appendixHtml,
-        afterContentHtml: guideLib ? relatedSatiderMarkup(guideLib, `${post.title} ${(post.tags || []).join(' ')} ${post.excerpt || ''}`) : '',
+        afterContentHtml: guideLib ? [
+          post.slug === 'pallkrage-storlek-guide' ? `<p><a href="${guideLib.raisedBedPath.replaceAll('&', '&amp;')}">${guideLib.raisedBedLabel}</a></p>` : '',
+          relatedSatiderMarkup(guideLib, `${post.title} ${(post.tags || []).join(' ')} ${post.excerpt || ''}`),
+        ].join('') : '',
         type: 'article',
         image: post.cover_image_url || DEFAULT_OG_IMAGE,
         imageAlt: post.title,
