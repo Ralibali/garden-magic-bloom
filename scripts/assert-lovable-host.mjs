@@ -29,7 +29,7 @@ const homeSignals = firstByteSignals(homeHtml);
 const checks = [
   ...allGuardedFirstBytePages().map((page) => ({ route: page.route, expect: page, plant: false })),
   { route: `${REQUIRED_FIRST_BYTE_PAGES[0].route}/`, expect: REQUIRED_FIRST_BYTE_PAGES[0], plant: false },
-  { route: '/manad/maj/', expect: REQUIRED_MANAD_FIRST_BYTE_PAGES.find((page) => page.route === '/manad/maj'), plant: false },
+  { route: '/odlingskalender/maj/', expect: REQUIRED_MANAD_FIRST_BYTE_PAGES.find((page) => page.route === '/odlingskalender/maj'), plant: false },
   { route: '/vaxter', expect: { title: 'Växtbibliotek – såtid, skötsel och skörd', heading: 'Växtbibliotek för svenska odlare', route: '/vaxter' }, plant: false },
 ];
 

@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StaggerContainer, StaggerItem, FadeIn } from '@/components/animations';
 import { FreeLimitBadge } from '@/components/PremiumGate';
 import { useAuth } from '@/hooks/useAuth';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import ConfirmDeleteButton from '@/components/ConfirmDeleteButton';
 import AppEmptyState from '@/components/AppEmptyState';
 import { recordProductActivity } from '@/lib/analytics';
@@ -28,9 +28,15 @@ const Beds = () => {
   const isPremium = user?.subscription_status === 'premium';
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
+  const location = useLocation();
+  const draft = location.state?.soilDraft;
+  const [open, setOpen] = useState(Boolean(draft));
+  const [name, setName] = useState<string>(draft?.name ?? '');
+  const [description, setDescription] = useState<string>(draft?.description ?? '');
+
+  React.useEffect(() => {
+    if (draft) navigate(location.pathname, { replace: true, state: null });
+  }, [draft, location.pathname, navigate]);
   const [editingNotes, setEditingNotes] = useState<Record<string, string>>({});
   const [savingNotes, setSavingNotes] = useState<string | null>(null);
 
@@ -103,7 +109,7 @@ const Beds = () => {
           <div className="absolute right-0 top-0 h-28 w-28 rounded-full bg-primary/8 blur-3xl" />
           <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div><span className="section-kicker mb-3"><Sparkles className="h-3.5 w-3.5" /> Din odlingskarta</span><h1 className="page-title">Mina odlingsplatser</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Lägg in pallkragar, växthus, friland, balkonglådor eller krukor. Då kan appen koppla varje sådd, skörd och lärdom till rätt plats.</p></div>
-            <div className="flex items-center gap-2"><FreeLimitBadge current={ownBedCount} limit={FREE_BED_LIMIT} label="platser" /><Dialog open={open} onOpenChange={(nextOpen) => { if (nextOpen && !isPremium && ownBedCount >= FREE_BED_LIMIT) { toast({ title: 'Gratisgränsen är nådd', description: 'Plus ger obegränsat antal odlingsplatser.', variant: 'destructive' }); return; } setOpen(nextOpen); }}><DialogTrigger asChild><Button className="gap-2"><Plus className="h-4 w-4" /> Ny plats</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>Lägg till odlingsplats</DialogTitle></DialogHeader><div className="space-y-4"><Input placeholder="Namn, till exempel Växthuset eller Balkonglådan" value={name} onChange={event => setName(event.target.value)} /><Textarea placeholder="Vad odlar du här? Soligt, skuggigt eller skyddat? (valfritt)" value={description} onChange={event => setDescription(event.target.value)} /><Button onClick={() => createMutation.mutate()} disabled={!name.trim() || createMutation.isPending} className="w-full">{createMutation.isPending ? 'Sparar…' : 'Skapa odlingsplats'}</Button></div></DialogContent></Dialog></div>
+            <div className="flex items-center gap-2"><FreeLimitBadge current={ownBedCount} limit={FREE_BED_LIMIT} label="platser" /><Dialog open={open} onOpenChange={(nextOpen) => { if (nextOpen && !isPremium && ownBedCount >= FREE_BED_LIMIT) { toast({ title: 'Gratisgränsen är nådd', description: 'Plus ger obegränsat antal odlingsplatser.', variant: 'destructive' }); return; } setOpen(nextOpen); }}><DialogTrigger asChild><Button className="gap-2"><Plus className="h-4 w-4" /> Ny plats</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>Lägg till odlingsplats</DialogTitle></DialogHeader><div className="space-y-4"><Input placeholder="Namn, till exempel Växthuset eller Balkonglådan" value={name} onChange={event => setName(event.target.value)} /><Textarea placeholder="Vad odlar du här? Soligt, skuggigt eller skyddat? (valfritt)" value={description} onChange={event => setDescription(event.target.value)} /><Button onClick={() => createMutation.mutate()} disabled={!name.trim() || isLoading || isError || createMutation.isPending} className="w-full">{createMutation.isPending ? 'Sparar…' : 'Skapa odlingsplats'}</Button></div></DialogContent></Dialog></div>
           </div>
         </section>
       </FadeIn>

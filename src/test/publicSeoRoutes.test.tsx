@@ -30,16 +30,12 @@ describe('standalone marketing routes (hydrate must not 404)', () => {
     expect(features?.to).not.toContain('#');
   });
 
-  it('registers existing /manad/:slug as the month page, not a homepage shell', () => {
-    const app = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
-    const vercel = readFileSync(join(process.cwd(), 'vercel.json'), 'utf8');
-    expect(app).toContain('path="/manad/:slug"');
-    expect(app).toContain('element={<OdlingskalenderManad />}');
-    expect(app).not.toContain('LegacyMonthRedirect');
-    expect(vercel).not.toMatch(/"source":\s*"\/manad\/:slug"/);
+  it('moves old month URLs permanently to the gardening calendar', () => {
+    const config = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8'));
+    expect(config.redirects).toContainEqual({ source: '/manad/:slug', destination: '/odlingskalender/:slug', statusCode: 301 });
   });
 
-  it('gates the Din trädgård Annons to /manad/maj in the month page', () => {
+  it('gates the Din trädgård Annons to /odlingskalender/maj in the month page', () => {
     const page = readFileSync(join(process.cwd(), 'src/pages/OdlingskalenderManad.tsx'), 'utf8');
     expect(page).toContain('isDinTradgardMajRoute(location.pathname)');
     expect(page).toContain('AnnonsCta');
@@ -66,7 +62,7 @@ describe('standalone marketing routes (hydrate must not 404)', () => {
 
   it('opens the anonymous calendar and offers account saving separately', () => {
     wrap(<AddPlantCta crop="Morot" slug="morot" />, '/vaxter/morot');
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Planera morot');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Lägg till morot i min odling');
     const calendar = screen.getByRole('link', { name: /visa min såkalender/i });
     expect(calendar.getAttribute('href')).toBe('/sakalender?crop=Morot');
     const link = screen.getByRole('link', { name: /spara till konto/i });

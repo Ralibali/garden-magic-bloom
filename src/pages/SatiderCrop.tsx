@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, CalendarDays, CalendarPlus, Leaf, MapPin } from 'lucide-react';
+import LocalZoneExample from '@/components/LocalZoneExample';
 import PublicLayout from '@/components/PublicLayout';
 import PublicNotFound from '@/components/PublicNotFound';
 import PlanSeasonCta from '@/components/PlanSeasonCta';
 import { Badge } from '@/components/ui/badge';
 import { Seo } from '@/hooks/useSeo';
+import { trackEvent } from '@/lib/analytics';
 import { useOdlingszon } from '@/hooks/useOdlingszon';
 import { usePublishedSeoSlugs } from '@/hooks/usePublishedSeoSlugs';
 import {
@@ -40,7 +42,6 @@ export default function SatiderCrop() {
 
   const mine = guide.rows.find((row) => row.zone === zone) ?? guide.rows[2];
   const vaxtSlug = published.data ? vaxtSlugFor(guide.crop, published.data.plants) : null;
-  const zoneSlugs = new Set(published.data?.zones.map((z) => z.slug) ?? []);
   const calendar = zoneCalendarLinks(zone);
 
   return (
@@ -101,13 +102,12 @@ export default function SatiderCrop() {
               </thead>
               <tbody>
                 {guide.rows.map((row) => {
-                  const zoneSlug = `zon-${row.zone}`;
                   const active = row.zone === zone;
                   return (
                     <tr key={row.zone} className={`border-t border-border/50 ${active ? 'bg-primary/[0.07]' : ''}`} aria-current={active ? 'true' : undefined}>
                       <th scope="row" className="p-3 text-left align-top font-normal">
                         <span className="block font-semibold text-foreground">
-                          {zoneSlugs.has(zoneSlug) ? <Link to={`/zoner/${zoneSlug}`} className="hover:text-primary hover:underline">Zon {row.zone}</Link> : `Zon ${row.zone}`}
+                          <Link to={`/odlingszon/${row.zone}`} className="hover:text-primary hover:underline">Zon {row.zone}</Link>
                           {active && <span className="ml-1.5 text-[10px] font-semibold uppercase text-primary">din</span>}
                         </span>
                         <span className="block text-xs text-muted-foreground">{row.places.slice(0, 2).join(', ')}</span>
@@ -138,6 +138,12 @@ export default function SatiderCrop() {
           <p className="mt-2 text-xs text-muted-foreground">
             Veckor enligt Odlingsdagbokens såmatris, datum för {guide.year}. Lokalt läge, sort och väder kan flytta tiderna – titta alltid på fröpåsen och jordtemperaturen.
           </p>
+          {guide.slug === 'tomat' && (
+            <>
+              <LocalZoneExample />
+              <Link to="/sista-frost" className="text-sm text-primary underline">Se frostveckan för din zon</Link>
+            </>
+          )}
           {mine.note && mine.note !== guide.tip && (
             <p className="mt-3 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200"><strong>Zon {mine.zone}:</strong> {mine.note}</p>
           )}
@@ -163,9 +169,9 @@ export default function SatiderCrop() {
             Prenumerera gratis – varje vecka där något ska förodlas, sås eller planteras ut dyker upp i din vanliga kalender. Inget konto behövs.
           </p>
           <div className="flex flex-wrap gap-2 text-sm">
-            <a href={calendar.google} target="_blank" rel="noopener noreferrer" className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Google Kalender</a>
-            <a href={calendar.webcal} className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Apple Kalender / iPhone</a>
-            <a href={calendar.https} className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Ladda ner .ics</a>
+            <a href={calendar.google} onClick={() => void trackEvent('calendar_export_click', { source: 'sakalender', format: 'google' })} target="_blank" rel="noopener noreferrer" className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Google Kalender</a>
+            <a href={calendar.webcal} onClick={() => void trackEvent('calendar_export_click', { source: 'sakalender', format: 'webcal' })} className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Apple Kalender / iPhone</a>
+            <a href={calendar.https} onClick={() => void trackEvent('calendar_export_click', { source: 'sakalender', format: 'ics' })} className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Ladda ner .ics</a>
           </div>
         </section>
 
@@ -213,7 +219,7 @@ export default function SatiderCrop() {
         </section>
 
         <p className="mt-10 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> Osäker på din zon? <Link to="/zoner" className="text-primary hover:underline">Hitta din odlingszon</Link>.
+          <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> Osäker på din zon? <Link to="/odlingszon" className="text-primary hover:underline">Hitta din odlingszon</Link>.
         </p>
       </article>
     </PublicLayout>

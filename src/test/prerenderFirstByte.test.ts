@@ -73,35 +73,35 @@ describe('prerender first-byte for rebuilt homepage shells', () => {
     expect(merged.map((page) => page.route)).toEqual(expect.arrayContaining(['/funktioner', '/hur-det-fungerar']));
   });
 
-  it('prerenders all 12 existing /manad/:slug URLs, not new paths', () => {
+  it('prerenders all 12 existing /odlingskalender/:slug URLs, not new paths', () => {
     expect(MONTH_SLUGS).toEqual([
       'januari', 'februari', 'mars', 'april', 'maj', 'juni',
       'juli', 'augusti', 'september', 'oktober', 'november', 'december',
     ]);
     expect(REQUIRED_MANAD_FIRST_BYTE_PAGES.map((page) => page.route)).toEqual(
-      MONTH_SLUGS.map((slug) => `/manad/${slug}`),
+      MONTH_SLUGS.map((slug) => `/odlingskalender/${slug}`),
     );
   });
 
-  it('fills /manad/maj from published month content when CMS fetch is empty', () => {
+  it('fills /odlingskalender/maj from published month content when CMS fetch is empty', () => {
     const merged = mergeRequiredPages([{ route: '/', title: HOMEPAGE_TITLE, heading: HOMEPAGE_H1, description: 'x' }]);
-    const maj = merged.find((page) => page.route === '/manad/maj');
+    const maj = merged.find((page) => page.route === '/odlingskalender/maj');
     expect(maj?.title).toMatch(/maj/i);
     expect(maj?.title).not.toBe(HOMEPAGE_TITLE);
     expect(maj?.heading).toBe('Odlingskalender för maj');
     expect(maj?.body).toMatch(/Maj är månaden/);
   });
 
-  it('does not overwrite a live CMS row for /manad/maj', () => {
+  it('does not overwrite a live CMS row for /odlingskalender/maj', () => {
     const live = calendarMonthFirstByte({
       slug: 'maj',
       month_name: 'maj',
       intro: 'Live CMS intro for maj from seo_months.',
       created_at: '2026-04-20T21:10:46.016087+00:00',
       updated_at: '2026-04-21T10:14:41.906846+00:00',
-    }, '/manad');
+    }, '/odlingskalender');
     const merged = mergeRequiredPages([live]);
-    const maj = merged.find((page) => page.route === '/manad/maj');
+    const maj = merged.find((page) => page.route === '/odlingskalender/maj');
     expect(maj?.body).toBe('Live CMS intro for maj from seo_months.');
   });
 
@@ -110,7 +110,7 @@ describe('prerender first-byte for rebuilt homepage shells', () => {
     (page) => {
       const html = renderPage(TEMPLATE, page);
       const signals = firstByteSignals(html);
-      const month = page.route.replace('/manad/', '');
+      const month = page.route.replace('/odlingskalender/', '');
       expect(signals.title).toBe(page.title);
       expect(signals.title.toLowerCase()).toContain(month);
       expect(signals.title).not.toBe(HOMEPAGE_TITLE);
@@ -121,7 +121,7 @@ describe('prerender first-byte for rebuilt homepage shells', () => {
       expect(signals.canonical).not.toBe(HOMEPAGE_CANONICAL);
       expect(html).toContain(String(page.body).slice(0, 40));
       expect(html).not.toMatch(/adtraction|adrecord/i);
-      if (page.route === '/manad/maj') {
+      if (page.route === '/odlingskalender/maj') {
         const bodyAt = html.indexOf(String(page.body).slice(0, 40));
         const ctaAt = html.indexOf(DIN_TRADGARD_MAJ_ANNONS.linkText);
         expect(html).toContain(`>${DIN_TRADGARD_MAJ_ANNONS.disclosure}<`);
@@ -142,15 +142,15 @@ describe('prerender first-byte for rebuilt homepage shells', () => {
     },
   );
 
-  it('does not put the Din trädgård Annons on /odlingskalender/maj', () => {
+  it('does not put the Din trädgård Annons on /odlingskalender/april', () => {
     const html = renderPage(TEMPLATE, calendarMonthFirstByte({
-      slug: 'maj',
-      month_name: 'maj',
+      slug: 'april',
+      month_name: 'april',
       intro: 'Maj är månaden då trädgården exploderar av liv.',
       created_at: '2026-04-20T21:10:46.016087+00:00',
       updated_at: '2026-04-21T10:14:41.906846+00:00',
     }, '/odlingskalender'));
-    expect(firstByteSignals(html).canonical).toBe('https://odlingsdagboken.com/odlingskalender/maj');
+    expect(firstByteSignals(html).canonical).toBe('https://odlingsdagboken.com/odlingskalender/april');
     expect(html).not.toContain('addrevenue.io');
     expect(html).not.toContain('a=985743');
     expect(html).not.toContain(DIN_TRADGARD_MAJ_ANNONS.linkText);

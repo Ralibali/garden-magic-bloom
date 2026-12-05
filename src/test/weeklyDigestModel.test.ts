@@ -75,6 +75,6 @@ describe('veckomejlet med kalendern', () => {
   it('länkar grödorna att så till såtidssidorna och flaggar sista veckan', () => {
     const model = buildDigestModel({ profile, sowings: [], harvests: [], currentWeek: 14, today: '2026-04-01', currentDate: new Date('2026-04-01T08:00:00Z') });
     const tomat = model.sowNowLinks.find((crop) => crop.name === 'Tomat');
-    expect(tomat).toEqual({ name: 'Tomat', url: 'https://odlingsdagboken.com/satider/tomat', closing: true });
+    expect(tomat).toEqual({ name: 'Tomat', url: 'https://odlingsdagboken.com/sakalender/tomat', closing: true });
   });
 });

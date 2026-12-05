@@ -11,7 +11,7 @@ import {
   BarChart3, Camera, Bell, BookOpen, Sparkles, Sun, Home, Building2, Trees
 } from 'lucide-react';
 import { CURRENT_YEAR } from '@/lib/currentYear';
-import { FROST_PATH, POPULAR_CROP_NAMES, queryName, SATIDER_PATH, satiderHref, verbFor } from '@/lib/guideRoutes';
+import { FROST_PATH, guideSeasonYear, POPULAR_CROP_NAMES, queryName, SATIDER_PATH, satiderHref, verbFor } from '@/lib/guideRoutes';
 import { trackEvent } from '@/lib/analytics';
 
 const trackCta = (label: string) => {
@@ -260,7 +260,7 @@ export default function GrowthHome() {
       {/* Såtider – interna länkar till de mest sökta grödorna */}
       <section aria-labelledby="satider-heading" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
         <div className="mb-8 max-w-2xl">
-          <p className="text-[11px] uppercase tracking-[0.2em] text-primary font-semibold mb-3">Såtider {CURRENT_YEAR}</p>
+          <p className="text-[11px] uppercase tracking-[0.2em] text-primary font-semibold mb-3">Såtider {guideSeasonYear()}</p>
           <h2 id="satider-heading" className="font-serif text-3xl sm:text-4xl text-foreground">När ska man så?</h2>
           <p className="mt-3 text-muted-foreground leading-relaxed">Vecka för vecka i din odlingszon – samma tider som appens kalender räknar med.</p>
         </div>

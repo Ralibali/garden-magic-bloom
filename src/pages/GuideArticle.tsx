@@ -1,9 +1,12 @@
+import { readPrerenderBoot } from '@/lib/prerenderBoot';
+import { Navigate, useLocation } from 'react-router-dom';
+import { blogDestination } from '../../supabase/functions/_shared/publicSeoRoutes';
 import ContentToc from '@/components/ContentToc';
 import React, { useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
+import { loadPublicBlogPost, loadPublicBlogPosts, loadPublicBlogGlossary } from '@/lib/publicBlog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -123,37 +126,38 @@ function renderContent(
 }
 
 export default function GuideArticle() {
+  const { slug = '' } = useParams();
+  const location = useLocation();
+  const target = blogDestination(slug);
+  if (target !== `/blogg/${encodeURIComponent(slug)}`) return <Navigate replace to={target + location.search + location.hash} />;
+  return <PublishedArticle />;
+}
+
+function PublishedArticle() {
   const { slug } = useParams<{ slug: string }>();
 
-  const { data: post, isLoading, isError } = useQuery({
+  const boot = readPrerenderBoot();
+  const seed = boot?.article?.slug === slug ? boot.article : undefined;
+  const { data: post, isLoading, error } = useQuery({
+    initialData: seed,
+    initialDataUpdatedAt: 0,
     queryKey: ['blog-post', slug],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('blog_posts').select('*').eq('slug', slug).eq('is_published', true).single();
-      if (error) throw error;
-      const { data: profile } = await supabase.from('profiles').select('display_name').eq('user_id', data.author_id).single();
-      return { ...data, author_name: profile?.display_name || 'Odlingsdagboken' };
-    },
+    queryFn: () => loadPublicBlogPost(slug!),
+    retry: 1,
     enabled: !!slug,
   });
 
   const { data: allPosts = [] } = useQuery({
     queryKey: ['all-published-posts'],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('blog_posts').select('id, title, slug, excerpt, cover_image_url, category, tags, published_at, content').eq('is_published', true).order('published_at', { ascending: false });
-      if (error) throw error;
-      return data;
-    },
+    queryFn: loadPublicBlogPosts,
+    retry: 1,
   });
 
   const postGlossaryIds: string[] = (post as any)?.glossary_ids || [];
   const { data: glossary = [] } = useQuery({
     queryKey: ['link-glossary', postGlossaryIds],
-    queryFn: async () => {
-      if (postGlossaryIds.length === 0) return [];
-      const { data, error } = await supabase.from('link_glossary').select('keyword, url, rel').eq('is_active', true).in('id', postGlossaryIds);
-      if (error) throw error;
-      return data as { keyword: string; url: string; rel: string }[];
-    },
+    queryFn: () => loadPublicBlogGlossary(postGlossaryIds),
+    retry: 1,
     enabled: !!post,
   });
 
@@ -176,7 +180,7 @@ export default function GuideArticle() {
   const seoImage = post?.cover_image_url || '/blog-images/spring-garden.jpg';
 
   const rawHtml = useMemo(
-    () => post ? renderContent(post.content, allPosts.filter(p => p.slug !== slug).map(p => ({ title: p.title, slug: p.slug })), glossary) : '',
+    () => post ? renderContent(post.content, allPosts.filter(p => p.slug !== slug).map(p => ({ title: p.title, slug: p.slug })), glossary) + post.appendixHtml : '',
     [post, allPosts, slug, glossary],
   );
   const headings = useMemo(() => extractHeadings(rawHtml), [rawHtml]);
@@ -203,7 +207,7 @@ export default function GuideArticle() {
       </PublicLayout>
     );
   }
-  if (isError || !post) {
+  if (!post || (error && 'code' in error && error.code === 'PGRST116')) {
     return (
       <PublicLayout>
         <PublicNotFound path={`/blogg/${slug || ''}`} title="Artikeln hittades inte" description="Artikeln finns inte eller är inte längre publicerad." backTo="/blogg" backLabel="Tillbaka till bloggen" />

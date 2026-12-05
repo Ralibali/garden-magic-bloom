@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Seo } from '@/hooks/useSeo';
 import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { loadPublicBlogPosts } from '@/lib/publicBlog';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { legacyBlogTarget } from '@/lib/legacyBlog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -34,21 +34,17 @@ const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('sv-SE', { year: 'numeric', month: 'long', day: 'numeric' });
 
 export default function Guides() {
-  const legacyTarget = legacyBlogTarget(useLocation().search);
+  const { tag } = useParams();
+  const path = tag ? `/blogg/tagg/${encodeURIComponent(tag)}` : '/blogg';
+  const location = useLocation();
+  const legacyTarget = legacyBlogTarget(location.search);
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   const { data: posts = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['public-blog-posts'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('blog_posts')
-        .select('id, title, slug, excerpt, cover_image_url, category, tags, published_at, content')
-        .eq('is_published', true)
-        .order('published_at', { ascending: false });
-      if (error) throw error;
-      return data;
-    },
+    queryFn: loadPublicBlogPosts,
+    retry: 1,
   });
 
   const categories = useMemo(() => {
@@ -60,6 +56,7 @@ export default function Guides() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return posts.filter(p => {
+      if (tag && !(p.tags || []).some(t => t.toLocaleLowerCase('sv') === tag.toLocaleLowerCase('sv'))) return false;
       if (activeCategory && p.category !== activeCategory) return false;
       if (!q) return true;
       return (
@@ -68,7 +65,7 @@ export default function Guides() {
         (p.tags || []).some((t: string) => t.toLowerCase().includes(q))
       );
     });
-  }, [posts, query, activeCategory]);
+  }, [posts, query, activeCategory, tag]);
 
   const featured = filtered.find(p => p.cover_image_url) || filtered[0];
   const rest = filtered.filter(p => p.id !== featured?.id);
@@ -77,23 +74,23 @@ export default function Guides() {
     try { trackEvent('cta_click', { label, page: 'blog_index' }); } catch { /* noop */ }
   };
 
-  if (legacyTarget) return <Navigate replace to={legacyTarget} />;
+  if (legacyTarget) return <Navigate replace to={legacyTarget + location.hash} />;
 
   return (
     <PublicLayout>
       <Seo
-        title={`Odlingstips & guider ${CURRENT_YEAR} | Odlingsdagboken`}
+        title={tag ? `Guider om ${tag} | Odlingsdagboken` : `Odlingstips & guider ${CURRENT_YEAR} | Odlingsdagboken`}
         description="Guider, såtider och tips för svenska hobbyodlare. Lär dig mer om växtföljd, pallkrage, växthus och klassisk grönsaksodling — anpassat för svenska förhållanden."
-        path="/blogg"
+        path={path} noindex={tag ? 'follow' : false}
         ogImage="/blog-images/spring-garden.jpg"
         ogImageAlt="Svensk köksträdgård – Odlingsdagbokens blogg"
         jsonLd={[
           {
             '@type': 'CollectionPage',
-            '@id': 'https://odlingsdagboken.com/blogg',
+            '@id': `https://odlingsdagboken.com${path}`,
             name: 'Bloggen – Guider & tips om grönsaksodling',
             description: 'Guider, tips och inspiration för svenska hobbyodlare.',
-            url: 'https://odlingsdagboken.com/blogg',
+            url: `https://odlingsdagboken.com${path}`,
             isPartOf: { '@id': 'https://odlingsdagboken.com/#website' },
             inLanguage: 'sv-SE',
           },
@@ -113,7 +110,7 @@ export default function Guides() {
             __html: JSON.stringify({
               '@context': 'https://schema.org',
               '@type': 'ItemList',
-              itemListElement: posts.map((p, i) => ({
+              itemListElement: filtered.map((p, i) => ({
                 '@type': 'ListItem',
                 position: i + 1,
                 url: `https://odlingsdagboken.com/blogg/${p.slug}`,
@@ -132,7 +129,7 @@ export default function Guides() {
               <BookOpen className="h-3.5 w-3.5" /> Bloggen
             </div>
             <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl text-foreground leading-[1.05] tracking-tight mb-5">
-              Odlingskunskap för svenska trädgårdar
+              {tag ? `Guider om ${tag}` : 'Odlingskunskap för svenska trädgårdar'}
             </h1>
             <p className="text-lg text-muted-foreground leading-relaxed">
               Guider, såtider och praktiska tips för din odling — anpassat för pallkrage, växthus, balkong och friland i svenska klimatzoner.

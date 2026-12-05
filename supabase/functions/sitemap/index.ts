@@ -1,6 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { FROST_PATH, SATIDER_ROUTES } from "../_shared/satiderRoutes.ts";
 
+import { BLOG_DESTINATIONS, FEATURED_PLANT_SLUGS } from "../_shared/publicSeoRoutes.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -42,7 +44,7 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  const [postsRes, plantsRes, monthsRes, zonesRes] = await Promise.all([
+  const [postsRes, plantsRes, monthsRes] = await Promise.all([
     supabase
       .from("blog_posts")
       .select("slug, updated_at, published_at, cover_image_url, title, tags")
@@ -58,21 +60,15 @@ Deno.serve(async (req) => {
       .select("slug, updated_at, created_at")
       .eq("published", true)
       .order("month_number", { ascending: true }),
-    supabase
-      .from("seo_zones")
-      .select("slug, updated_at, created_at")
-      .eq("published", true)
-      .order("zone_number", { ascending: true }),
   ]);
 
-  const posts = postsRes.data ?? [];
+  const posts = (postsRes.data ?? []).filter(post => !Object.hasOwn(BLOG_DESTINATIONS, post.slug));
   const plants = plantsRes.data ?? [];
   const months = monthsRes.data ?? [];
-  const zones = zonesRes.data ?? [];
 
   const entries: SitemapEntry[] = [
     { loc: "/" },
-    { loc: "/sakalender" },
+    { loc: "/verktyg/jordkalkylator-pallkrage" },
     { loc: "/odlingsplan" },
     { loc: "/odlingsakuten" },
     { loc: "/gro" },
@@ -83,7 +79,8 @@ Deno.serve(async (req) => {
     { loc: "/blogg", lastmod: latestDate(posts.map((post) => post.updated_at || post.published_at)) },
     { loc: "/vaxter", lastmod: latestDate(plants.map((plant) => plant.updated_at || plant.created_at)) },
     { loc: "/odlingskalender", lastmod: latestDate(months.map((month) => month.updated_at || month.created_at)) },
-    { loc: "/zoner", lastmod: latestDate(zones.map((zone) => zone.updated_at || zone.created_at)) },
+    { loc: "/odlingszon" },
+    ...Array.from({ length: 8 }, (_, i) => ({ loc: `/odlingszon/${i + 1}` })),
     // Såtidssidorna genereras ur såmatrisen – ingen CMS-rad, därför ingen lastmod.
     ...SATIDER_ROUTES.map((loc) => ({ loc })),
     { loc: FROST_PATH },
@@ -112,36 +109,9 @@ Deno.serve(async (req) => {
       loc: `/odlingskalender/${month.slug}`,
       lastmod: dateOnly(month.updated_at || month.created_at),
     });
-    entries.push({
-      loc: `/manad/${month.slug}`,
-      lastmod: dateOnly(month.updated_at || month.created_at),
-    });
   }
-
-  for (const zone of zones) {
-    entries.push({
-      loc: `/zoner/${zone.slug}`,
-      lastmod: dateOnly(zone.updated_at || zone.created_at),
-    });
-  }
-
-  const tags = new Map<string, string[]>();
-  for (const post of posts as Array<{ tags: string[] | null; updated_at: string | null; published_at: string | null }>) {
-    for (const tag of Array.isArray(post.tags) ? post.tags : []) {
-      const normalized = tag?.trim();
-      if (!normalized) continue;
-      const dates = tags.get(normalized) ?? [];
-      const date = post.updated_at || post.published_at;
-      if (date) dates.push(date);
-      tags.set(normalized, dates);
-    }
-  }
-
-  for (const [tag, dates] of tags) {
-    entries.push({
-      loc: `/blogg/tagg/${encodeURIComponent(tag)}`,
-      lastmod: latestDate(dates),
-    });
+  for (const slug of FEATURED_PLANT_SLUGS) {
+    if (!plants.some(p => p.slug === slug)) entries.push({ loc: `/vaxter/${slug}` });
   }
 
   let xml = `<?xml version="1.0" encoding="UTF-8"?>

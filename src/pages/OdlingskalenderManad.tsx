@@ -37,7 +37,6 @@ export default function OdlingskalenderManad() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { zone, setZone } = useOdlingszon();
-  const monthPathPrefix = location.pathname.startsWith('/manad') ? '/manad' : '/odlingskalender';
 
   const monthIndex = MONTH_NAMES_SV.indexOf((slug || '') as (typeof MONTH_NAMES_SV)[number]);
   const monthNumber = monthIndex + 1;
@@ -72,7 +71,7 @@ export default function OdlingskalenderManad() {
   if (monthIndex < 0) {
     return (
       <PublicNotFound
-        path={`${monthPathPrefix}/${slug || ''}`}
+        path={`/odlingskalender/${slug || ''}`}
         title="Månaden hittades inte"
         description="Den där månaden finns inte i odlingskalendern."
         backTo="/odlingskalender"
@@ -165,7 +164,7 @@ export default function OdlingskalenderManad() {
           month?.intro?.slice(0, 160) ||
           `Odlingskalender för ${monthName} ${CURRENT_YEAR}: förodling, direktsådd, utplantering, skörd och skötsel med vecknummer för din klimatzon.`
         }
-        path={`${monthPathPrefix}/${monthName}`}
+        path={`/odlingskalender/${monthName}`}
         ogType="article"
         articleMeta={{ publishedTime: month?.created_at, modifiedTime: month?.updated_at }}
         jsonLd={jsonLd}

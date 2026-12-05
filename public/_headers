@@ -1,0 +1,4 @@
+/blogg/tagg/*
+  X-Robots-Tag: noindex, follow
+/login
+  X-Robots-Tag: noindex, nofollow, noarchive

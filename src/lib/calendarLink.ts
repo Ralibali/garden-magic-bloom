@@ -49,15 +49,16 @@ export function readCalendarLink(hash: string): CalendarPlan | null {
   }
 }
 
-export function calendarStartingPoint(params: URLSearchParams, hash: string) {
+/** A shared plan wins, then ?zon= (the public guides link with it) or ?zone=, then the visitor's saved zone. */
+export function calendarStartingPoint(params: URLSearchParams, hash: string, fallbackZone = '3') {
   const shared = readCalendarLink(hash);
   if (shared) return { plan: shared, showResult: true };
   const crops = params.getAll('crop').map(value =>
     sowingMatrix.find(c => c.name.toLocaleLowerCase('sv') === value.toLocaleLowerCase('sv'))?.name
   ).filter((crop): crop is string => Boolean(crop));
   const bed = params.get('mall') === 'pallkrage-120x80';
-  const zone = params.get('zone') ?? '';
-  const plan: CalendarPlan = { type: 'sakalender', season: guideSeasonYear(), zone: /^[1-8]$/.test(zone) ? zone : '3',
+  const zone = params.get('zon') ?? params.get('zone') ?? '';
+  const plan: CalendarPlan = { type: 'sakalender', season: guideSeasonYear(), zone: /^[1-8]$/.test(zone) ? zone : /^[1-8]$/.test(fallbackZone) ? fallbackZone : '3',
     method: 'Pallkrage', crops: crops.length ? [...new Set(crops)] : bed ? [...raisedBedCrops] : ['Tomat', 'Gurka', 'Morot', 'Sallat'], varieties: {} };
   return { plan, showResult: crops.length > 0 && !bed };
 }

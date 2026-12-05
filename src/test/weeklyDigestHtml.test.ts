@@ -20,7 +20,7 @@ describe('veckomejlets HTML', () => {
     expect(html).toContain('<h2 style="font-size:18px; margin:22px 0 6px; color:#16351f;">Dina påminnelser</h2>');
     expect(html).toContain('Köp såjord &amp; krukor – fredag 3 apr');
     expect(html).toContain('1 påminnelse är försenad');
-    expect(html).toContain('<a href="https://odlingsdagboken.com/satider/tomat" style="color:#2f6b3d;">Tomat</a> <strong style="color:#b91c1c;">– sista veckan</strong>');
+    expect(html).toContain('<a href="https://odlingsdagboken.com/sakalender/tomat" style="color:#2f6b3d;">Tomat</a> <strong style="color:#b91c1c;">– sista veckan</strong>');
     expect(html).toContain('Tomat – Sungold – förodlas');
     expect(html).not.toContain('indoor');
     expect(html).toContain('href="https://odlingsdagboken.com/app/calendar"');

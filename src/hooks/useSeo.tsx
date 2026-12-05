@@ -11,7 +11,7 @@ interface SeoProps {
   ogType?: string;
   ogImage?: string;
   ogImageAlt?: string;
-  noindex?: boolean;
+  noindex?: boolean | 'follow';
   jsonLd?: Record<string, any> | Record<string, any>[];
   articleMeta?: {
     publishedTime?: string;
@@ -50,7 +50,7 @@ export function Seo({ title, description, path, ogType = 'website', ogImage, ogI
       <html lang="sv" />
       <title>{title}</title>
       <meta name="description" content={description} />
-      <meta name="robots" content={noindex ? 'noindex, nofollow, noarchive' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
+      <meta name="robots" content={noindex === 'follow' ? 'noindex, follow' : noindex ? 'noindex, nofollow, noarchive' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'} />
       <link rel="canonical" href={fullUrl} />
       <link rel="alternate" href={fullUrl} hrefLang="sv-SE" />
       <link rel="alternate" href={fullUrl} hrefLang="x-default" />

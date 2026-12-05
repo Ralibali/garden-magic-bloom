@@ -18,4 +18,12 @@ describe('portable sowing calendars', () => {
     expect(preset.plan.crops).toContain('Dill');
     expect(readCalendarLink('#plan=invalid')).toBeNull();
   });
+  it('starts in the zone from the guides, then the saved zone, but keeps a shared plan', () => {
+    expect(calendarStartingPoint(new URLSearchParams('zon=5'), '', '2').plan.zone).toBe('5');
+    expect(calendarStartingPoint(new URLSearchParams('zone=4'), '', '2').plan.zone).toBe('4');
+    expect(calendarStartingPoint(new URLSearchParams(''), '', '2').plan.zone).toBe('2');
+    expect(calendarStartingPoint(new URLSearchParams(''), '', 'x').plan.zone).toBe('3');
+    const shared = new URL(calendarLink({ ...calendarStartingPoint(new URLSearchParams('crop=Tomat&zon=6'), '').plan }));
+    expect(calendarStartingPoint(new URLSearchParams('zon=1'), shared.hash, '2').plan.zone).toBe('6');
+  });
 });

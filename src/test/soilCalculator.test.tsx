@@ -1,0 +1,47 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it, vi } from 'vitest';
+import { isSoilBed, soilEstimate } from '@/lib/soilCalculator';
+import { destinationFromSearch, loadProductIntent } from '@/lib/productIntent';
+import SoilCalculator from '@/pages/SoilCalculator';
+
+vi.mock('@/hooks/useSeo', () => ({ Seo: () => null }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
+vi.mock('@/lib/analytics', () => ({ trackEvent: () => {} }));
+
+describe('jordkalkylatorn', () => {
+  const standard = { length: 120, width: 80, depth: 20, layers: 1, beds: 1 };
+
+  it('uses cubic centimetres and rounds bags only after adding all beds', () => {
+    expect(soilEstimate(standard)).toMatchObject({ litres: 192, bags: 4 });
+    expect(soilEstimate({ length: 80, width: 40, depth: 20, layers: 1, beds: 3 })).toMatchObject({ litres: 192, bags: 4 });
+    expect(isSoilBed({ ...standard, layers: 1.5 })).toBe(false);
+    expect(isSoilBed({ ...standard, depth: 0 })).toBe(false);
+    expect(isSoilBed({ ...standard, beds: Infinity })).toBe(false);
+  });
+
+  it('carries a custom calculation through registration into an unsaved bed draft', () => {
+    render(<MemoryRouter><SoilCalculator /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText('Storlek i centimeter'), { target: { value: 'Egna mått' } });
+    fireEvent.change(screen.getByLabelText('Invändig längd (cm)'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('Invändig bredd (cm)'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('Kragar på höjden'), { target: { value: '2' } });
+    expect(screen.getByRole('heading', { name: '200 liter jord' })).toBeInTheDocument();
+    expect(screen.getByText('4 säckar à 50 liter')).toBeInTheDocument();
+    const packs = within(screen.getByRole('table', { name: 'Jordsäckar för 200 liter jord' }));
+    expect(packs.getByRole('row', { name: '40 liter 5 0 liter' })).toBeInTheDocument();
+    expect(packs.getByRole('row', { name: '50 liter 4 0 liter' })).toBeInTheDocument();
+    expect(packs.getByRole('row', { name: '60 liter 4 40 liter' })).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /Planera dina pallkragar/ });
+    const url = new URL(link.getAttribute('href')!, 'https://odlingsdagboken.com');
+    fireEvent.click(link);
+    expect(url.pathname).toBe('/login');
+    const dest = destinationFromSearch(url.searchParams, loadProductIntent());
+    expect(dest.path).toBe('/app/beds');
+    expect(destinationFromSearch(url.searchParams, null)).toEqual(dest);
+    expect(dest.state).toMatchObject({ soilDraft: { name: 'Pallkrage', description: expect.stringContaining('200 liter') } });
+    fireEvent.change(screen.getByLabelText('Antal bäddar'), { target: { value: '' } });
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Planera dina pallkragar/ })).toBeNull();
+  });
+});

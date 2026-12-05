@@ -2,7 +2,7 @@
 // cropSlug i src/lib/sowingGuide.ts; src/test/satiderRoutes.test.ts håller dem lika.
 import { sowingWeeks } from './sowingWeeks.ts';
 
-export const SATIDER_PATH = '/satider';
+export const SATIDER_PATH = '/sakalender';
 
 export function cropSlug(name: string): string {
   return name.toLowerCase()

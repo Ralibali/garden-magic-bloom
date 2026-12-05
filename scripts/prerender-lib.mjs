@@ -40,7 +40,7 @@ export const REQUIRED_FIRST_BYTE_PAGES = [
   },
 ];
 
-/** Existing /manad/:slug router paths — same CMS months as /odlingskalender/:slug. */
+/** Always publish one canonical page for each month, even if the CMS row is missing. */
 export const MONTH_SLUGS = manadFallbackMonths.map((month) => month.slug);
 
 export function supabaseConfig() {
@@ -88,7 +88,7 @@ export function calendarMonthFirstByte(month, pathPrefix = '/odlingskalender') {
 }
 
 export const REQUIRED_MANAD_FIRST_BYTE_PAGES = manadFallbackMonths.map((month) =>
-  calendarMonthFirstByte(month, '/manad'),
+  calendarMonthFirstByte(month),
 );
 
 export function allGuardedFirstBytePages() {
@@ -142,13 +142,13 @@ function replaceTitle(html, title) {
 }
 
 function replaceMetaName(html, name, content) {
-  const tag = `<meta name="${name}" content="${escapeHtml(content)}" />`;
+  const tag = `<meta name="${name}" content="${escapeHtml(content)}" data-rh="true" />`;
   const regex = new RegExp(`<meta\\s+name=["']${escapeRegExp(name)}["'][^>]*>`, 'i');
   return regex.test(html) ? html.replace(regex, tag) : html.replace('</head>', `  ${tag}\n  </head>`);
 }
 
 function replaceMetaProperty(html, property, content) {
-  const tag = `<meta property="${property}" content="${escapeHtml(content)}" />`;
+  const tag = `<meta property="${property}" content="${escapeHtml(content)}" data-rh="true" />`;
   const regex = new RegExp(`<meta\\s+property=["']${escapeRegExp(property)}["'][^>]*>`, 'i');
   return regex.test(html) ? html.replace(regex, tag) : html.replace('</head>', `  ${tag}\n  </head>`);
 }
@@ -159,7 +159,7 @@ function replaceCanonical(html, canonical) {
 }
 
 function replaceAlternate(html, hreflang, href) {
-  const tag = `<link rel="alternate" hreflang="${hreflang}" href="${escapeHtml(href)}" />`;
+  const tag = `<link rel="alternate" hreflang="${hreflang}" href="${escapeHtml(href)}" data-rh="true" />`;
   const regex = new RegExp(`<link\\s+rel=["']alternate["'][^>]*hreflang=["']${escapeRegExp(hreflang)}["'][^>]*>`, 'i');
   return regex.test(html) ? html.replace(regex, tag) : html.replace('</head>', `  ${tag}\n  </head>`);
 }
@@ -167,7 +167,7 @@ function replaceAlternate(html, hreflang, href) {
 function injectJsonLd(html, schema) {
   if (!schema) return html;
   const payload = JSON.stringify({ '@context': 'https://schema.org', ...(Array.isArray(schema) ? { '@graph': schema } : schema) }).replace(/</g, '\\u003c');
-  const script = `<script id="prerender-page-schema" type="application/ld+json">${payload}</script>`;
+  const script = `<script id="prerender-page-schema" data-rh="true" type="application/ld+json">${payload}</script>`;
   const cleaned = html.replace(/\s*<script id="prerender-page-schema"[\s\S]*?<\/script>/i, '');
   return cleaned.replace('</head>', `  ${script}\n  </head>`);
 }
@@ -179,9 +179,9 @@ export function plantAddCtaMarkup(crop) {
   return `<aside aria-label="Lägg till ${escapeHtml(name)} i din odling" data-cta="add-plant"><h2>Lägg till ${escapeHtml(name)} i min odling</h2><p>Prefyll såloggen med ${escapeHtml(name.toLowerCase())} så du kan välja bädd, sådatum och sort.</p><p><a href="${escapeHtml(href)}">Lägg till ${escapeHtml(name)} i min odling</a></p></aside>`;
 }
 
-/** Addrevenue Din trädgård — /manad/maj only. Copy is verbatim READY 2026-09-02. */
+/** Addrevenue Din trädgård — /odlingskalender/maj only. Copy is verbatim READY 2026-09-02. */
 export const DIN_TRADGARD_MAJ_ANNONS = {
-  route: '/manad/maj',
+  route: '/odlingskalender/maj',
   href: 'https://addrevenue.io/t?a=985743&c=3467735',
   disclosure: 'Annons',
   disclosureLine: 'Affiliatelänkar till Din trädgård.',
@@ -204,12 +204,12 @@ export function fallbackMarkup(page) {
     : typeof page.articleContent === 'string' && page.articleContent.trim()
       ? renderBlogContent(page.articleContent)
       : `<p>${escapeHtml(body)}</p>`;
-  const image = page.image ? `<img src="${escapeHtml(page.image)}" alt="${escapeHtml(page.imageAlt || page.heading || page.title)}" style="display:block;width:100%;max-width:760px;aspect-ratio:16/9;object-fit:cover;border-radius:18px;margin:24px 0" />` : '';
+  const image = page.figureHtml ?? (page.image ? `<img src="${escapeHtml(page.image)}" alt="${escapeHtml(page.imageAlt || page.heading || page.title)}" style="display:block;width:100%;max-width:760px;aspect-ratio:16/9;object-fit:cover;border-radius:18px;margin:24px 0" />` : '');
   const published = page.publishedTime ? `<p><small>Publicerad ${escapeHtml(page.publishedTime.slice(0, 10))}</small></p>` : '';
   const plantCta = page.plantName ? plantAddCtaMarkup(page.plantName) : '';
   const afterContent = typeof page.afterContentHtml === 'string' ? page.afterContentHtml : '';
   const annonsCta = annonsCtaMarkup(page.route);
-  return `<div id="root"><main id="main-content" style="max-width:900px;margin:56px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.65;color:#173226"><nav aria-label="Huvudnavigation" style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:36px"><a href="/">Odlingsdagboken</a><a href="/funktioner">Funktioner</a><a href="/hur-det-fungerar">Hur det fungerar</a><a href="/sakalender">Såkalender</a><a href="/satider">Såtider</a><a href="/vaxter">Växter</a><a href="/blogg">Blogg</a></nav><article><h1>${escapeHtml(page.heading || page.title)}</h1>${published}${image}${articleBody}${afterContent}${annonsCta}${page.route === '/blogg/vattningsvakt-checklista-tradgard' ? '<p>AI-assisterad originalguide, skriven med ChatGPT. Arbetsmallen är ett redaktionellt förslag.</p>' : ''}${plantCta}</article><p style="margin-top:32px"><a href="/login?mode=register">Skapa gratis konto</a></p></main></div>`;
+  return `<div id="root"><main id="main-content" style="max-width:900px;margin:56px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.65;color:#173226"><nav aria-label="Huvudnavigation" style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:36px"><a href="/">Odlingsdagboken</a><a href="/funktioner">Funktioner</a><a href="/hur-det-fungerar">Hur det fungerar</a><a href="/sakalender">Såkalender</a><a href="/odlingszon">Odlingszoner</a><a href="/vaxter">Växter</a><a href="/blogg">Blogg</a></nav><article><h1>${escapeHtml(page.heading || page.title)}</h1>${published}${image}${articleBody}${afterContent}${annonsCta}${page.route === '/blogg/vattningsvakt-checklista-tradgard' ? '<p>AI-assisterad originalguide, skriven med ChatGPT. Arbetsmallen är ett redaktionellt förslag.</p>' : ''}${plantCta}</article><p style="margin-top:32px"><a href="/login?mode=register">Skapa gratis konto</a></p></main></div>`;
 }
 
 export function pageSchema(page) {
@@ -239,11 +239,11 @@ export function pageSchema(page) {
 
 export function renderPage(template, page) {
   const canonical = canonicalFor(page.route);
-  const image = page.image || DEFAULT_OG_IMAGE;
+  const image = new URL(page.image || DEFAULT_OG_IMAGE, ORIGIN).href;
   let html = template;
   html = replaceTitle(html, page.title);
   html = replaceMetaName(html, 'description', page.description);
-  html = replaceMetaName(html, 'robots', page.noindex ? 'noindex, nofollow, noarchive' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
+  html = replaceMetaName(html, 'robots', page.noindex === 'follow' ? 'noindex, follow' : page.noindex ? 'noindex, nofollow, noarchive' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
   html = replaceCanonical(html, canonical);
   html = replaceAlternate(html, 'sv-SE', canonical);
   html = replaceAlternate(html, 'x-default', canonical);
@@ -275,6 +275,7 @@ export function prerenderBootPayload(page) {
     route,
     heading: page.heading || page.title || '',
     plantName: page.plantName || null,
+    ...(page.articleSeed ? { article: page.articleSeed } : {}),
     slug,
   };
 }

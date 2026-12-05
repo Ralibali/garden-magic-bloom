@@ -1,28 +1,27 @@
 /**
- * Publika såtidssidor (/satider och /satider/:gröda). Allt innehåll räknas fram
+ * Publika såtidssidor (/sakalender och /sakalender/:gröda). Allt innehåll räknas fram
  * ur såmatrisen, så sidorna kan aldrig säga emot appens kalender. Samma modell
  * används av React-sidan och av prerender-steget (scripts/prerender.mjs), som
  * skriver ut fullständig HTML åt sökmotorer och AI-läsare.
  */
 import { sowingMatrix, ZONE_LAST_FROST_WEEK, type CropEntry, type CropTiming } from '@/data/sowingMatrix';
-import { ZONE_PLACES } from '@/lib/swedishZones';
+import profiles from '@/data/zone-profiles.json';
 import { addDays, buildIcs, FROST_SENSITIVE_CROPS, isoWeekMonday, MONTHS_SV, type CalendarEvent } from '@/lib/gardenCalendar';
-import { cropSlug, POPULAR_CROP_NAMES, queryName, SATIDER_PATH, VERB, verbFor } from '@/lib/guideRoutes';
+import { cropSlug, guideSeasonYear, POPULAR_CROP_NAMES, queryName, SATIDER_PATH, VERB, verbFor } from '@/lib/guideRoutes';
 
-export { cropSlug, queryName, SATIDER_PATH, verbFor };
+export { cropSlug, guideSeasonYear, queryName, SATIDER_PATH, verbFor };
+
+export const LOCAL_ZONE_EXAMPLE = {
+  title: 'Vilken zon ska jag välja i Linköping?',
+  text: 'Ortsökningen använder zon 3 som riktvärde för Linköping. Besöksträdgården Blåsut i Jägarvallen anger zon 2 för sin tomt och beskriver ändå läget som kallt. Slå upp din egen adress på zonkartan och välj den zonen i kalendern. Följ nattprognosen inför utplantering och mät gärna temperaturen vid bädden, särskilt om den ligger i en svacka.',
+  mapUrl: 'https://svensktradgard.se/tradgardsrad/zonkartan/digitala-zonkartan/',
+  gardenUrl: 'https://svensktradgard.se/besokstradgardar/blasut/',
+};
 
 export const SITE_ORIGIN = 'https://odlingsdagboken.com';
-/** Zonen texterna utgår från: flest svenska odlare bor i zon 3 (Mälardalen och Östergötland). */
+/** Såguiderna visar zon 3 som exempel före tabellen för alla åtta zoner. */
 export const REFERENCE_ZONE = 3;
 export const ZONES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
-
-/**
- * Året sidorna visar datum för. Från november planerar de flesta nästa säsong,
- * så då visas nästa års veckor.
- */
-export function guideSeasonYear(date = new Date()): number {
-  return date.getMonth() >= 10 ? date.getFullYear() + 1 : date.getFullYear();
-}
 
 export type GuideStep = 'forodla' | 'planteraUt' | 'direktsa' | 'skorda';
 export const GUIDE_STEPS: GuideStep[] = ['forodla', 'planteraUt', 'direktsa', 'skorda'];
@@ -44,16 +43,9 @@ export const CATEGORY_TITLES: Record<NonNullable<CropEntry['category']>, string>
   flerårigt: 'Fleråriga',
 };
 
-export const ZONE_REGION: Record<number, string> = {
-  1: 'Skåne och sydkusten',
-  2: 'Västkusten och södra Götaland',
-  3: 'Mälardalen och Östergötland',
-  4: 'södra Norrlandskusten och Bergslagen',
-  5: 'Dalarna och mellersta Norrland',
-  6: 'Jämtland och Västerbotten',
-  7: 'Norrbottens kustland',
-  8: 'fjällen och Lappland',
-};
+export const ZONE_REGION: Record<number, string> = Object.fromEntries(
+  profiles.map(profile => [profile.zone, profile.region]),
+);
 
 // ─── Namn och ordval ──────────────────────────────────────────────────────
 
@@ -206,7 +198,7 @@ function rowFor(crop: CropEntry, zone: number, year: number): ZoneRow {
   return {
     zone,
     region: ZONE_REGION[zone],
-    places: ZONE_PLACES.find((z) => z.zone === zone)?.places ?? [],
+    places: profiles.find((z) => z.zone === zone)?.places ?? [],
     steps,
     protectedOnly,
     note: timing?.note,
@@ -277,8 +269,8 @@ function zoneSpread(crop: string, rows: ZoneRow[]): string | null {
   const north = rows[7].steps[step];
   const refWindow = ref.steps[step]!;
   const pieces: string[] = [];
-  if (south && south.start < refWindow.start) pieces.push(`i ${ZONE_REGION[1]} (zon 1) kan du börja ungefär ${refWindow.start - south.start} veckor tidigare`);
-  if (north && north.start > refWindow.start) pieces.push(`i ${ZONE_REGION[8]} (zon 8) ungefär ${north.start - refWindow.start} veckor senare`);
+  if (south && south.start < refWindow.start) pieces.push(`i zon 1 kan du börja ungefär ${refWindow.start - south.start} veckor tidigare`);
+  if (north && north.start > refWindow.start) pieces.push(`i zon 8 ungefär ${north.start - refWindow.start} veckor senare`);
   const northRow = rows[7];
   let text = pieces.length ? `${pieces.join(' och ')}.` : '';
   if (text) text = text.charAt(0).toUpperCase() + text.slice(1);
@@ -303,7 +295,7 @@ function faqsFor(crop: string, rows: ZoneRow[], quickAnswer: string): Faq[] {
   const q = queryName(crop);
   const verb = verbFor(crop);
   const ref = rows.find((r) => r.zone === REFERENCE_ZONE)!;
-  const faqs: Faq[] = [{ question: `När ska man ${verb} ${q} i Stockholm?`, answer: quickAnswer.replace(/^I zon 3 – till exempel [^–]+– /, 'Stockholm ligger i odlingszon 3. Där ') }];
+  const faqs: Faq[] = [{ question: `När ska man ${verb} ${q} i Stockholm?`, answer: quickAnswer.replace(/^I zon 3 – till exempel [^–]+– /, 'Kontrollera din adress i zonkartan. Om du odlar i zon 3 i Stockholm ') }];
 
   const pre = ref.steps.forodla;
   if (pre && crop !== 'Potatis') {
@@ -312,7 +304,7 @@ function faqsFor(crop: string, rows: ZoneRow[], quickAnswer: string): Faq[] {
     if (before.length === 2) {
       faqs.push({
         question: `Hur långt före sista frost ska man förodla ${q}?`,
-        answer: `Räkna med ungefär ${before[0]}–${before[1]} veckor före den normala sista frostnatten. I zon 3 brukar frosten vara över runt vecka ${frost}, så förodlingen startar ${weeksText(pre)}. Börjar du tidigare blir plantorna lätt långa och rangliga innan de får komma ut.`,
+        answer: `Räkna med ungefär ${before[0]}–${before[1]} veckor före den normala sista frostnatten. Kalendern använder vecka ${frost} som riktmärke i zon 3 och föreslår förodling ${weeksText(pre)}. Börjar du tidigare blir plantorna lätt långa och rangliga innan de får komma ut.`,
       });
     }
   }

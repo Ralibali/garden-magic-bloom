@@ -37,11 +37,12 @@ export default function AddPlantCta({ crop, slug, className = '' }: AddPlantCtaP
       data-cta="add-plant"
       className={`rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/6 via-card to-accent/5 p-5 sm:p-6 ${className}`}
     >
-      <h2 className="font-serif text-xl text-foreground mb-2">Planera {crop.toLocaleLowerCase('sv')}</h2>
-      <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-        Se såtiderna direkt utan konto. Med ett gratis konto kan du sedan spara till din egen odling.
-      </p>
-      {!isAuthenticated && <Button asChild size="lg" className="mb-3 mr-3 gap-2 min-h-11"><Link to={`/sakalender?crop=${encodeURIComponent(guideCrop?.name || crop)}`}>Visa min såkalender <ArrowRight className="h-4 w-4" /></Link></Button>}
+      <h2 className="font-serif text-xl text-foreground mb-2">Lägg till {crop.toLocaleLowerCase('sv')} i min odling</h2>
+      {!isAuthenticated && <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+        {guideCrop ? 'Se såtiderna direkt utan konto. Med ett gratis konto kan du spara din odling.'
+          : 'Med ett gratis konto kan du spara växten i dagboken och följa din odling.'}
+      </p>}
+      {!isAuthenticated && guideCrop && <Button asChild size="lg" className="mb-3 mr-3 gap-2 min-h-11"><Link to={`/sakalender?crop=${encodeURIComponent(guideCrop.name)}`}>Visa min såkalender <ArrowRight className="h-4 w-4" /></Link></Button>}
       <Button asChild variant={isAuthenticated ? 'default' : 'outline'} size="lg" className="gap-2 min-h-[44px]">
         <Link to={href} onClick={go}>
           <Sprout className="h-4 w-4" />

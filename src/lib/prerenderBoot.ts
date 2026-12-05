@@ -1,5 +1,8 @@
+import type { loadPublicBlogPost } from '@/lib/publicBlog';
+
 export type PrerenderBoot = {
   route?: string;
+  article?: Awaited<ReturnType<typeof loadPublicBlogPost>>;
   heading?: string;
   plantName?: string | null;
   slug?: string | null;

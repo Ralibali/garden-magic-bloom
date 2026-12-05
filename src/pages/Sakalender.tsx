@@ -1,12 +1,15 @@
 import PublicLayout from '@/components/PublicLayout';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Seo } from '@/hooks/useSeo';
 import { Button } from '@/components/ui/button';
 import PublicEmailCapture from '@/components/PublicEmailCapture';
 import CalendarCrossLink from '@/components/CalendarCrossLink';
 import { ArrowRight, CalendarDays, Check, Copy, Sprout } from 'lucide-react';
-import { sowingMatrix, formatRange, getCropTiming, type CropTiming } from '@/data/sowingMatrix';
+import { sowingMatrix, getCropTiming, type CropTiming } from '@/data/sowingMatrix';
+import { guideWindow, harvestsNextYear } from '@/lib/sowingGuide';
+import SowingDirectory from '@/components/SowingDirectory';
+import { useOdlingszon } from '@/hooks/useOdlingszon';
 import { calendarChannel, calendarLink, calendarStartingPoint, growingMethods, type CalendarPlan } from '@/lib/calendarLink';
 import { buildSeasonPlan, formatLongDate } from '@/lib/gardenCalendar';
 import { localDateKey } from '@/lib/gardenToday';
@@ -19,8 +22,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/hooks/use-toast';
 import { cropSlug, SATIDER_PATH } from '@/lib/guideRoutes';
 
-
-
 function zoneText(zone: string) {
   if (['1', '2'].includes(zone)) return 'Du har ofta en tidigare start på säsongen, men håll ändå koll på kalla nätter på våren.';
   if (['3', '4'].includes(zone)) return 'Du har en klassisk svensk odlingssäsong där tajming vid utplantering gör stor skillnad.';
@@ -29,7 +30,12 @@ function zoneText(zone: string) {
   return 'När du vet din klimatzon kan råden bli ännu mer träffsäkra. Börja försiktigt och justera efter frost och lokalt väder.';
 }
 
-function CropRow({ name, timing }: { name: string; timing: CropTiming }) {
+function seasonRange(start: number | null, end: number | null, year: number) {
+  const range = guideWindow(start, end, year);
+  return range ? `${range.weeks} (${range.dates})` : '–';
+}
+
+function CropRow({ name, timing, year, harvestYear }: { name: string; timing: CropTiming; year: number; harvestYear: number }) {
   const hasPre = timing.preStart !== null;
   const hasPlant = timing.plantOutStart !== null;
   const hasDirect = timing.directSowStart !== null;
@@ -45,19 +51,19 @@ function CropRow({ name, timing }: { name: string; timing: CropTiming }) {
       <dl className="space-y-3 text-sm">
         {hasPre && (
           <div><dt className="font-medium text-foreground">Förodla inomhus</dt>
-            <dd className="text-muted-foreground">{formatRange(timing.preStart, timing.preEnd)}</dd></div>
+            <dd className="text-muted-foreground">{seasonRange(timing.preStart, timing.preEnd, year)}</dd></div>
         )}
         {hasPlant && (
           <div><dt className="font-medium text-foreground">Plantera ut</dt>
-            <dd className="text-muted-foreground">{formatRange(timing.plantOutStart, timing.plantOutEnd)}</dd></div>
+            <dd className="text-muted-foreground">{seasonRange(timing.plantOutStart, timing.plantOutEnd, year)}</dd></div>
         )}
         {hasDirect && (
           <div><dt className="font-medium text-foreground">Direktsådd</dt>
-            <dd className="text-muted-foreground">{formatRange(timing.directSowStart, timing.directSowEnd)}</dd></div>
+            <dd className="text-muted-foreground">{seasonRange(timing.directSowStart, timing.directSowEnd, year)}</dd></div>
         )}
         {hasHarvest ? (
           <div><dt className="font-medium text-foreground">Skörd</dt>
-            <dd className="text-muted-foreground">{formatRange(timing.harvestStart, timing.harvestEnd)}</dd></div>
+            <dd className="text-muted-foreground">{seasonRange(timing.harvestStart, timing.harvestEnd, harvestYear)}</dd></div>
         ) : (
           <div><dt className="font-medium text-foreground">Skörd</dt>
             <dd className="text-amber-700 dark:text-amber-400">Rekommenderas i växthus i denna zon.</dd></div>
@@ -78,9 +84,19 @@ export default function Sakalender() {
 }
 
 function CalendarBuilder({ params, hash }: { params: URLSearchParams; hash: string }) {
-  const [initial] = useState(() => calendarStartingPoint(params, hash));
+  const { zone: savedZone, setZone: saveZone } = useOdlingszon();
+  const [initial] = useState(() => calendarStartingPoint(params, hash, String(savedZone)));
   const { season } = initial.plan;
-  const [zone, setZone] = useState(initial.plan.zone);
+  const [zone, setZoneState] = useState(initial.plan.zone);
+  // The zone follows the visitor between the public tools; a shared plan keeps the sender's zone until it is changed.
+  function setZone(value: string) {
+    setZoneState(value);
+    if (/^[1-8]$/.test(value)) saveZone(Number(value));
+  }
+  const requestedZone = params.get('zon') ?? params.get('zone');
+  useEffect(() => {
+    if (requestedZone && /^[1-8]$/.test(requestedZone)) saveZone(Number(requestedZone));
+  }, [requestedZone, saveZone]);
   const [method, setMethod] = useState(initial.plan.method);
   const [selected, setSelected] = useState(initial.plan.crops);
   const [varieties, setVarieties] = useState(initial.plan.varieties);
@@ -171,8 +187,9 @@ function CalendarBuilder({ params, hash }: { params: URLSearchParams; hash: stri
             <div className="max-w-6xl mx-auto px-4 sm:px-8 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] gap-10 items-start">
               <div>
                 <p className="text-xs uppercase tracking-[0.2em] text-primary font-semibold mb-4">Gratis odlingsverktyg</p>
-                <h1 className="font-serif text-4xl sm:text-5xl text-foreground leading-tight mb-5">Skapa din personliga såkalender för {season}</h1>
-                <p className="text-lg text-muted-foreground leading-relaxed max-w-2xl mb-6">Välj klimatzon, odlingssätt och vad du vill odla. Odlingsdagboken visar ungefärliga veckor för förodling, utplantering, direktsådd och skörd – baserat på sista frost i just din zon.</p>
+                <h1 className="font-serif text-4xl sm:text-5xl text-foreground leading-tight mb-5">Såkalender {season} för din odlingszon</h1>
+                <p className="text-lg text-muted-foreground leading-relaxed max-w-2xl mb-6">Välj klimatzon, odlingssätt och vad du vill odla. Se förslag på veckor för förodling, direktsådd och utplantering. Anpassa efter jorden och nattprognosen där du odlar.</p>
+                <a href="#satider" className="mb-5 inline-block font-medium text-primary underline">Se såtider för alla grödor</a>
                 <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
                   <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-primary" /> Veckor anpassade efter zon 1–8</span>
                   <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-primary" /> Pallkrage, växthus och friland</span>
@@ -203,9 +220,9 @@ function CalendarBuilder({ params, hash }: { params: URLSearchParams; hash: stri
             <div className="max-w-6xl mx-auto px-4 sm:px-8 py-8 sm:py-12">
               <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] gap-6 items-start">
                 <div className="rounded-3xl border border-primary/20 bg-card p-5 sm:p-7 shadow-xl">
-                  <p className="text-xs uppercase tracking-[0.2em] text-primary font-semibold mb-3">Din såkalender för {season}</p>
-                  <h1 className="font-serif text-3xl sm:text-5xl text-foreground leading-tight mb-4">{zone === 'Vet inte' ? 'Exempeltider för zon 3' : 'Tider för zon ' + zone}</h1>
-                  <p className="text-muted-foreground leading-relaxed mb-5">Veckorna nedan utgår från sista frost i din zon. Spara kalendern och få påminnelser, logga sådder och följ upp vad som faktiskt fungerade. {zoneText(zone)}</p>
+                  <p className="text-xs uppercase tracking-[0.2em] text-primary font-semibold mb-3">Din såkalender är klar</p>
+                  <h1 className="font-serif text-3xl sm:text-5xl text-foreground leading-tight mb-4">Såkalender {season} för zon {numericZone}</h1>
+                  <p className="text-muted-foreground leading-relaxed mb-5">{zone === 'Vet inte' ? 'Här visas zon 3 tills du har valt din zon.' : 'Veckorna är riktvärden för din zon.'} Spara kalendern och få påminnelser, logga sådder och följ upp vad som faktiskt fungerade. {zoneText(zone)}</p>
                   {next && <div className="mb-5 rounded-xl bg-primary/10 p-4"><h2 className="font-semibold">Nästa steg i din plan</h2><p>{next.title}{varieties[next.crop] ? ' · ' + varieties[next.crop] : ''} från {formatLongDate(next.date)}.</p></div>}
                   <div className="grid md:grid-cols-2 gap-3 mb-5">
                     {selectedCrops.slice(0, 4).map(crop => {
@@ -217,9 +234,9 @@ function CalendarBuilder({ params, hash }: { params: URLSearchParams; hash: stri
                             <h2 className="font-serif text-xl text-foreground">{crop.name}{varieties[crop.name] ? ' · ' + varieties[crop.name] : ''}</h2>
                             <CalendarDays className="h-5 w-5 text-primary shrink-0" />
                           </div>
-                          {t.preStart !== null && <p className="text-sm text-muted-foreground"><strong className="text-foreground">Förodla:</strong> {formatRange(t.preStart, t.preEnd)}</p>}
-                          {t.plantOutStart !== null && <p className="text-sm text-muted-foreground"><strong className="text-foreground">Plantera ut:</strong> {formatRange(t.plantOutStart, t.plantOutEnd)}</p>}
-                          {t.directSowStart !== null && !t.plantOutStart && <p className="text-sm text-muted-foreground"><strong className="text-foreground">Direktsådd:</strong> {formatRange(t.directSowStart, t.directSowEnd)}</p>}
+                          {t.preStart !== null && <p className="text-sm text-muted-foreground"><strong className="text-foreground">Förodla:</strong> {seasonRange(t.preStart, t.preEnd, season)}</p>}
+                          {t.plantOutStart !== null && <p className="text-sm text-muted-foreground"><strong className="text-foreground">Plantera ut:</strong> {seasonRange(t.plantOutStart, t.plantOutEnd, season)}</p>}
+                          {t.directSowStart !== null && !t.plantOutStart && <p className="text-sm text-muted-foreground"><strong className="text-foreground">Direktsådd:</strong> {seasonRange(t.directSowStart, t.directSowEnd, season)}</p>}
                         </article>
                       );
                     })}
@@ -246,7 +263,7 @@ function CalendarBuilder({ params, hash }: { params: URLSearchParams; hash: stri
               {selectedCrops.map(crop => {
                 const t = getCropTiming(crop.name, numericZone);
                 if (!t) return null;
-                return <CropRow key={crop.name} name={crop.name} timing={t} />;
+                return <CropRow key={crop.name} name={crop.name} timing={t} year={season} harvestYear={harvestsNextYear(crop) ? season + 1 : season} />;
               })}
             </div>
             <div className="bg-card border border-border rounded-2xl p-6">
@@ -262,6 +279,7 @@ function CalendarBuilder({ params, hash }: { params: URLSearchParams; hash: stri
           </section>
         )}
       </div>
+      <SowingDirectory zone={numericZone} setZone={value => setZone(String(value))} />
     </PublicLayout>
   );
 }

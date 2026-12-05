@@ -1,3 +1,4 @@
+import groddar from '@/data/growing-guides/groddar.json';
 import { subjectImage } from '@/lib/plantImage';
 import { plantTiming } from "@/lib/plantPresentation";
 import { Seo } from '@/hooks/useSeo';
@@ -28,7 +29,11 @@ export default function VaxterIndex() {
         .order('featured', { ascending: false })
         .order('name', { ascending: true });
       if (error) throw error;
-      return data;
+      if (data.some(plant => plant.slug === groddar.slug)) return data;
+      return [...data, { id: groddar.slug, slug: groddar.slug, name: groddar.name, latin_name: null,
+        category: 'grönsak', description_short: groddar.description, image_url: groddar.image, image_alt: groddar.name,
+        difficulty: null, harvest_start: null, harvest_end: null, sow_indoor_start: null, sow_indoor_end: null,
+        sow_outdoor_start: null, sow_outdoor_end: null }];
     },
   });
 

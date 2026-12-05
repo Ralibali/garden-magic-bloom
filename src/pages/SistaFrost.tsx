@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BellRing, MapPin, Search, Snowflake } from 'lucide-react';
+import LocalZoneExample from '@/components/LocalZoneExample';
 import PublicLayout from '@/components/PublicLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,9 +58,9 @@ export default function SistaFrost() {
           </div>
           {hit ? (
             <div className="mt-4 space-y-1 text-sm" role="status">
-              <p className="text-base font-semibold text-foreground">{hit.place} ligger i odlingszon {hit.zone} ({hit.region}).</p>
-              <p>Sista frost normalt: <strong>vecka {hit.lastFrostWeek}</strong> ({hit.lastFrostDates}).</p>
-              <p>Första höstfrost normalt: <strong>vecka {hit.firstFrostWeek}</strong> ({hit.firstFrostDates}).</p>
+              <p className="text-base font-semibold text-foreground">För {hit.place} visar kalendern zon {hit.zone} som riktvärde.</p>
+              <p>Riktvärde för sista vårfrost: <strong>vecka {hit.lastFrostWeek}</strong> ({hit.lastFrostDates}).</p>
+              <p>Riktvärde för första höstfrost: <strong>vecka {hit.firstFrostWeek}</strong> ({hit.firstFrostDates}).</p>
               <p>Frostkänsliga plantor ut tidigast: <strong>vecka {hit.plantOutWeek}</strong>. Frostfri säsong: cirka {hit.frostFreeWeeks} veckor.</p>
               {hit.zone !== zone && (
                 <Button variant="link" className="h-auto p-0" onClick={() => setZone(hit.zone)}>Spara zon {hit.zone} som min zon på sajten</Button>
@@ -67,16 +68,19 @@ export default function SistaFrost() {
             </div>
           ) : searched ? (
             <p className="mt-4 text-sm text-muted-foreground" role="status">
-              Vi har ingen uppgift om orten. Välj den närmaste större orten i listan, eller <Link to="/zoner" className="text-primary hover:underline">hitta din zon på kartan</Link>.
+              Vi har ingen uppgift om orten. Välj den närmaste större orten i listan, eller <Link to="/odlingszon" className="text-primary hover:underline">hitta din zon på kartan</Link>.
             </p>
           ) : null}
         </section>
+
+        <LocalZoneExample />
+        <p className="mb-6"><Link className="text-primary underline" to={`${SATIDER_PATH}/tomat`}>Välj zon och planera dina tomater</Link></p>
 
         <section aria-labelledby="zones-heading" className="mb-10">
           <h2 id="zones-heading" className="mb-3 font-serif text-2xl text-foreground">Sista och första frost per odlingszon</h2>
           <div className="overflow-x-auto rounded-2xl border border-border/70 bg-card/70">
             <table className="w-full min-w-[640px] text-sm">
-              <caption className="sr-only">Normal sista vårfrost och första höstfrost per zon {guide.year}</caption>
+              <caption className="sr-only">Planeringsveckor för vårfrost och höstfrost per zon {guide.year}</caption>
               <thead className="bg-muted/40 text-left text-xs uppercase tracking-[0.08em] text-muted-foreground">
                 <tr>
                   <th scope="col" className="p-3">Zon</th>
@@ -102,7 +106,7 @@ export default function SistaFrost() {
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Normalvärden för ett genomsnittligt år, datum för {guide.year}. Lokalt läge kan skilja en till två veckor åt båda hållen.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Riktvärden ur såkalendern, datum för {guide.year}. Frost kan komma senare i din trädgård.</p>
         </section>
 
         <section className="mb-10 flex flex-col gap-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/6 via-card to-accent/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
@@ -112,7 +116,7 @@ export default function SistaFrost() {
           </div>
           <Button asChild className="shrink-0"><Link to={alertHref}>Slå på frostvarning <ArrowRight className="h-4 w-4" /></Link></Button>
           <p className="mt-4"><Link className="font-semibold underline" to={`/sakalender?crop=Tomat&zone=${zone}&via=sista-frost`}>Planera mina tomater i zon {zone}</Link></p>
-          </section>
+        </section>
 
         <section aria-labelledby="places-heading" className="mb-10">
           <h2 id="places-heading" className="mb-3 font-serif text-2xl text-foreground">Sista frost ort för ort</h2>
@@ -154,7 +158,7 @@ export default function SistaFrost() {
         </section>
 
         <p className="text-sm text-muted-foreground">
-          Läs mer om <Link to="/zoner" className="text-primary hover:underline">Sveriges odlingszoner</Link> eller se <Link to="/odlingskalender" className="text-primary hover:underline">odlingskalendern månad för månad</Link>.
+          Läs mer om <Link to="/odlingszon" className="text-primary hover:underline">Sveriges odlingszoner</Link> eller se <Link to="/odlingskalender" className="text-primary hover:underline">odlingskalendern månad för månad</Link>.
         </p>
       </article>
     </PublicLayout>

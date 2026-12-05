@@ -1,7 +1,6 @@
 User-agent: Googlebot
 Allow: /
 Disallow: /app/
-Disallow: /login
 Disallow: /reset-password
 
 User-agent: Googlebot-Image
@@ -11,7 +10,6 @@ Allow: /assets/
 User-agent: Bingbot
 Allow: /
 Disallow: /app/
-Disallow: /login
 Disallow: /reset-password
 
 User-agent: Twitterbot
@@ -55,7 +53,6 @@ Disallow: /app/
 User-agent: *
 Allow: /
 Disallow: /app/
-Disallow: /login
 Disallow: /reset-password
 
 Sitemap: https://odlingsdagboken.com/sitemap.xml

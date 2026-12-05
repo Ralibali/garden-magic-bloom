@@ -36,10 +36,13 @@ it('opens the same varieties on a second device, changes the zone and requests o
   sessionStorage.clear();
 
   visit(link.pathname + link.search + link.hash);
-  expect(screen.getByRole('heading', { name: 'Tider för zon 6' })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: /^Såkalender \d{4} för zon 6$/ })).toBeTruthy();
+  // A shared plan does not overwrite the recipient's saved zone until they choose one.
+  expect(localStorage.getItem('odlingszon')).toBeNull();
   fireEvent.click(screen.getByText('Ändra ort, zon eller grödor'));
   expect((screen.getByLabelText('Tomat', { selector: 'input' }) as HTMLInputElement).value).toBe('Sungold F1');
   fireEvent.change(screen.getByLabelText('Välj klimatzon'), { target: { value: '2' } });
+  expect(localStorage.getItem('odlingszon')).toBe('2');
   fireEvent.click(screen.getByRole('button', { name: 'Skapa min såkalender' }));
   fireEvent.change(screen.getByLabelText('E-postadress'), { target: { value: 'odlare@example.se' } });
   request.mockResolvedValueOnce({ data: null, error: { code: 'retry' } });

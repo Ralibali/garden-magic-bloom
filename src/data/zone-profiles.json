@@ -1,0 +1,230 @@
+[
+  {
+    "zone": 1,
+    "region": "Syd- och västkustens milda lägen",
+    "places": [
+      "Ärtholmen i Malmö",
+      "Hunnestad utanför Varberg"
+    ],
+    "description": "I Malmö och delar av Hallands kustland ger havet en lång odlingssäsong. Även här kan ett öppet land vara kallare på våren än en solig gård inne i stan. En varm eftermiddag säger ganska lite om nattens temperatur bland plantorna.",
+    "advice": "Så en första kort rad rädisor när jorden går att bearbeta. Spara platsen till buskbönor när jorden har blivit varm och lägg en ny omgång spenat där bönorna skördats om hösten är mild. På så vis kan samma bädd ge flera skördar. Låt tomatplantorna stå kvar i kruka tills nätterna är varma nog för utplantering.",
+    "crops": [
+      "Rädisa",
+      "Bönor",
+      "Tomat",
+      "Spenat"
+    ],
+    "sources": [
+      {
+        "label": "Ärtholmens koloni i Malmö",
+        "url": "https://svensktradgard.se/besokstradgardar/pomonagangen-280/"
+      },
+      {
+        "label": "Bergströms trädgård i Hunnestad",
+        "url": "https://svensktradgard.se/besokstradgardar/bergstroms-tehandels-tradgard/"
+      },
+      {
+        "label": "SMHI om frost och markfrost",
+        "url": "https://www.smhi.se/kunskapsbanken/meteorologi/sno--och-isfenomen/frost-och-markfrost"
+      }
+    ]
+  },
+  {
+    "zone": 2,
+    "region": "Sjöstränder och skyddade lägen i söder",
+    "places": [
+      "Delar av Vätterns strand",
+      "Jägarvallen i Linköping"
+    ],
+    "description": "Vid Vättern finns en smal remsa med zon 2. En bit upp från sjön kan zonen redan vara en annan. Vid besöksträdgården Blåsut i Linköping upplever odlaren att platsen är kallare än zonkartan antyder. På en enda tomt kan en låg gräsyta få frost medan husväggen fortfarande är varm.",
+    "advice": "Lägg första sockerärterna och morötterna i en bädd där vårjorden torkar upp tidigt. Reservera läplatsen vid en solig vägg för tomat eller gurka. Mät gärna nattens lägsta temperatur där de ska stå. Det hjälper dig att avgöra när plantorna kan lämnas ute även över natten.",
+    "crops": [
+      "Sockerärt",
+      "Morot",
+      "Tomat",
+      "Gurka"
+    ],
+    "sources": [
+      {
+        "label": "Svensk Trädgårds zonkarta med Vättern som exempel",
+        "url": "https://svensktradgard.se/tradgardsrad/zonkartan/digitala-zonkartan/"
+      },
+      {
+        "label": "Blåsut i Linköping",
+        "url": "https://svensktradgard.se/besokstradgardar/blasut/"
+      }
+    ]
+  },
+  {
+    "zone": 3,
+    "region": "Delar av Närke och Bohuslän",
+    "places": [
+      "Norra Lövsätter utanför Örebro",
+      "Hogstorp utanför Uddevalla"
+    ],
+    "description": "Både en trädgård vid skogskanten i Närke och en tomt i söderläge i Bohuslän hör till zon 3. För grönsakslandet avgör det egna läget hur fort jorden blir redo. En tung, blöt jord kan behöva mer tid efter vintern än en sandigare bädd på samma gata.",
+    "advice": "Ta en näve jord på sådjup. Om den smular när du trycker lätt på den kan du dra upp en fåra för morötter. Klibbar den som lera får sådden vänta. Förodla persilja under tiden och sätt ut de avhärdade plantorna när bädden är redo. Gallra rödbetorna tidigt så att rötterna får utrymme.",
+    "crops": [
+      "Morot",
+      "Persilja",
+      "Rödbeta",
+      "Sockerärt"
+    ],
+    "sources": [
+      {
+        "label": "Norra Lövsätter i Närke",
+        "url": "https://svensktradgard.se/besokstradgardar/norra-lovsatter-tradgard/"
+      },
+      {
+        "label": "Trädgården i Hogstorp",
+        "url": "https://svensktradgard.se/besokstradgardar/runa-och-lennart-olsson/"
+      }
+    ]
+  },
+  {
+    "zone": 4,
+    "region": "Inlandslägen i Småland och Västmanland",
+    "places": [
+      "Högakull vid Smålandsstenar",
+      "Fläckebo Smedsbo vid Salbohed"
+    ],
+    "description": "Högakull i Småland och Smedsbo i Västmanland är två exempel på zon 4. Höjden i landskapet spelar roll även långt söderut. Kall luft kan samlas i en svacka under en klar natt medan en bädd lite högre upp klarar sig bättre.",
+    "advice": "Ge broccoli ett försprång genom att förodla några plantor. Så morötter och sockerärter direkt när jorden reder sig. Den som vill prova tomater på friland kan välja en tidig sort och ge den den varmaste platsen. Anteckna när första tomaten mognar så blir det lättare att välja sort nästa vår.",
+    "crops": [
+      "Broccoli",
+      "Morot",
+      "Sockerärt",
+      "Tomat"
+    ],
+    "sources": [
+      {
+        "label": "Lilla Högakull vid Smålandsstenar",
+        "url": "https://svensktradgard.se/besokstradgardar/little-high-hill-butik-grona-salen/"
+      },
+      {
+        "label": "Smedsbo Garden i Salbohed",
+        "url": "https://svensktradgard.se/besokstradgardar/smedsbo-garden/"
+      },
+      {
+        "label": "SMHI om frost och markfrost",
+        "url": "https://www.smhi.se/kunskapsbanken/meteorologi/sno--och-isfenomen/frost-och-markfrost"
+      }
+    ]
+  },
+  {
+    "zone": 5,
+    "region": "Hälsingekusten och kyligare lägen i söder",
+    "places": [
+      "Hudiksvall vid kusten",
+      "Hackepella i Timmele"
+    ],
+    "description": "Svensk Trädgård anger zon 5 vid kusten i Hudiksvall. Samma zon finns i Västra Götaland, bland annat i Timmele. Zonnumret hjälper när du väljer äppelträd. För köksväxterna behöver du också veta hur tidigt jorden torkar upp och hur ofta du får kalla nätter på våren.",
+    "advice": "Fördela arbetet efter grödan. Förgro tidig potatis ljust och svalt medan jorden värms. Så morötterna direkt och ge rödbetorna ett försprång i små krukor om våren dröjer. Håll ihop jordklumpen vid utplantering. En kort rad morötter för sommarskörd och en rad för hösten gör att allt inte behöver bli färdigt samma vecka.",
+    "crops": [
+      "Potatis",
+      "Rödbeta",
+      "Morot",
+      "Grönkål"
+    ],
+    "sources": [
+      {
+        "label": "Svensk Trädgårds faktablad om odling i norr",
+        "url": "https://svensktradgard.se/media/zryfbxxn/faktablad_19_odla_i_norr.pdf"
+      },
+      {
+        "label": "Hackepella trädgård i Timmele",
+        "url": "https://svensktradgard.se/besokstradgardar/hackepella-tradgard/"
+      }
+    ]
+  },
+  {
+    "zone": 6,
+    "region": "Västerbottens inland och delar av Norrbottenskusten",
+    "places": [
+      "Botsmark i Västerbotten",
+      "Skurholmsfjärden i Luleå"
+    ],
+    "description": "I Botsmark och vid Skurholmsfjärden i Luleå finns trädgårdar som odlarna placerar i zon 6. Den långa sommardagen ger gott om ljus. På våren kan det ändå skilja mycket mellan en solig del av tomten som blivit snöfri och en skuggig bädd där marken fortfarande är kall.",
+    "advice": "Börja med sallat och grönkål i små krukor och vänj plantorna gradvis vid vind och direkt sol. En tidig potatissort och några korta rader dill går att skörda efter hand. Markera i dagboken var snön ligger kvar sist om du vill hitta den bästa platsen för nästa års första bädd.",
+    "crops": [
+      "Sallat",
+      "Grönkål",
+      "Potatis",
+      "Dill"
+    ],
+    "sources": [
+      {
+        "label": "Carinas trädgård i Botsmark",
+        "url": "https://svensktradgard.se/besokstradgardar/carinas-tradgard-i-botsmark/"
+      },
+      {
+        "label": "Vagnmästarens trädgård i Luleå",
+        "url": "https://svensktradgard.se/besokstradgardar/vagnmastarens-tradgard-lulea/"
+      },
+      {
+        "label": "Svensk Trädgård om odling i norr",
+        "url": "https://svensktradgard.se/tradgardsrad/hallbar-odling/valja-vaxter/odla-i-norr/"
+      }
+    ]
+  },
+  {
+    "zone": 7,
+    "region": "Kalla inlandslägen i bland annat Jämtland",
+    "places": [
+      "Bodsjö prästgård vid Gällö",
+      "Ulriksfors vid Strömsund"
+    ],
+    "description": "Vid Bodsjö prästgård odlas både grönsaker och bär i zon 7. Även Ulriksfors har trädgårdar i den här zonen. När säsongen är kort spelar sortvalet stor roll. Två sorter av samma grönsak kan behöva olika lång tid för att bli skördeklara.",
+    "advice": "Jämför utvecklingstiden på fröpåsarna och se om den räknas från sådd eller utplantering. Prova tidig potatis, sockerärter och sallat på friland. Grönkål kan du börja plocka blad från innan plantorna nått full storlek. Ha fiberduk till hands för kalla nätter och se till att den sitter kvar i vinden.",
+    "crops": [
+      "Potatis",
+      "Sockerärt",
+      "Sallat",
+      "Grönkål"
+    ],
+    "sources": [
+      {
+        "label": "Bodsjö prästgård i Gällö",
+        "url": "https://svensktradgard.se/besokstradgardar/bodsjo-prastgard-sjalvhushall/"
+      },
+      {
+        "label": "Trädgården vid disponentvillan i Ulriksfors",
+        "url": "https://www.land.se/tradgard/a/jamtland-lekfullt-vid-stromsunds-disponentvilla"
+      },
+      {
+        "label": "Svensk Trädgård om odling i norr",
+        "url": "https://svensktradgard.se/tradgardsrad/hallbar-odling/valja-vaxter/odla-i-norr/"
+      }
+    ]
+  },
+  {
+    "zone": 8,
+    "region": "Fjällnära dalar och delar av nordligaste Sverige",
+    "places": [
+      "Ammarnäs",
+      "Kiruna"
+    ],
+    "description": "I Ammarnäs har bybor odlat potatis i en brant sydsluttning sedan 1800-talet. Även i Kiruna beskriver kommunen hur en sydvänd sluttning får snön att smälta tidigare. I zon 8 kan valet mellan slänten och marken nedanför vara viktigare för skörden än att så en vecka tidigare.",
+    "advice": "Prova förgrodd, tidig potatis i din soligaste bädd. Sallat som plockas blad för blad och rädisor ger något att skörda även när sommaren blir kort. Så en liten provrad och skriv upp både datumet då jorden gick att bearbeta och dagen för första skörd. De egna datumen är ett bra stöd när du väljer sorter nästa år.",
+    "crops": [
+      "Potatis",
+      "Sallat",
+      "Rädisa",
+      "Gräslök"
+    ],
+    "sources": [
+      {
+        "label": "SLU-arbete om Potatisbacken i Ammarnäs",
+        "url": "https://stud.epsilon.slu.se/8155/"
+      },
+      {
+        "label": "Kiruna kommun om växtzon och läge vid Gruvstadsparken",
+        "url": "https://kiruna.se/download/18.288669f418b0427e63029e1/1696940980486/MKB_Detaljplan_Gruvstadspark%25205_samr%25C3%25A5dshandling.pdf"
+      },
+      {
+        "label": "Svensk Trädgårds faktablad om odling i norr",
+        "url": "https://svensktradgard.se/media/zryfbxxn/faktablad_19_odla_i_norr.pdf"
+      }
+    ]
+  }
+]
