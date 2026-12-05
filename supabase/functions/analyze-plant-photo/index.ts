@@ -1,3 +1,4 @@
+import { ownedPhotoPath } from '../_shared/ownedPhotoPath.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -113,14 +114,13 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: 'Ej din bild' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    // Storage path can be stored either as bare path or a full URL — normalize.
-    const marker = '/plant-photos/';
-    const idx = photo.photo_url.indexOf(marker);
-    const storagePath = idx === -1 ? photo.photo_url : photo.photo_url.slice(idx + marker.length);
-
-    const { data: signed, error: signError } = await admin.storage
+    const path = ownedPhotoPath(photo.photo_url, userId, supabaseUrl);
+    if (!path) {
+      return new Response(JSON.stringify({ error: 'Ogiltig bildreferens' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+    const { data: signed, error: signError } = await userClient.storage
       .from('plant-photos')
-      .createSignedUrl(storagePath, 600);
+      .createSignedUrl(path, 600);
     if (signError || !signed?.signedUrl) {
       return new Response(JSON.stringify({ error: 'Kunde inte läsa bilden' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
