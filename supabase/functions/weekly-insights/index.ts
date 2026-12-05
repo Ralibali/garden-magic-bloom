@@ -1,3 +1,4 @@
+import { checkGardenAiBudget } from "../_shared/gardenAiBudget.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -23,6 +24,10 @@ serve(async (req) => {
     if (!user) throw new Error("Not authenticated");
 
     const { weekData } = await req.json();
+    if (!weekData || typeof weekData !== "object" || JSON.stringify(weekData).length > 2048) {
+      return Response.json({ error: "Veckounderlaget är ogiltigt." }, { status: 400, headers: corsHeaders });
+    }
+    const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
@@ -40,6 +45,8 @@ Veckodata:
 
 Svara med exakt JSON-format: {"insights": ["insikt 1", "insikt 2", "insikt 3"]}`;
 
+    const paused = await checkGardenAiBudget(admin, user.id, corsHeaders);
+    if (paused) return paused;
     const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -48,6 +55,7 @@ Svara med exakt JSON-format: {"insights": ["insikt 1", "insikt 2", "insikt 3"]}`
       },
       body: JSON.stringify({
         model: "google/gemini-2.5-flash-lite",
+        max_tokens: 450,
         messages: [{ role: "user", content: prompt }],
       }),
     });

@@ -1,3 +1,4 @@
+import { checkGardenAiBudget } from "../_shared/gardenAiBudget.ts";
 import { ownedPhotoPath } from '../_shared/ownedPhotoPath.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -141,6 +142,8 @@ serve(async (req) => {
       },
     ];
 
+    const paused = await checkGardenAiBudget(admin, userId, corsHeaders);
+    if (paused) return paused;
     const aiResponse = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -150,6 +153,7 @@ serve(async (req) => {
       body: JSON.stringify({
         model: 'google/gemini-2.5-pro',
         messages,
+        max_tokens: 1000,
         response_format: { type: 'json_object' },
       }),
     });

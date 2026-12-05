@@ -1,3 +1,4 @@
+import { checkGardenAiBudget } from "../_shared/gardenAiBudget.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -98,6 +99,8 @@ Krav:
 
 Returnera bara själva tipstexten.`;
 
+    const paused = await checkGardenAiBudget(supabase, claimsData.claims.sub, corsHeaders);
+    if (paused) return paused;
     const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -106,6 +109,7 @@ Returnera bara själva tipstexten.`;
       },
       body: JSON.stringify({
         model: "google/gemini-2.5-flash-lite",
+        max_tokens: 450,
         messages: [
           { role: "user", content: prompt },
         ],
