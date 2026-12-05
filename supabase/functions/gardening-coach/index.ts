@@ -1,3 +1,4 @@
+import { checkGardenAiBudget } from "../_shared/gardenAiBudget.ts";
 import { readBundleAccess } from '../_shared/bundleEntitlement.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -7,7 +8,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const FREE_DAILY_LIMIT = 3;
 const MAX_MESSAGES = 20;
 const MAX_CONTENT_LEN = 4000;
 const MAX_IMAGES_PER_MSG = 2;
@@ -158,16 +158,6 @@ serve(async (req) => {
     const zone = profileRow?.climate_zone || 3;
     const isPremium = (await readBundleAccess(admin,user.id)).active || ( profileRow?.subscription_status === "premium" && (!profileRow?.premium_expires_at || new Date(profileRow.premium_expires_at) > new Date()));
     const hasUserQuestion = clientMessages.some((message) => message.role === "user");
-    let pendingUsage: { date: string; current: number } | null = null;
-
-    if (!isPremium && hasUserQuestion) {
-      const date = dateKeyInStockholm();
-      const { data: usageRow } = await admin.from("gro_usage").select("message_count").eq("user_id", user.id).eq("usage_date", date).maybeSingle();
-      const current = usageRow?.message_count ?? 0;
-      if (current >= FREE_DAILY_LIMIT) return new Response(JSON.stringify({ error: "free_limit_reached", message: `Du har använt dina ${FREE_DAILY_LIMIT} gratisfrågor idag. Uppgradera till Plus för obegränsad tillgång.` }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      pendingUsage = { date, current };
-    }
-
     const [sowingsRes, plantsRes, harvestsRes, bedsRes, seasonRes, remindersRes, pestsRes, photosRes, weather] = await Promise.all([
       admin.from("sowings").select("variety, sow_date, status, type, seed_brand, bed_id, beds(name)").eq("user_id", user.id).order("sow_date", { ascending: false }).limit(50),
       admin.from("my_plants").select("custom_name, last_watered, watering_interval_days, location, last_fertilized, fertilizing_interval_days").eq("user_id", user.id).limit(50),
@@ -261,10 +251,12 @@ ${seasonHistory}`;
 
     const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
     if (!lovableApiKey) throw new Error("LOVABLE_API_KEY is not configured");
+    const paused = await checkGardenAiBudget(admin, user.id, corsHeaders, !isPremium && hasUserQuestion);
+    if (paused) return paused;
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${lovableApiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "google/gemini-2.5-pro", messages, stream: true }),
+      body: JSON.stringify({ model: "google/gemini-2.5-pro", messages, max_tokens: 1800, stream: true }),
     });
 
     if (!response.ok) {
@@ -272,16 +264,6 @@ ${seasonHistory}`;
       if (response.status === 402) return new Response(JSON.stringify({ error: "AI-krediter slut." }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       console.error("AI gateway error:", response.status, await response.text());
       throw new Error("AI gateway error");
-    }
-
-    if (pendingUsage) {
-      const { error: usageError } = await admin.from("gro_usage").upsert({
-        user_id: user.id,
-        usage_date: pendingUsage.date,
-        message_count: pendingUsage.current + 1,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "user_id,usage_date" });
-      if (usageError) console.error("Kunde inte uppdatera Gro-kvoten", usageError);
     }
 
     return new Response(response.body, { headers: { ...corsHeaders, "Content-Type": "text/event-stream" } });
