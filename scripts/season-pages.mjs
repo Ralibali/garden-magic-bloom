@@ -29,7 +29,7 @@ export function seasonPages(lib) {
   const render = (component, props) => renderToStaticMarkup(createElement(component, props));
   const pages = [
     { route: lib.SOIL_PATH, title: lib.SOIL_TITLE + ' – liter, säckar och vikt', heading: lib.SOIL_TITLE, description: lib.SOIL_DESCRIPTION,
-      contentHtml: render(lib.SoilExplanation) },
+      modifiedTime: '2026-12-05T00:00:00.000Z', contentHtml: render(lib.SoilExplanation) },
     { route: lib.ZONE_PATH, title: lib.ZONE_HEADING + ' Sveriges odlingszoner 1–8', heading: lib.ZONE_HEADING,
       description: lib.ZONE_DESCRIPTION, contentHtml: render(lib.ZoneOverviewBody), schemaType: 'CollectionPage' },
     ...lib.zoneProfiles.map(profile => {
@@ -43,5 +43,5 @@ export function seasonPages(lib) {
       type: 'article', figureHtml: render(lib.GrowingGuidePhoto, { guide }), schema: lib.growingGuideSchema(guide), contentHtml: render(lib.GrowingGuideBody, { guide }),
     })),
   ];
-  return pages.map(page => ({ ...page, modifiedTime: '2026-11-30T00:00:00.000Z' }));
+  return pages.map(page => ({ modifiedTime: '2026-11-30T00:00:00.000Z', ...page }));
 }

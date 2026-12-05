@@ -1,6 +1,6 @@
 export const SOIL_PATH = '/verktyg/jordkalkylator-pallkrage';
 export const SOIL_TITLE = 'Jordkalkylator för pallkrage';
-export const SOIL_DESCRIPTION = 'Räkna ut hur många liter jord och 50-literssäckar dina pallkragar behöver. Välj storlek, fyllhöjd och antal bäddar och ta med resultatet till din odling.';
+export const SOIL_DESCRIPTION = 'Räkna ut jordmängden till dina pallkragar i liter. Jämför hur många 40-, 50- och 60-literssäckar du behöver och hur mycket jord som blir över.';
 
 export interface SoilBed {
   length: number;
@@ -19,9 +19,13 @@ export function isSoilBed(value: unknown): value is SoilBed {
     && within(bed.beds, 100) && Number.isInteger(bed.beds);
 }
 
+export function soilBags(litres: number, bagSize: number) {
+  return Math.ceil(litres / bagSize);
+}
+
 export function soilEstimate(bed: SoilBed) {
   const litres = bed.length * bed.width * bed.depth * bed.layers * bed.beds / 1000;
-  return { litres, bags: Math.ceil(litres / 50), lightKg: litres * 0.45, heavyKg: litres };
+  return { litres, bags: soilBags(litres, 50), lightKg: litres * 0.45, heavyKg: litres };
 }
 
 export const soilNumber = (n: number) => n.toLocaleString('sv-SE', { maximumFractionDigits: 1 });
