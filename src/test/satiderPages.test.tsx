@@ -73,19 +73,22 @@ describe('/sakalender/:gröda', () => {
 
   it('skickar nya besökare via registreringen till kalenderns planerare', () => {
     show('/sakalender/morot');
-    const cta = screen.getByRole('link', { name: /Planera morötter i min kalender/ });
+    fireEvent.click(screen.getByRole('button', { name: '6' }));
+    const cta = screen.getByRole('link', { name: 'Planera morötter i zon 6' });
     const href = new URL(cta.getAttribute('href')!, 'https://odlingsdagboken.com');
     expect(href.pathname).toBe('/login');
     expect(href.searchParams.get('return')).toBe('/app/calendar');
     expect(href.searchParams.get('crop')).toBe('Morot');
     expect(href.searchParams.get('source')).toBe('satider');
+    expect(destinationFromSearch(href.searchParams, { kind: 'plan-season', crops: ['Tomat'], zone: 3, returnTo: '/app/calendar' }).state).toEqual({ planCrops: ['Morot'], zone: 6 });
   });
 
   it('tar inloggade direkt till planeraren med grödan förvald', () => {
     auth.isAuthenticated = true;
     show('/sakalender/morot');
-    fireEvent.click(screen.getByRole('link', { name: /Planera morötter i min kalender/ }));
-    expect(screen.getByTestId('where')).toHaveTextContent('/app/calendar{"planCrops":["Morot"],"zone":3}');
+    fireEvent.click(screen.getByRole('button', { name: '5' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Planera morötter i zon 5' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/calendar{"planCrops":["Morot"],"zone":5}');
   });
 
   it('visar en hjälpsam 404 för okända grödor', () => {

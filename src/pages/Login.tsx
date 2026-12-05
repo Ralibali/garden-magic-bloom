@@ -28,7 +28,7 @@ import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable/index';
 import { plausibleEvent } from '@/lib/plausible';
-import { clearProductIntent, destinationFromSearch, loadProductIntent } from '@/lib/productIntent';
+import { clearProductIntent, destinationFromSearch, guidePlanFromSearch, loadProductIntent, saveProductIntent } from '@/lib/productIntent';
 
 type AuthMode = 'login' | 'register' | 'forgot' | 'verify';
 
@@ -95,6 +95,12 @@ export default function Login() {
   const [resending, setResending] = useState(false);
   const formViewTracked = useRef(false);
   const source = searchParams.get('source') || 'direct';
+
+  useEffect(() => {
+    // OAuth and email verification may return through /app without the guide URL.
+    const guidePlan = guidePlanFromSearch(searchParams);
+    if (guidePlan && !isAuthenticated) saveProductIntent(guidePlan);
+  }, [searchParams, isAuthenticated]);
 
   const goAfterAuth = () => {
     if(pendingAccountLink()){navigate('/auth/connect',{replace:true});return;}

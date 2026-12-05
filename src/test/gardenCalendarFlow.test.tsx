@@ -37,6 +37,7 @@ vi.mock('@/lib/gardenToday', async (importOriginal) => ({
   localDateKey: () => '2026-05-12',
 }));
 
+import { buildSeasonPlan } from '@/lib/gardenCalendar';
 import SowingCalendar from '@/pages/SowingCalendar';
 
 const tomato = {
@@ -52,11 +53,11 @@ const tomato = {
   beds: { name: 'Växthuset' },
 };
 
-function show(state?: Record<string, unknown>) {
+function show(state?: Record<string, unknown>, search = '') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[{ pathname: '/app/calendar', state }]}>
+      <MemoryRouter initialEntries={[{ pathname: '/app/calendar', state, search }]}>
         <SowingCalendar />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -183,6 +184,19 @@ describe('Odlingskalender', () => {
       p_action: 'replace',
       p_item: expect.objectContaining({ id: 'rem-1', date: '2026-05-07' }),
     })));
+  });
+
+  it('sparar såguidens gröda med vald zon även när profilsidan använder en annan zon', async () => {
+    show(undefined, '?crop=Morot&zone=6');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Morot' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Tomat' })).toHaveAttribute('aria-pressed', 'false');
+    expect(dialog).toHaveTextContent('enligt zon 6');
+    const expected = buildSeasonPlan(['Morot'], 6, 2026, '2026-05-12');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lägg in .* påminnelse/ }));
+    await waitFor(() => expect(mocks.addReminder).toHaveBeenCalledTimes(expected.length));
+    expected.forEach(item => expect(mocks.addReminder).toHaveBeenCalledWith(expect.objectContaining({ date: item.date, source_action_id: item.key })));
+    expect(mocks.updateProfile).not.toHaveBeenCalled();
   });
 
   it('planerar säsongen och lägger bara in det som saknas', async () => {
