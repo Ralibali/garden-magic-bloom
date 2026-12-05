@@ -4,26 +4,27 @@ import { Download, Loader2, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { plausibleEvent } from '@/lib/plausible';
 
-const FUNCTIONS_BASE = `https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1`;
+import type { CalendarPdfMonth } from '../../supabase/functions/_shared/calendarPdf';
 
 interface Props {
   zone: number;
+  year: number;
+  months: CalendarPdfMonth[];
   className?: string;
 }
 
 /** Lead magnet: laddar ner hela årets odlingskalender som PDF för valfri zon. */
-export default function CalendarPdfDownload({ zone, className = '' }: Props) {
+export default function CalendarPdfDownload({ zone, year, months, className = '' }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const year = new Date().getFullYear();
 
   const download = async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${FUNCTIONS_BASE}/calendar-pdf?zon=${zone}`);
-      if (!response.ok) throw new Error('pdf_failed');
-      const blob = await response.blob();
+      const { renderCalendarPdf } = await import('../../supabase/functions/_shared/calendarPdf');
+      const bytes = renderCalendarPdf(zone, year, months);
+      const blob = new Blob([new Uint8Array(bytes).buffer], { type: 'application/pdf' });
       if (isNativeApp()) { const { shareNativeFile } = await import('@/lib/nativeExport'); await shareNativeFile(blob, `odlingskalender-${year}-zon-${zone}.pdf`); return; }
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');

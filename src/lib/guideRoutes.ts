@@ -6,10 +6,7 @@
 export const SATIDER_PATH = '/sakalender';
 export const FROST_PATH = '/sista-frost';
 
-/** Från november visas den kommande odlingssäsongens kalender. */
-export function guideSeasonYear(date = new Date()): number {
-  return date.getMonth() >= 10 ? date.getFullYear() + 1 : date.getFullYear();
-}
+export { guideSeasonYear } from '../../supabase/functions/_shared/calendarYear';
 
 /** "Rödbeta" → "rodbeta", "Pak choi" → "pak-choi". Samma regel som växtbibliotekets sluggar. */
 export function cropSlug(name: string): string {

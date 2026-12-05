@@ -13,6 +13,8 @@ import {
   HOMEPAGE_TITLE,
   firstByteSignals,
 } from './prerender-lib.mjs';
+import { loadSowingGuideLib } from './sowing-guide-pages.mjs';
+import { monthCalendarPage } from './month-pages.mjs';
 import { defaultDist, resolveLovableHostFile } from './lovable-host.mjs';
 
 function fail(message) {
@@ -33,7 +35,11 @@ const checks = [
   { route: '/vaxter', expect: { title: 'Växtbibliotek – såtid, skötsel och skörd', heading: 'Växtbibliotek för svenska odlare', route: '/vaxter' }, plant: false },
 ];
 
+const guideLib = await loadSowingGuideLib();
 for (const check of checks) {
+  if (check.expect.route.startsWith('/odlingskalender/')) {
+    check.expect = monthCalendarPage(guideLib, check.expect);
+  }
   const resolved = resolveLovableHostFile(dist, check.route);
   if (resolved.fallback) {
     fail(`${check.route} SPA-fell back to homepage (${resolved.reason}). dist is missing the prerendered file — this is the production bug.`);

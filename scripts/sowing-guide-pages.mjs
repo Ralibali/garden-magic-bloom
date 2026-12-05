@@ -20,7 +20,7 @@ const esc = (value = '') => String(value)
 export async function loadSowingGuideLib() {
   const result = await build({
     stdin: {
-      contents: "export * from './src/lib/sowingGuide.ts';\nexport * from './src/lib/frostGuide.ts';",
+      contents: "export * from './src/lib/sowingGuide.ts';\nexport * from './src/lib/frostGuide.ts';\nexport { getMonthActivities, CALENDAR_SECTIONS } from './src/lib/calendarMonth.ts';\nexport { MONTH_NAMES_SV, MONTH_NAMES_TITLE } from './src/lib/seoData.ts';",
       resolveDir: root,
       loader: 'ts',
     },
