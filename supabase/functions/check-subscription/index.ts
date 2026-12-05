@@ -1,5 +1,5 @@
 // @ts-nocheck -- runtime-validated Deno edge function; generic client typing is too strict here
-import { GARDEN_YEARLY_PRICE } from '../_shared/accountDeletion.ts';
+import { gardenEntitlement } from '../_shared/gardenBilling.ts';
 import { readBundleAccess } from '../_shared/bundleEntitlement.ts';
 import { profileAccess } from '../_shared/subscriptionAccess.ts';
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
@@ -43,36 +43,36 @@ serve(async (req) => {
     const respond = (body: object) => new Response(JSON.stringify(body), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
-    const respondWithProfile = async (canManage = false) => {
-      // Keep server-side limits in sync when a time-limited grant has expired.
-      if (!fallback.subscribed && profile.subscription_status === 'premium') {
-        const { error } = await supabaseClient.from('profiles')
-          .update({ subscription_status: 'free' }).eq('user_id', user.id);
-        if (error) throw error;
-      }
-      return respond({ ...fallback, can_manage_subscription: canManage });
-    };
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) return respond({ ...fallback, access_type: fallback.subscribed ? 'unknown' : 'free', can_manage_subscription: null });
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    if (!customers.data.length) return await respondWithProfile();
-
-    const customerId = customers.data[0].id;
-    // A Checkout trial is manageable even before its first invoice is paid.
-    const [active, trials] = await Promise.all([
-      stripe.subscriptions.list({ customer: customerId, status: "active", limit: 100 }),
-      stripe.subscriptions.list({ customer: customerId, status: "trialing", limit: 100 }),
-    ]);
-    const subscription = [...active.data,...trials.data].find(s=>s.items.data.some(item=>item.price.id===GARDEN_YEARLY_PRICE));
-    if (!subscription) return await respondWithProfile(true);
-
+    if (!user.email_confirmed_at) return respond(fallback);
+    const observed = new Date().toISOString();
+    let subscription = null;
+    let end = 0;
+    for await (const customer of stripe.customers.list({ email: user.email, limit: 100 })) {
+      if (customer.email?.toLowerCase() !== user.email.toLowerCase()) continue;
+      for await (const candidate of stripe.subscriptions.list({ customer: customer.id, status: "all", limit: 100 })) {
+        if (candidate.metadata.user_id && candidate.metadata.user_id !== user.id) continue;
+        const access = gardenEntitlement(candidate);
+        if (!access) continue;
+        const { error } = await supabaseClient.rpc('apply_garden_subscription', {
+          p_user: user.id, p_customer: customer.id, p_subscription: candidate.id,
+          p_until: access.until, p_observed: observed,
+        });
+        if (error) throw error;
+        const expires = access.until ? Date.parse(access.until) / 1000 : 0;
+        if (expires > Date.now() / 1000 && expires > end) { subscription = candidate; end = expires; }
+      }
+    }
+    if (!subscription) {
+      const { data: refreshed, error } = await supabaseClient.from('profiles')
+        .select('subscription_status,premium_expires_at,created_at').eq('user_id',user.id).single();
+      if (error) throw error;
+      return respond(profileAccess(refreshed));
+    }
     const trial = subscription.status === 'trialing';
-    const end = trial ? subscription.trial_end : subscription.items.data[0]?.current_period_end;
-    const { error: updateError } = await supabaseClient.from('profiles')
-      .update({ subscription_status: 'premium' }).eq('user_id', user.id);
-    if (updateError) throw updateError;
     return respond({
       subscribed: true,
       access_type: trial ? 'stripe_trial' : 'stripe',
