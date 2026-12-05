@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { renderBlogContent } from './blog-content.mjs';
 import { loadSeasonContent, seasonPages } from './season-pages.mjs';
 import { sharedPostHead, writeLegacyRoutes } from './public-redirects.mjs';
+import { monthCalendarPage } from './month-pages.mjs';
 import { renderSitemap } from './sitemap.mjs';
 import { frostPage, homeGuideLinksMarkup, loadSowingGuideLib, relatedSatiderMarkup, satiderPages, writeZoneCalendars } from './sowing-guide-pages.mjs';
 import {
@@ -234,7 +235,11 @@ export async function prerenderDist(dist = join(root, 'dist')) {
   // Såtids- och frostsidorna kräver ingen databas – bara såmatrisen – men länkar till publicerade CMS-sidor.
   const dynamicPages = [...cmsPages, ...seasonPages(season), ...(await satiderPages(published, new Date(), guideLib)), frostPage(guideLib)];
   const allPages = mergeRequiredPages([...staticPages, ...dynamicPages]);
-  for (const page of allPages) await writePage(page);
+  const calendarDate = new Date();
+  for (const page of allPages) {
+    const isMonthCalendar = page.route === '/odlingskalender' || page.route.startsWith('/odlingskalender/');
+    await writePage(isMonthCalendar ? monthCalendarPage(guideLib, page, calendarDate) : page);
+  }
   await writeLegacyRoutes(dist, guideLib, season);
   await writeFile(join(dist, 'sitemap.xml'), renderSitemap(allPages), 'utf8');
   await writeZoneCalendars(dist, new Date(), guideLib);

@@ -24,6 +24,8 @@ export interface WeekGuideCrop {
 }
 
 export interface CalendarLib {
+  MONTHS_SV: string[];
+  buildMonthGrid(year: number, month: number): { week: number }[];
   addDays(key: string, days: number): string;
   isoWeekOfKey(key: string): number;
   buildCalendarEvents(input: {

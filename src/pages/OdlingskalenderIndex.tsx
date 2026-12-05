@@ -14,13 +14,16 @@ import CalendarPdfDownload from '@/components/CalendarPdfDownload';
 import PersonalizeZoneCta from '@/components/PersonalizeZoneCta';
 import { useOdlingszon } from '@/hooks/useOdlingszon';
 import { getMonthActivities } from '@/lib/calendarMonth';
-import { CURRENT_YEAR } from '@/lib/currentYear';
+import { calendarHref, useCalendarYear } from '@/hooks/useCalendarYear';
+import CalendarYearPicker from '@/components/CalendarYearPicker';
 
 const ORIGIN = 'https://odlingsdagboken.com';
 
 export default function OdlingskalenderIndex() {
-  const currentMonth = new Date().getMonth() + 1;
+  const today = new Date();
+  const currentMonth = today.getMonth() + 1;
   const { zone, setZone } = useOdlingszon();
+  const { year, years, setYear } = useCalendarYear();
 
   const { data: months = [] } = useQuery({
     queryKey: ['seo-months-index'],
@@ -37,7 +40,7 @@ export default function OdlingskalenderIndex() {
 
   const allMonths = MONTH_NAMES_SV.map((slug, i) => {
     const dbRow = months.find(m => m.month_number === i + 1);
-    const activities = getMonthActivities(i + 1, zone);
+    const activities = getMonthActivities(i + 1, zone, year);
     return {
       slug,
       monthNumber: i + 1,
@@ -51,19 +54,19 @@ export default function OdlingskalenderIndex() {
   return (
     <PublicLayout>
       <Seo
-        title={`Odlingskalender ${CURRENT_YEAR} – månad för månad i din zon`}
+        title={`Odlingskalender ${year} – månad för månad i din zon`}
         description="Se vad du ska så, förodla, plantera och skörda varje månad. Anpassad efter svenska klimatzoner 1–8."
         path="/odlingskalender"
         jsonLd={[
           {
             '@type': 'CollectionPage',
-            name: `Odlingskalender ${CURRENT_YEAR}`,
+            name: `Odlingskalender ${year}`,
             url: `${ORIGIN}/odlingskalender`,
             inLanguage: 'sv-SE',
           },
           {
             '@type': 'ItemList',
-            name: `Odlingskalender ${CURRENT_YEAR} – månad för månad`,
+            name: `Odlingskalender ${year} – månad för månad`,
             itemListElement: allMonths.map((m, i) => ({
               '@type': 'ListItem',
               position: i + 1,
@@ -83,20 +86,21 @@ export default function OdlingskalenderIndex() {
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/8 text-primary text-xs font-medium mb-4">
             <Calendar className="h-3.5 w-3.5" /> Året i trädgården
           </div>
-          <h1 className="text-3xl sm:text-4xl font-serif text-foreground mb-3">Odlingskalender {CURRENT_YEAR}</h1>
+          <h1 className="text-3xl sm:text-4xl font-serif text-foreground mb-3">Odlingskalender {year}</h1>
           <p className="text-muted-foreground max-w-2xl mx-auto">
             Månad för månad, hela året: vad du förodlar, direktsår, planterar ut och skördar – med vecknummer
             räknade efter din egen klimatzon. Ingen generell kalender för hela Sverige, utan en för där du bor.
           </p>
         </header>
 
-        <Link to={`/odlingskalender/${MONTH_NAMES_SV[currentMonth - 1]}`} className="mb-6 block rounded-2xl border border-primary bg-primary/5 p-6"><span className="text-sm text-muted-foreground">Aktuell månad</span><h2 className="font-serif text-2xl">{MONTH_NAMES_TITLE[currentMonth - 1]} – vad gör jag nu?</h2><span className="text-primary underline">Öppna månadens odlingskalender →</span></Link>
+        <Link to={calendarHref(`/odlingskalender/${MONTH_NAMES_SV[currentMonth - 1]}`, today.getFullYear())} className="mb-6 block rounded-2xl border border-primary bg-primary/5 p-6"><span className="text-sm text-muted-foreground">Aktuell månad</span><h2 className="font-serif text-2xl">{MONTH_NAMES_TITLE[currentMonth - 1]} – vad gör jag nu?</h2><span className="text-primary underline">Öppna månadens odlingskalender →</span></Link>
+        <CalendarYearPicker year={year} years={years} onChange={setYear} />
         <CalendarZonePicker zone={zone} onChange={setZone} className="mb-6" />
         <PersonalizeZoneCta source="odlingskalender" className="mb-8" />
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {allMonths.map(m => (
-            <Link key={m.slug} to={`/odlingskalender/${m.slug}`} className="group block">
+            <Link key={m.slug} to={calendarHref(`/odlingskalender/${m.slug}`, year)} className="group block">
               <Card className="border-border/50 hover:shadow-md transition-all duration-300 h-full">
                 <CardContent className="p-5 space-y-2">
                   <div className="flex items-center justify-between">
@@ -152,7 +156,7 @@ export default function OdlingskalenderIndex() {
           </Link>
         </section>
 
-        <CalendarPdfDownload zone={zone} className="mt-12" />
+        <CalendarPdfDownload zone={zone} year={year} months={allMonths.map(month => month.activities)} className="mt-12" />
 
         <InlineSignupCTA
           variant="card"

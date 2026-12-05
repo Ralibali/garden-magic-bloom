@@ -26,7 +26,8 @@ import { useOdlingszon } from '@/hooks/useOdlingszon';
 import { CALENDAR_SECTIONS, getMonthActivities, type CalendarCrop } from '@/lib/calendarMonth';
 import { cropSlug, SATIDER_PATH } from '@/lib/guideRoutes';
 import { useAuth } from '@/hooks/useAuth';
-import { CURRENT_YEAR } from '@/lib/currentYear';
+import { calendarHref, useCalendarYear } from '@/hooks/useCalendarYear';
+import CalendarYearPicker from '@/components/CalendarYearPicker';
 import { trackEvent } from '@/lib/analytics';
 
 const ORIGIN = 'https://odlingsdagboken.com';
@@ -37,6 +38,7 @@ export default function OdlingskalenderManad() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { zone, setZone } = useOdlingszon();
+  const { year, years, setYear } = useCalendarYear();
 
   const monthIndex = MONTH_NAMES_SV.indexOf((slug || '') as (typeof MONTH_NAMES_SV)[number]);
   const monthNumber = monthIndex + 1;
@@ -82,7 +84,7 @@ export default function OdlingskalenderManad() {
 
   const monthName = MONTH_NAMES_SV[monthIndex];
   const monthTitle = MONTH_NAMES_TITLE[monthIndex];
-  const data = getMonthActivities(monthNumber, zone);
+  const data = getMonthActivities(monthNumber, zone, year);
 
   const sanitized = month?.content_html ? DOMPurify.sanitize(month.content_html) : '';
   const faqArr = Array.isArray(month?.faq) ? (month!.faq as Array<{ question: string; answer: string }>) : [];
@@ -98,6 +100,7 @@ export default function OdlingskalenderManad() {
       method: 'Pallkrage',
       crops: [crop.name],
       month: monthName,
+      year,
       activity,
       createdAt: new Date().toISOString(),
     };
@@ -115,7 +118,7 @@ export default function OdlingskalenderManad() {
   const jsonLd: any[] = [
     {
       '@type': 'Article',
-      headline: `Odlingskalender för ${monthName}`,
+      headline: `Odlingskalender för ${monthName} ${year}`,
       description:
         month?.intro ||
         `Vad du ska förodla, direktså, plantera ut och skörda i ${monthName}, anpassat efter svenska klimatzoner.`,
@@ -159,10 +162,10 @@ export default function OdlingskalenderManad() {
   return (
     <PublicLayout>
       <Seo
-        title={`Odlingskalender ${monthName} – så, plantera och skörda i zon ${zone}`}
+        title={`Odlingskalender ${monthName} ${year} – så, plantera och skörda i zon ${zone}`}
         description={
           month?.intro?.slice(0, 160) ||
-          `Odlingskalender för ${monthName} ${CURRENT_YEAR}: förodling, direktsådd, utplantering, skörd och skötsel med vecknummer för din klimatzon.`
+          `Odlingskalender för ${monthName} ${year}: förodling, direktsådd, utplantering, skörd och skötsel med vecknummer för din klimatzon.`
         }
         path={`/odlingskalender/${monthName}`}
         ogType="article"
@@ -171,14 +174,14 @@ export default function OdlingskalenderManad() {
       />
 
       <article className="max-w-3xl mx-auto px-4 py-10 sm:py-14">
-        <Link to="/odlingskalender" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6">
+        <Link to={calendarHref('/odlingskalender', year)} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6">
           <ArrowLeft className="h-3.5 w-3.5" /> Hela odlingskalendern
         </Link>
 
         <header className="mb-8">
           {month?.season && <Badge variant="secondary" className="mb-3">{SEASON_LABEL[month.season] || month.season}</Badge>}
           <h1 className="text-4xl sm:text-5xl font-serif text-foreground leading-tight mb-3">
-            Odlingskalender för {monthName}
+            Odlingskalender för {monthName} {year}
           </h1>
           <p className="text-lg text-muted-foreground">
             {month?.intro ||
@@ -186,6 +189,7 @@ export default function OdlingskalenderManad() {
           </p>
         </header>
 
+        <CalendarYearPicker year={year} years={years} onChange={setYear} />
         <CalendarZonePicker zone={zone} onChange={setZone} className="mb-10" />
 
         {(month?.avg_temp_south != null || month?.frost_risk) && (
@@ -303,13 +307,13 @@ export default function OdlingskalenderManad() {
         )}
 
         <nav aria-label="Fler månader" className="grid gap-3 sm:grid-cols-2 mb-10">
-          <Link to={`/odlingskalender/${prevMonth}`} className="rounded-xl border border-border/60 bg-card/50 px-4 py-3 text-sm hover:shadow-sm transition-shadow">
+          <Link to={calendarHref(`/odlingskalender/${prevMonth}`, monthNumber === 1 ? year - 1 : year)} className="rounded-xl border border-border/60 bg-card/50 px-4 py-3 text-sm hover:shadow-sm transition-shadow">
             <span className="text-xs text-muted-foreground block">Föregående</span>
             <span className="inline-flex items-center gap-1 text-foreground capitalize">
               <ArrowLeft className="h-3.5 w-3.5" /> Odlingskalender för {prevMonth}
             </span>
           </Link>
-          <Link to={`/odlingskalender/${nextMonth}`} className="rounded-xl border border-border/60 bg-card/50 px-4 py-3 text-sm hover:shadow-sm transition-shadow sm:text-right">
+          <Link to={calendarHref(`/odlingskalender/${nextMonth}`, monthNumber === 12 ? year + 1 : year)} className="rounded-xl border border-border/60 bg-card/50 px-4 py-3 text-sm hover:shadow-sm transition-shadow sm:text-right">
             <span className="text-xs text-muted-foreground block">Nästa</span>
             <span className="inline-flex items-center gap-1 text-foreground capitalize">
               Odlingskalender för {nextMonth} <ArrowRight className="h-3.5 w-3.5" />

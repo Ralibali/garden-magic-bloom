@@ -2,8 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { getMonthActivities } from '@/lib/calendarMonth';
 import { getWinterTasks } from '@/data/winterTasks';
 import { sowingMatrix } from '@/data/sowingMatrix';
+import { guideWindow } from '@/lib/sowingGuide';
 
 describe('getMonthActivities', () => {
+  it('fördelar ISO-veckor över riktiga månadsgränser för vald säsong', () => {
+    const tomatoes = (month: number, year: number) =>
+      getMonthActivities(month, 1, year).forodla.filter(crop => crop.name === 'Tomat');
+    expect(guideWindow(9, 11, 2027)?.from).toBe('2027-03-01');
+    expect(tomatoes(2, 2027)).toHaveLength(0);
+    expect(tomatoes(3, 2027)).toHaveLength(1);
+    expect(tomatoes(3, 2027)[0].weekLabel).toBe('v.9–11');
+    expect(guideWindow(9, 11, 2026)?.from).toBe('2026-02-23');
+    expect(tomatoes(2, 2026)).toHaveLength(1);
+    expect(tomatoes(3, 2026)).toHaveLength(1);
+  });
+
   it('ger olika resultat för mars i zon 1 och zon 8', () => {
     const zone1 = getMonthActivities(3, 1);
     const zone8 = getMonthActivities(3, 8);
