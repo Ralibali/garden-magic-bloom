@@ -26,13 +26,13 @@ Såtiderna för 2027 är alltså live, i HTML och med en väg till kontot.
 ## Uppföljning 2026-12-05
 
 - [#44](https://github.com/Ralibali/garden-magic-bloom/pull/44) och [#51](https://github.com/Ralibali/garden-magic-bloom/pull/51) är mergade i `main`. #44 innehåller delbara planer, planmejl och pilotanmälan; #51 lägger till en kontroll av de 92 flyttade adresserna. Merge i GitHub och publicering på domänen är separata steg.
-- Såtiderna för 2027 fanns publikt redan före #44. Använd inte årtalet ensamt som bevis för att #44 är publicerad. Kontrollera delningslänken i en ny webbläsarsession och länken från pallkrageguiden. Kontrollera planmejlets leverans och sparande i konto separat.
-- Ingen aktuell Search Console-export har granskats. Kör `npm run check:moved-pages` för en komplett HTTP-kontroll av de gamla adresserna; ett uppslag är inte en fullständig kontroll.
+- Lovable publicerade `main` vid `1df0374`. I mobilwebbläsare öppnade pallkrageguiden planen 120 × 80 cm. Efter byte till zon 5 återställde länken samma zon, fyra grödor och anpassat sortnamn för rädisa i en ny webbläsarsession. QR-koden gav samma länk. Planmejlets leverans och sparande i konto testades inte.
+- Fem gamla adresser svarade HTTP 200 med omedelbar meta refresh och canonical till mål, inte HTTP 301. Ingen aktuell Search Console-export har granskats. Kör `npm run check:moved-pages` för att kontrollera alla gamla adresser.
 
 ## Prioriterade åtgärder
 
 1. **Ge åtkomst till Search Console** för odlingsdagboken.com (lägg till egendomen i ChatSEO eller dela en export med sidor och frågor för 28 + 28 dagar). Utan den går det inte att prioritera vårens sidor på belägg.
-2. **Verifiera #44 i produktion.** Planlänkar och planmejl är vårens väg från såkalendern till ett konto. Följ upp funktionerna ovan i publicerad version, inte bara att 2027 visas.
+2. **Följ upp planmejl och kontosparande.** Delningslänken är verifierad i produktion. Kontrollera faktisk leverans och att en plan går att spara i ett konto och öppna igen.
 3. **Behåll flyttsidorna tills en riktig 301 finns.** Google tolkar en omedelbar meta refresh som en permanent omdirigering och anger den som ett alternativ när servern inte kan omdirigera ([Redirects and Google Search](https://developers.google.com/search/docs/crawling-indexing/301-redirects)). För de kontrollerade adresserna finns ingen verifierad serveromdirigering från Lovable. Utred värdens stöd eller en separat proxy innan flyttsidorna ersätts. Kör `npm run check:moved-pages -- --expect=server` från PR #51 innan flyttsidorna tas bort.
 4. Hypotes att pröva när data finns: tydligare skillnad mellan växthus och friland på såtidssidorna för tomat, gurka och chili. Koden nämner i dag växthus för zon 7–8.
 
