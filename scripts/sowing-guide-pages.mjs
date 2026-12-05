@@ -36,11 +36,6 @@ export async function loadSowingGuideLib() {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
 
-function registerHref(crop, zone) {
-  const params = new URLSearchParams({ mode: 'register', source: 'satider', return: '/app/calendar', crop, zone: String(zone) });
-  return `/login?${params.toString()}`;
-}
-
 function subscribeMarkup(lib, zone) {
   const links = lib.zoneCalendarLinks(zone);
   return `<section aria-label="Prenumerera på såkalendern"><h2>Såkalendern för zon ${zone} i din mobil</h2><p>Prenumerera gratis – varje vecka där något ska förodlas, sås eller planteras ut dyker upp i din vanliga kalender. Inget konto behövs.</p><p><a href="${esc(links.google)}" rel="noopener">Google Kalender</a> · <a href="${esc(links.webcal)}">Apple Kalender / iPhone</a> · <a href="${esc(links.https)}">Ladda ner .ics</a></p></section>`;
@@ -67,9 +62,9 @@ export function cropPageMarkup(lib, guide, { vaxtSlug = null } = {}) {
     `<h2>Såtider för ${esc(guide.query)} i zon 1–8</h2>`,
     `<table><caption>Veckor och ungefärliga datum för ${guide.year} per odlingszon</caption><thead><tr><th scope="col">Zon</th>${head}</tr></thead><tbody>${rows}</tbody></table>`,
     `<p><small>Veckor enligt Odlingsdagbokens såmatris, datum för ${guide.year}. Lokalt läge, sort och väder kan flytta tiderna.</small></p>`,
+    `<form data-cta="plan-season" action="/login" method="get"><input type="hidden" name="mode" value="register"><input type="hidden" name="source" value="satider"><input type="hidden" name="return" value="/app/calendar"><input type="hidden" name="crop" value="${esc(guide.crop)}"><label>Din zon <select name="zone">${guide.rows.map(({ zone }) => `<option value="${zone}"${zone === lib.REFERENCE_ZONE ? ' selected' : ''}>Zon ${zone}</option>`).join('')}</select></label> <button type="submit">Planera ${esc(guide.query)} i vald zon</button></form>`,
     guide.slug === 'tomat' ? `${localZoneMarkup(lib)}<p><a href="/sista-frost">Se frostveckan för din zon</a></p>` : '',
     guide.tip ? `<h2>Odlingstips för ${esc(guide.query)}</h2><p>${esc(guide.tip)}</p>` : '',
-    `<aside data-cta="plan-season"><h2>Lägg in ${esc(guide.query)} i din odlingskalender</h2><p>Odlingsdagboken gör om tiderna till påminnelser för din zon och räknar fram när just dina plantor ska ut.</p><p><a href="${esc(registerHref(guide.crop, lib.REFERENCE_ZONE))}">Planera ${esc(guide.query)} i min kalender</a></p></aside>`,
     subscribeMarkup(lib, lib.REFERENCE_ZONE),
     `<h2>Vanliga frågor om att ${esc(guide.verb)} ${esc(guide.query)}</h2>${faqs}`,
     months ? `<h2>Månad för månad</h2><ul>${months}</ul>` : '',

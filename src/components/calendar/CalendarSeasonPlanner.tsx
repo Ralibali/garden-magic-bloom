@@ -59,7 +59,7 @@ export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today,
     setProgress(0);
     try {
       const created = await onCreate(fresh, setProgress);
-      if (created > 0) onOpenChange(false);
+      if (created === fresh.length) onOpenChange(false);
     } finally {
       setProgress(null);
     }

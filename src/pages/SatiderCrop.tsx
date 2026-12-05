@@ -83,7 +83,7 @@ export default function SatiderCrop() {
                   type="button"
                   aria-pressed={z === zone}
                   onClick={() => setZone(z)}
-                  className={`h-8 w-8 rounded-full border text-xs font-semibold transition-colors ${z === zone ? 'border-primary bg-primary text-primary-foreground' : 'border-border/70 hover:border-primary/40'}`}
+                  className={`h-11 w-11 rounded-full border text-xs font-semibold transition-colors ${z === zone ? 'border-primary bg-primary text-primary-foreground' : 'border-border/70 hover:border-primary/40'}`}
                 >
                   {z}
                 </button>
@@ -138,6 +138,7 @@ export default function SatiderCrop() {
           <p className="mt-2 text-xs text-muted-foreground">
             Veckor enligt Odlingsdagbokens såmatris, datum för {guide.year}. Lokalt läge, sort och väder kan flytta tiderna – titta alltid på fröpåsen och jordtemperaturen.
           </p>
+          <PlanSeasonCta crop={guide.crop} label={guide.query} zone={zone} className="mt-4" />
           {guide.slug === 'tomat' && (
             <>
               <LocalZoneExample />
@@ -158,8 +159,6 @@ export default function SatiderCrop() {
             </div>
           </section>
         )}
-
-        <PlanSeasonCta crop={guide.crop} label={guide.query} zone={zone} className="mb-10" />
 
         <section aria-labelledby="subscribe-heading" className="mb-10 rounded-2xl border border-border/60 p-5">
           <h2 id="subscribe-heading" className="mb-1 flex items-center gap-2 font-serif text-lg text-foreground">

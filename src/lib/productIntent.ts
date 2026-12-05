@@ -181,6 +181,13 @@ export function consumeIntentNavigation(): { path: string; state: Record<string,
   return navigationForIntent(intent);
 }
 
+export function guidePlanFromSearch(search: URLSearchParams): Extract<ProductIntent, { kind: 'plan-season' }> | null {
+  const crop = search.get('crop')?.trim().slice(0, 80);
+  if (search.get('source') !== 'satider' || safeAppReturnPath(search.get('return')) !== '/app/calendar' || !crop) return null;
+  const zone = Number(search.get('zone'));
+  return { kind: 'plan-season', returnTo: '/app/calendar', crops: [crop], ...(Number.isInteger(zone) && zone >= 1 && zone <= 8 ? { zone } : {}) };
+}
+
 export function destinationFromSearch(
   search: URLSearchParams,
   stored = loadProductIntent(),
@@ -192,6 +199,9 @@ export function destinationFromSearch(
     const bed = { length, width, depth, layers, beds };
     if (parts.length === 5 && isSoilBed(bed)) return navigationForIntent({ kind: 'plan-beds', bed, returnTo: '/app/beds' });
   }
+  // A direct guide link can be opened in a new tab with an older draft in storage.
+  const guidePlan = guidePlanFromSearch(search);
+  if (guidePlan) return navigationForIntent(guidePlan);
   const crop = (search.get('crop') || (stored?.kind === 'add-plant' || stored?.kind === 'save-problem' ? stored.crop : '') || '').trim();
   const symptom = (search.get('symptom') || (stored?.kind === 'save-problem' ? stored.symptom : '') || '').trim();
   const zoneRaw = search.get('zone');

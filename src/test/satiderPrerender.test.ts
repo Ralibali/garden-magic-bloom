@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { JSDOM } from 'jsdom';
 import { assertUniqueFirstByte, renderPage } from '../../scripts/prerender-lib.mjs';
 import { renderSitemap } from '../../scripts/sitemap.mjs';
 import { satiderPages } from '../../scripts/sowing-guide-pages.mjs';
@@ -29,7 +30,17 @@ describe('prerender av såtidssidorna', () => {
     expect(html).toContain('href="/vaxter/tomat"');
     expect(html).toContain('href="/odlingskalender/mars"');
     expect(html).toContain('href="/sakalender/gurka"');
-    expect(html).toContain('href="/login?mode=register&amp;source=satider&amp;return=%2Fapp%2Fcalendar&amp;crop=Tomat&amp;zone=3"');
+    const { window } = new JSDOM(html);
+    const form = window.document.querySelector('form[data-cta="plan-season"]');
+    expect(form.method).toBe('get');
+    expect(form.getAttribute('action')).toBe('/login');
+    const select = form.elements.namedItem('zone');
+    expect([...select.options].map(option => option.value)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+    expect(select.value).toBe('3');
+    select.value = '7';
+    expect(Object.fromEntries(new window.FormData(form))).toEqual({
+      mode: 'register', source: 'satider', return: '/app/calendar', crop: 'Tomat', zone: '7',
+    });
     expect(html).toContain('webcal://odlingsdagboken.com/kalender/sakalender-zon-3.ics');
     expect(html).toContain('"@type":"FAQPage"');
     // Länkar till CMS-sidor som inte är publicerade ska inte finnas.

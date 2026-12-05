@@ -96,10 +96,10 @@ export default function SowingCalendar() {
   // Från en såtidssida eller zonväljaren: { planCrops?: string[]; zone?: number }.
   const [entryIntent] = useState(() => {
     const state = (location.state ?? {}) as { planCrops?: unknown; zone?: unknown; season?: unknown };
-    const zone = Number(state.zone);
-    const crops = Array.isArray(state.planCrops)
-      ? state.planCrops.map((crop) => guideCropForName(String(crop))?.name).filter((crop): crop is string => !!crop)
-      : [];
+    const params = new URLSearchParams(location.search);
+    const zone = Number(params.get('zone') ?? state.zone);
+    const cropNames = params.has('crop') ? params.getAll('crop') : Array.isArray(state.planCrops) ? state.planCrops : [];
+    const crops = cropNames.map((crop) => guideCropForName(String(crop))?.name).filter((crop): crop is string => !!crop);
     return { season: typeof state.season === 'number' ? state.season : undefined, zone: zone >= 1 && zone <= 8 ? Math.round(zone) : null, crops };
   });
   const queryClient = useQueryClient();
@@ -192,12 +192,14 @@ export default function SowingCalendar() {
     return map;
   }, [sowings, cursor.year]);
 
-  const suggestedCrops = useMemo(() => [...new Set([...entryIntent.crops, ...mySowDates.keys()])], [entryIntent.crops, mySowDates]);
+  const suggestedCrops = useMemo(() => [...mySowDates.keys()], [mySowDates]);
 
-  // Avsikten ska bara gälla en gång – inte efter en omladdning eller bakåtknapp.
+  // Behåll gröda och zon vid omladdning tills besökaren stänger eller sparar planen.
   useEffect(() => {
-    if (entryIntent.zone || entryIntent.crops.length) navigate(location.pathname, { replace: true, state: null });
-  }, [entryIntent, navigate, location.pathname]);
+    if (!plannerOpen && (entryIntent.zone || entryIntent.crops.length) && (location.state || location.search)) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [entryIntent, plannerOpen, navigate, location.pathname, location.state, location.search]);
   const existingPlanKeys = useMemo(
     () => new Set(reminders.map((r) => (r as { source_action_id?: string }).source_action_id).filter((key): key is string => !!key)),
     [reminders],
