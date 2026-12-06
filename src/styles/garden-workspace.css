@@ -119,3 +119,108 @@
   .garden-diary-entry:has(img) > svg { display: none; }
   .garden-week-strip { gap: .18rem; }
 }
+
+.garden-flow {
+  padding: 1rem 1.3rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 18px;
+  background: hsl(var(--soft));
+}
+.garden-flow-heading, .garden-flow-heading button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.garden-flow-heading p { font-size: .96rem; font-weight: 600; }
+.garden-flow-heading button { min-height: 42px; font-size: .8rem; color: hsl(var(--muted-foreground)); }
+.garden-flow-heading svg { width: 1rem; height: 1rem; }
+.garden-flow-heading button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.garden-flow ol:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; margin-top: .55rem; }
+.garden-flow li a {
+  display: flex;
+  align-items: flex-start;
+  gap: .65rem;
+  height: 100%;
+  padding: .8rem;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border) / .8);
+  border-radius: 13px;
+}
+.garden-flow li a:has(.is-done) { border-color: hsl(var(--accent) / .3); background: hsl(var(--accent) / .055); }
+.garden-flow li a:hover { border-color: hsl(var(--accent)); }
+.garden-flow strong, .garden-flow small { display: block; overflow-wrap: anywhere; }
+.garden-flow strong { font-size: .875rem; font-weight: 600; }
+.garden-flow small { margin-top: .2rem; font-size: .78rem; line-height: 1.45; color: hsl(var(--muted-foreground)); }
+.garden-flow-step {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 50%;
+  background: hsl(var(--background));
+  font-size: .8rem;
+  font-weight: 600;
+}
+.garden-flow-step.is-done { color: hsl(var(--card)); background: hsl(var(--accent)); }
+.garden-flow-step svg { width: 1rem; height: 1rem; }
+#dashboard-tasks-heading { scroll-margin-top: 90px; }
+.garden-today-panel .garden-pulse-row { display: flex; align-items: flex-start; gap: .75rem; }
+.garden-pulse-row .garden-pulse-complete {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  padding: .45rem;
+  border-radius: .6rem;
+  border: 1px solid hsl(var(--muted-foreground));
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--card));
+}
+.garden-pulse-row .garden-pulse-complete:hover { background: hsl(var(--accent)); color: hsl(var(--card)); }
+.garden-pulse-links { display: flex; gap: .25rem .85rem; flex-wrap: wrap; padding-top: .15rem; }
+.garden-pulse-links > * { display: inline-flex; align-items: center; gap: .3rem; min-height: 40px; font-size: .78rem; color: hsl(var(--primary)); }
+.garden-pulse-links a { color: hsl(var(--accent)); }
+.garden-pulse-links svg, .garden-entry-place svg { width: .9rem; height: .9rem; flex: none; }
+.garden-pulse-links > *:hover, .garden-flow-heading button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.garden-cultivation-next { margin-top: .75rem; border-top: 1px solid hsl(var(--border)); padding-top: .6rem; font-size: .8rem; color: hsl(var(--muted-foreground)); }
+.garden-place-chips, .garden-season-phases ul { display: flex; flex-wrap: wrap; gap: .45rem; }
+.garden-place-chips { margin-bottom: .5rem; }
+.garden-place-chips button, .garden-season-phases li {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  max-width: 100%;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  padding: .2rem .72rem;
+  color: hsl(var(--muted-foreground));
+  overflow-wrap: anywhere;
+  font-size: .78rem;
+}
+.garden-place-chips button { min-height: 38px; background: hsl(var(--soft)); }
+.garden-place-chips button[aria-pressed="true"] { background: hsl(var(--foreground)); color: hsl(var(--card)); border-color: transparent; }
+.garden-place-picker { display: grid; max-width: 22rem; gap: .25rem; font-size: .8rem; color: hsl(var(--muted-foreground)); }
+.garden-place-picker select { border: 1px solid hsl(var(--border)); border-radius: .7rem; background: hsl(var(--card)); min-height: 44px; padding: .4rem .65rem; color: hsl(var(--foreground)); }
+.garden-filter-empty { padding: .8rem 0; font-size: .875rem; color: hsl(var(--muted-foreground)); }
+.garden-entry-place { display: flex; align-items: center; gap: .3rem; margin-top: .35rem; color: hsl(var(--muted-foreground)); font-size: .75rem; }
+.garden-season-phases { margin-bottom: 1rem; }
+.garden-season-phases p { margin-bottom: .45rem; font-size: .8rem; color: hsl(var(--muted-foreground)); }
+.garden-season-phases li { font-size: .72rem; }
+.garden-season-phases li.is-recorded { color: hsl(var(--accent)); background: hsl(var(--accent) / .09); border-color: hsl(var(--accent) / .33); }
+.garden-season-phases svg { width: .85rem; height: .85rem; }
+@media (max-width: 1100px) {
+  .garden-flow ol:not([hidden]) { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .garden-flow { padding: .75rem .85rem; }
+  .garden-flow ol:not([hidden]) { gap: .4rem; }
+  .garden-flow li a { padding: .6rem .65rem; }
+  .garden-flow small { font-size: .75rem; }
+  .garden-today-panel .garden-pulse-row { gap: .5rem; padding-inline: .55rem; }
+}
+.garden-today-shortcut { display: inline-flex; align-items: center; gap: .4rem; min-height: 40px; color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 3px; }
+.garden-today-shortcut svg { width: 1rem; height: 1rem; flex: none; }
+.garden-pulse-row .garden-pulse-complete svg { opacity: 0; }
+.garden-pulse-row .garden-pulse-complete:is(:hover, :focus-visible) svg { opacity: 1; }
+.dark .garden-weather-icon { background: hsl(34 26% 19%); color: hsl(37 85% 73%); }
