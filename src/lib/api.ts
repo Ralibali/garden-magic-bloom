@@ -5,9 +5,10 @@ import { resolveGardenLocation } from '@/lib/gardenWeather';
 import { track } from '@/lib/plausible';
 
 // Helper to get current user id
-async function getUserId(): Promise<string> {
+async function getUserId(expectedAccountId?: string): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
+  if (expectedAccountId && user.id !== expectedAccountId) throw new Error('Kontot har ändrats. Öppna dina lärdomar på nytt.');
   return user.id;
 }
 
@@ -156,13 +157,13 @@ export async function updateReminderSettings(settings: any, expectedSettings?: u
 
 // ==================== SEASON SUMMARIES ====================
 
-export async function getSeasonSummaries(year?: number) {
-  const userId = await getUserId();
-  let query = supabase.from('season_summaries').select('*, beds(name)').eq('user_id', userId);
-  if (year) query = query.eq('year', year);
-  const { data, error } = await query.order('created_at', { ascending: false });
-  if (error) throw new Error(error.message);
-  return data;
+export async function getSeasonSummaries(year?: number, accountId?: string) {
+  const userId = await getUserId(accountId);
+  return readAll((from, to) => {
+    let query = supabase.from('season_summaries').select('*, beds(name)').eq('user_id', userId);
+    if (year !== undefined) query = query.eq('year', year);
+    return query.order('created_at', { ascending: false }).order('id').range(from, to);
+  });
 }
 
 export async function upsertSeasonSummary(record: {
@@ -170,38 +171,15 @@ export async function upsertSeasonSummary(record: {
   year: number;
   went_well?: string;
   didnt_work?: string;
-  grow_again?: string;
+  grow_again?: string | null;
   learnings?: string;
-}) {
-  const userId = await getUserId();
-  // Try update first, then insert
-  const { data: existing, error: lookupError } = await supabase
-    .from('season_summaries')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('bed_id', record.bed_id)
-    .eq('year', record.year)
-    .maybeSingle();
-
-  if (lookupError) throw new Error(lookupError.message);
-  if (existing) {
-    const { data, error } = await supabase
-      .from('season_summaries')
-      .update({ went_well: record.went_well, didnt_work: record.didnt_work, grow_again: record.grow_again, learnings: record.learnings })
-      .eq('id', existing.id)
-      .select()
-      .single();
-    if (error) throw new Error(error.message);
-    return data;
-  } else {
-    const { data, error } = await supabase
-      .from('season_summaries')
-      .insert({ ...record, user_id: userId })
-      .select()
-      .single();
-    if (error) throw new Error(error.message);
-    return data;
-  }
+}, accountId: string) {
+  const userId = await getUserId(accountId);
+  const { data, error } = await supabase.from('season_summaries')
+    .upsert({ ...record, user_id: userId }, { onConflict: 'user_id,bed_id,year' })
+    .select().single();
+  if (error) throw new Error(error.message);
+  return data;
 }
 
 // ==================== STATISTICS ====================

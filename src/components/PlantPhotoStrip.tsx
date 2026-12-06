@@ -7,6 +7,10 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { toast } from '@/hooks/use-toast';
+import { invalidatePhotoAlbum } from '@/lib/photoAlbum';
+import { preparePhotoUpload, savePhotoUpload } from '@/lib/photoUpload';
+import { localDateKey } from '@/lib/gardenToday';
+import { ownedPhotoPath } from '../../supabase/functions/_shared/ownedPhotoPath';
 
 interface PlantPhotoStripProps {
   plantId: string;
@@ -89,24 +93,13 @@ export default function PlantPhotoStrip({ plantId, plantName }: PlantPhotoStripP
   const upload = useMutation({
     mutationFn: async (file: File) => {
       const userId = await currentUserId();
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const path = `${userId}/plants/${plantId}/${Date.now()}.${ext}`;
-      const { error: uploadError } = await supabase.storage.from('plant-photos').upload(path, file, {
-        cacheControl: '3600',
-        upsert: false,
-        contentType: file.type || 'image/jpeg',
+      const upload = preparePhotoUpload(userId, file);
+      await savePhotoUpload(upload, {
+        taken_at: localDateKey(), my_plant_id: plantId, bed_id: null, sowing_id: null, caption: null,
       });
-      if (uploadError) throw uploadError;
-      const { error: insertError } = await supabase.from('plant_photos').insert({
-        user_id: userId,
-        my_plant_id: plantId,
-        photo_url: path,
-        taken_at: new Date().toISOString().slice(0, 10),
-      } as any);
-      if (insertError) throw insertError;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['plant-photos', plantId] });
+      void invalidatePhotoAlbum(queryClient);
       toast({ title: 'Fotot är sparat 📸', description: `Nu byggs en visuell tidslinje för ${plantName}.` });
     },
     onError: (error: any) => toast({ title: 'Kunde inte spara foto', description: error?.message || 'Försök igen.', variant: 'destructive' }),
@@ -114,12 +107,17 @@ export default function PlantPhotoStrip({ plantId, plantName }: PlantPhotoStripP
 
   const remove = useMutation({
     mutationFn: async ({ id, url }: { id: string; url: string }) => {
-      const path = extractStoragePath(url);
-      await supabase.storage.from('plant-photos').remove([path]);
-      const { error } = await supabase.from('plant_photos').delete().eq('id', id);
+      const userId = await currentUserId();
+      const path = ownedPhotoPath(url, userId, import.meta.env.VITE_SUPABASE_URL);
+      const { error } = await supabase.from('plant_photos').delete().eq('id', id).eq('my_plant_id', plantId).eq('user_id', userId).select('id').single();
       if (error) throw error;
+      if (path) {
+        const { error: storageError } = await supabase.storage.from('plant-photos').remove([path]);
+        if (storageError) console.error('Kunde inte radera den underliggande bildfilen', storageError);
+      }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plant-photos', plantId] }),
+    onSuccess: () => invalidatePhotoAlbum(queryClient),
+    onError: () => toast({ title: 'Kunde inte ta bort fotot', description: 'Försök igen.', variant: 'destructive' }),
   });
 
   const analyze = useMutation({

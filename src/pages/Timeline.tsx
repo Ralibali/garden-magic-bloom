@@ -56,6 +56,8 @@ function DiaryCard({ event, accountId, onEdit, onPhoto }: { event: DiaryEvent; a
   const Icon = ICONS[event.kind];
   const [expanded, setExpanded] = useState(false);
   const long = event.body.length > 260;
+  const reflection = event.kind === 'season' && event.placeId.startsWith('bed:')
+    ? { bedId: event.placeId.slice(4), year: Number(event.date.slice(0, 4)) } : undefined;
   return (
     <article id={`diary-${event.id}`} tabIndex={-1} className={cn('diary-entry scroll-mt-24 focus:ring-2 focus:ring-primary focus:outline-none overflow-hidden rounded-2xl border bg-card', event.kind === 'note' ? 'border-amber-600/20' : 'border-border/70')}>
       {event.imagePath && <DiaryPhoto event={event} onOpen={() => onPhoto(event)} />}
@@ -74,7 +76,7 @@ function DiaryCard({ event, accountId, onEdit, onPhoto }: { event: DiaryEvent; a
           <Link to="/app/reminders" state={{ sourceAccountId: accountId, followUp: { eventId: event.id, title: followUpTitle(event) } }} className="inline-flex min-h-9 items-center gap-1.5 font-medium text-primary hover:underline">
             <BellPlus aria-hidden className="h-4 w-4" />Följ upp
           </Link>
-          {event.kind !== 'note' && <Link to={event.href} className="inline-flex min-h-9 items-center gap-1.5 font-medium text-primary hover:underline">{event.kind === 'photo' ? 'Till fotodagboken' : 'Öppna loggen'}<ArrowRight className="h-3.5 w-3.5" /></Link>}
+          {event.kind !== 'note' && <Link to={event.href} state={reflection ? { sourceAccountId: accountId, seasonReflection: reflection } : undefined} className="inline-flex min-h-9 items-center gap-1.5 font-medium text-primary hover:underline">{reflection ? 'Öppna lärdomen' : event.kind === 'photo' ? 'Till fotodagboken' : 'Öppna loggen'}<ArrowRight className="h-3.5 w-3.5" /></Link>}
         </div>
       </div>
     </article>

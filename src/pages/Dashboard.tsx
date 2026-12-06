@@ -2,7 +2,7 @@ import WateringAdvice from '@/components/garden/WateringAdvice';
 import { subscriptionDescription } from '@/lib/subscriptionStatus';
 import { formatKg } from '@/lib/formatNumber';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Bell, Camera, Carrot, ChevronDown, CloudSun, Flower2, MapPin, MessageCircle, Plus, Snowflake, Sprout } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,7 @@ const dateLabel = (date: string) => new Intl.DateTimeFormat('sv-SE', { day: 'num
 export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const client = useQueryClient();
   const [planDismissed, setPlanDismissed] = useState(false);
   const [wrapOpen, setWrapOpen] = useState(false);
@@ -97,6 +98,15 @@ export default function Dashboard() {
   const today = localDateKey();
   const year = Number(today.slice(0, 4));
   const pastEvents = useMemo(() => (diary.data ?? []).filter(event => event.date <= today), [diary.data, today]);
+  const historyYears = useMemo(() => [...new Set(pastEvents.map(event => Number(event.date.slice(0, 4))))], [pastEvents]);
+  const linkedReflection = location.state?.sourceAccountId === user?.id ? location.state?.seasonReflection : undefined;
+  const linkedBed = garden.data?.beds.find(bed => bed.id === linkedReflection?.bedId);
+  const linkedYear = linkedReflection?.year;
+  const openLinkedReflection = !!linkedBed && Number.isInteger(linkedYear) && linkedYear > 0 && linkedYear <= year;
+  function closeReflection() {
+    setWrapOpen(false);
+    if (location.state?.seasonReflection) navigate(location.pathname, { replace: true, state: null });
+  }
   const seasonEvents = pastEvents.filter(event => event.date.startsWith(String(year)));
   const hasCultivations = garden.isSuccess ? items.length > 0 : undefined;
   const guideContextPending = (garden.isPending || diary.isPending) && !hasCultivations && !pastEvents.length
@@ -235,13 +245,18 @@ export default function Dashboard() {
               <Link to={plantOnly ? '/app/my-plants' : '/app/sowings'}><strong>{garden.isPending || garden.isError ? '–' : plantOnly ? garden.data?.plants.length : garden.data?.sowings.filter(sowing => sowing.sow_date.startsWith(String(year))).length}</strong><span>{plantOnly ? 'växter' : 'sådder i år'}</span></Link>
               <Link to="/app/timeline"><strong>{diary.isPending || diary.isError ? '–' : seasonEvents.length}</strong><span>dagbokshändelser i år</span></Link>
             </div>
-            <Link to="/app/statistics" className="garden-card-link">Se din statistik <ArrowRight aria-hidden="true" /></Link>
+            <div className="flex flex-wrap items-center gap-x-5">
+              {!!garden.data?.beds.length && <button type="button" onClick={() => setWrapOpen(true)} className="garden-card-link">Säsongens lärdomar <ArrowRight aria-hidden="true" /></button>}
+              <Link to="/app/statistics" className="garden-card-link">Se din statistik <ArrowRight aria-hidden="true" /></Link>
+            </div>
+            {linkedReflection && garden.isSuccess && !linkedBed && <p role="status" className="mt-2 text-sm text-muted-foreground">Odlingsplatsen för den här lärdomen finns inte längre här.</p>}
           </section>
         </aside>
       </div>
-      {new Date().getMonth() >= 8 && new Date().getMonth() <= 9 && !!garden.data?.beds.length && <section className="flex flex-wrap items-center justify-between gap-4 border-t border-border/70 pt-6"><div><h2 className="text-xl">Ta med dig det som fungerade.</h2><p className="mt-1 text-sm text-muted-foreground">Spara säsongens lärdomar inför nästa år.</p></div><Button variant="outline" className="rounded-full" onClick={() => setWrapOpen(true)}>Summera säsongen <ArrowRight className="ml-2 h-4 w-4" /></Button></section>}
       <section className="border-t border-border/70 pt-5"><button type="button" aria-expanded={showProgress} aria-controls="garden-progress" onClick={() => setShowProgress(value => !value)} className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm font-medium">Veckan & dina framsteg<ChevronDown className={`h-4 w-4 transition-transform ${showProgress ? 'rotate-180' : ''}`} /></button>{showProgress && <div id="garden-progress" className="mt-4 space-y-4"><Suspense fallback={<Skeleton className="h-32 rounded-2xl" />}>{plantOnly ? <PlantWeeklyCareSummary variant="compact" /> : <><WeeklyGardenSummary sowings={garden.data?.sowings || []} harvests={garden.data?.harvests || []} photos={garden.data?.photos || []} remindersData={reminders.data} /><AchievementsSection /></>}</Suspense></div>}</section>
-      <SeasonWrapDialog open={wrapOpen} onOpenChange={setWrapOpen} beds={garden.data?.beds || []} year={year} />
+      {(wrapOpen || openLinkedReflection) && user && garden.data && <SeasonWrapDialog key={user.id} accountId={user.id} onClose={closeReflection}
+        beds={garden.data.beds} year={year} historyYears={historyYears}
+        initialBedId={openLinkedReflection ? linkedBed?.id : undefined} initialYear={openLinkedReflection ? linkedYear : undefined} />}
     </div>
   );
 }

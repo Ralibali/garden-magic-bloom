@@ -9,19 +9,42 @@ vi.mock('@/lib/cultivationApi', () => ({ getCultivationData: mocks.garden }));
 vi.mock('@/lib/diaryApi', () => ({ getDiary: mocks.diary, getDiaryPhotoUrl: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api: { getProfile: mocks.profile, getReminderSettingsForAccount: mocks.reminders, getRainHistory: vi.fn().mockResolvedValue(null) } }));
 vi.mock('@/lib/gardenWeather', () => ({ getGardenForecast: vi.fn().mockResolvedValue(null), weatherDescription: () => '' }));
-vi.mock('@/components/SeasonWrapDialog', () => ({ default: () => null }));
+vi.mock('@/components/SeasonWrapDialog', () => ({ default: (props: { historyYears: number[]; initialYear?: number; initialBedId?: string }) =>
+  <div data-testid="season-dialog">{JSON.stringify(props)}</div> }));
 vi.mock('@/components/OnboardingFlow', () => ({ default: () => <div>Introduktion</div> }));
 import Dashboard from '@/pages/Dashboard';
 import { localDateKey } from '@/lib/gardenToday';
 const empty = { beds: [], sowings: [], plants: [], care: [], waterings: [], photos: [], harvests: [], pests: [], reminders: [] };
 function Destination() { const location = useLocation(); return <pre data-testid="destination">{JSON.stringify({ path: location.pathname, state: location.state })}</pre>; }
-function show() {
+function show(state?: Record<string, unknown>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/app']}><Routes><Route path="/app" element={<Dashboard />} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[{ pathname: '/app', state }]}><Routes><Route path="/app" element={<Dashboard />} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter></QueryClientProvider>);
 }
 beforeEach(() => { vi.clearAllMocks(); mocks.reminders.mockResolvedValue({ settings: {} }); mocks.garden.mockResolvedValue(empty); mocks.diary.mockResolvedValue([]); mocks.profile.mockResolvedValue({ display_name: 'Alex', onboarding_completed: true, preferences: { garden_categories: ['kokstradgard'] } }); });
 afterEach(cleanup);
 describe('garden home journeys', () => {
+  it('opens season reflections from the overview outside the autumn season', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-05T10:00:00Z'));
+    try {
+      mocks.garden.mockResolvedValue({ ...empty, beds: [{ id: 'box', name: 'Pallkragen' }] });
+      mocks.diary.mockResolvedValue([{ id: 'note', kind: 'note', date: '2022-08-07', title: 'Skörd' }]);
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Säsongens lärdomar' }));
+      expect(JSON.parse(screen.getByTestId('season-dialog').textContent!)).toMatchObject({ year: 2026, historyYears: [2022], accountId: 'gardener' });
+    } finally { vi.useRealTimers(); }
+  });
+  it('opens the exact season and place only for a link from the active account', async () => {
+    mocks.garden.mockResolvedValue({ ...empty, beds: [{ id: 'box', name: 'Pallkragen' }] });
+    const seasonReflection = { bedId: 'box', year: 2022 };
+    show({ sourceAccountId: 'other', seasonReflection });
+    await screen.findByRole('button', { name: 'Säsongens lärdomar' });
+    expect(screen.queryByTestId('season-dialog')).not.toBeInTheDocument();
+    cleanup();
+    show({ sourceAccountId: 'gardener', seasonReflection });
+    const modal = await screen.findByTestId('season-dialog');
+    expect(JSON.parse(modal.textContent!)).toMatchObject({ initialBedId: 'box', initialYear: 2022 });
+  });
   it('opens the existing diary editor rather than just navigating to the diary', async () => {
     show(); await screen.findByText('Din odling, Alex.');
     fireEvent.click(screen.getByRole('link', { name: 'Skriv i dagboken' }));

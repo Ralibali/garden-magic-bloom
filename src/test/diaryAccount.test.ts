@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { deleteDiaryNote, saveDiaryNote } from '@/lib/diaryApi';
+import { getSeasonSummaries, upsertSeasonSummary } from '@/lib/api';
 import { DiaryNoteConflict } from '@/lib/diaryDraft';
 
 const http = vi.hoisted(() => vi.fn());
@@ -60,5 +61,35 @@ describe('diary ownership and retried inserts', () => {
     http.mockResolvedValueOnce(duplicate()).mockResolvedValueOnce(json(rows));
     await expect(saveDiaryNote(draft)).rejects.toBeInstanceOf(DiaryNoteConflict);
     expect(http.mock.calls.map(([, options]) => options.method)).toEqual(['POST', 'GET']);
+  });
+});
+
+
+describe('season reflections', () => {
+  it('paginates long histories and keeps each request scoped to the chosen account', async () => {
+    const first = Array.from({ length: 500 }, (_, i) => ({ id: String(i), year: 2025 }));
+    http.mockResolvedValueOnce(json(first)).mockResolvedValueOnce(json([{ id: 'old', year: 2016 }]));
+    const history = await getSeasonSummaries(undefined, draft.accountId);
+    expect(history).toHaveLength(501);
+    expect(history.at(-1)?.year).toBe(2016);
+    const urls = http.mock.calls.map(([url]) => new URL(url));
+    expect(urls.map(url => url.searchParams.get('offset'))).toEqual(['0', '500']);
+    expect(urls.every(url => url.searchParams.get('user_id') === 'eq.' + draft.accountId)).toBe(true);
+  });
+
+  it('merges only the submitted fields using the account, bed and year as the unique key', async () => {
+    http.mockResolvedValueOnce(json({ id: 'summary' }));
+    const patch = { bed_id: 'bed', year: 2024, learnings: 'Mer stöd' };
+    await upsertSeasonSummary(patch, draft.accountId);
+    const [url, options] = http.mock.calls[0];
+    expect(new URL(url).searchParams.get('on_conflict')).toBe('user_id,bed_id,year');
+    expect(new Headers(options.headers).get('prefer')).toContain('resolution=merge-duplicates');
+    expect(JSON.parse(options.body)).toEqual({ ...patch, user_id: draft.accountId });
+  });
+
+  it('stops history reads and saves if the active account changed', async () => {
+    await expect(getSeasonSummaries(undefined, 'previous-user')).rejects.toThrow();
+    await expect(upsertSeasonSummary({ bed_id: 'bed', year: 2024, learnings: 'Mer stöd' }, 'previous-user')).rejects.toThrow();
+    expect(http).not.toHaveBeenCalled();
   });
 });
