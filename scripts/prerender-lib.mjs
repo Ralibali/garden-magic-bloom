@@ -29,7 +29,7 @@ export const REQUIRED_FIRST_BYTE_PAGES = [
     title: 'Funktioner i Odlingsdagboken – dagbok, såkalender och skördelogg',
     heading: 'Funktioner som gör odlingen lättare att minnas',
     description: 'Se hur odlingsdagbok, såkalender, skördelogg och Gro hänger ihop. Byggd för pallkrage, växthus, balkong och friland i Sverige.',
-    body: 'Startsida och funktionssida är inte samma sak. Här är vad appen faktiskt gör när säsongen är igång: du planerar, loggar och tittar tillbaka. Odlingsdagbok per bädd, såkalender efter zon, påminnelser, växtpuls, Gro, skörd och fotodagbok.',
+    body: 'Planera sådden, följ plantorna i bilder och spara det du vill göra igen nästa säsong. I fotodagboken kan du jämföra två egna foton sida vid sida. I översikten kan du välja år och bädd för att läsa och skriva säsongens lärdomar.',
   },
   {
     route: '/hur-det-fungerar',

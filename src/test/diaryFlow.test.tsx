@@ -164,14 +164,80 @@ describe('diary interactions', () => {
 });
 
 describe('season learnings', () => {
-  it('preserves previous fields when editing just one field', async () => {
-    mocks.getSeasonSummaries.mockResolvedValue([{ bed_id: 'bed', went_well: 'Tomaterna', didnt_work: 'Gurkorna', grow_again: 'partly', learnings: 'Vattna tidigt' }]);
-    mocks.upsertSeasonSummary.mockResolvedValue({ id: 'summary' });
-    show(<SeasonWrapDialog open onOpenChange={vi.fn()} beds={[{ id: 'bed', name: 'Pallkragen' }]} year={2026} />);
-    const field = await screen.findByLabelText('Viktigaste lärdomen');
+  const beds = [{ id: 'bed', name: 'Pallkragen' }, { id: 'green', name: 'Växthuset' }];
+  const current = { id: 'a', bed_id: 'bed', year: 2026, went_well: 'Tomaterna', grow_again: 'partly', learnings: 'Vattna tidigt' };
+  const old = { id: 'b', bed_id: 'bed', year: 2021, went_well: 'Ärterna', grow_again: null, learnings: 'Mer stöd' };
+
+  function open(onClose = vi.fn()) {
+    show(<SeasonWrapDialog accountId="gardener" onClose={onClose} beds={beds} year={2026} historyYears={[2023, 2026]} />);
+    return onClose;
+  }
+  it('shows historical seasons from both activity and saved reflections and patches only the chosen field', async () => {
+    mocks.getSeasonSummaries.mockResolvedValue([old, current]);
+    mocks.upsertSeasonSummary.mockResolvedValue({ ...old, learnings: 'Bygg en spaljé' });
+    open();
+    const year = await screen.findByLabelText('Säsong');
     expect(screen.getByLabelText('Vad gick bra?')).toHaveValue('Tomaterna');
-    fireEvent.change(field, { target: { value: 'Täckodla också' } });
+    expect(Array.from((year as HTMLSelectElement).options, option => option.value)).toEqual(['2026', '2023', '2021']);
+    fireEvent.change(year, { target: { value: '2021' } });
+    expect(screen.getByLabelText('Vad gick bra?')).toHaveValue('Ärterna');
+    fireEvent.change(screen.getByLabelText('Viktigaste lärdomen'), { target: { value: 'Bygg en spaljé' } });
     fireEvent.click(screen.getByRole('button', { name: 'Spara lärdomarna' }));
-    await waitFor(() => expect(mocks.upsertSeasonSummary).toHaveBeenCalledWith({ bed_id: 'bed', year: 2026, went_well: 'Tomaterna', didnt_work: 'Gurkorna', grow_again: 'partly', learnings: 'Täckodla också' }));
+    await waitFor(() => expect(mocks.upsertSeasonSummary).toHaveBeenCalledWith({ bed_id: 'bed', year: 2021, learnings: 'Bygg en spaljé' }, 'gardener'));
+  });
+
+  it('keeps drafts apart by bed and year and only retries remaining edits after a partial save', async () => {
+    const rows = [current, old];
+    mocks.getSeasonSummaries.mockImplementation(async () => [...rows]);
+    mocks.upsertSeasonSummary.mockImplementation(async patch => {
+      if (patch.bed_id === 'green') throw new Error('offline');
+      rows[1] = { ...old, ...patch };
+      return rows[1];
+    });
+    const close = open();
+    const year = await screen.findByLabelText('Säsong');
+    const place = screen.getByLabelText('Odlingsplats');
+    fireEvent.change(year, { target: { value: '2021' } });
+    fireEvent.change(screen.getByLabelText('Vad fungerade inte?'), { target: { value: 'Sniglar' } });
+    fireEvent.change(year, { target: { value: '2023' } });
+    fireEvent.change(place, { target: { value: 'green' } });
+    fireEvent.change(screen.getByLabelText('Viktigaste lärdomen'), { target: { value: 'Vädra vid lunch' } });
+    fireEvent.change(year, { target: { value: '2021' } });
+    expect(screen.getByLabelText('Viktigaste lärdomen')).toHaveValue('');
+    fireEvent.change(place, { target: { value: 'bed' } });
+    expect(screen.getByLabelText('Vad fungerade inte?')).toHaveValue('Sniglar');
+    fireEvent.click(screen.getByRole('button', { name: 'Spara lärdomarna' }));
+    await screen.findByText(/Alla ändringar kunde inte sparas/);
+    expect(close).not.toHaveBeenCalled();
+    const save = screen.getByRole('button', { name: 'Spara lärdomarna' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.change(year, { target: { value: '2023' } });
+    fireEvent.change(place, { target: { value: 'green' } });
+    expect(screen.getByLabelText('Viktigaste lärdomen')).toHaveValue('Vädra vid lunch');
+    mocks.upsertSeasonSummary.mockResolvedValueOnce({ bed_id: 'green', year: 2023, learnings: 'Vädra vid lunch' });
+    fireEvent.click(save);
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(mocks.upsertSeasonSummary.mock.calls.map(([patch]) => [patch.bed_id, patch.year])).toEqual([['bed', 2021], ['green', 2023], ['green', 2023]]);
+  });
+
+  it('retries an unreadable history before editing and allows clearing an earlier choice', async () => {
+    mocks.getSeasonSummaries.mockRejectedValueOnce(new Error('offline')).mockResolvedValue([current]);
+    mocks.upsertSeasonSummary.mockResolvedValue({ ...current, grow_again: null });
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vi kunde inte hämta');
+    expect(screen.queryByLabelText('Viktigaste lärdomen')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Försök igen' }));
+    const again = await screen.findByLabelText('Odla samma saker här nästa år?');
+    fireEvent.change(again, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Spara lärdomarna' }));
+    await waitFor(() => expect(mocks.upsertSeasonSummary).toHaveBeenCalledWith({ bed_id: 'bed', year: 2026, grow_again: null }, 'gardener'));
+  });
+
+  it('opens a saved reflection directly from its diary card', async () => {
+    mocks.getDiary.mockResolvedValue([{ ...event, id: 'season-1', date: '2021-12-31', kind: 'season', placeId: 'bed:green', href: '/app', title: 'Lärdomar från 2021' }]);
+    function Destination() { return <pre data-testid="intent">{JSON.stringify(useLocation().state)}</pre>; }
+    show(<Routes><Route path="/app/timeline" element={<Timeline />} /><Route path="/app" element={<Destination />} /></Routes>);
+    fireEvent.click(await screen.findByRole('link', { name: 'Öppna lärdomen' }));
+    expect(JSON.parse(screen.getByTestId('intent').textContent!)).toEqual({ sourceAccountId: 'gardener', seasonReflection: { bedId: 'green', year: 2021 } });
   });
 });

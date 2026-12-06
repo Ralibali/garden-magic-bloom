@@ -11,7 +11,7 @@ const FEATURES = [
   {
     icon: BookOpen,
     title: 'Odlingsdagbok per bädd',
-    text: 'Sådder, skördar och anteckningar ligger samlade på samma plats. När du undrar om gurkan trivdes i pallkragen förra året slipper du bläddra i lösa lappar.',
+    text: 'Samla sådder, skördar och anteckningar per bädd. Välj säsong i översikten för att läsa vad som gick bra med gurkan i fjol eller skriva vad du vill prova nästa år.',
   },
   {
     icon: CalendarDays,
@@ -41,7 +41,8 @@ const FEATURES = [
   {
     icon: Camera,
     title: 'Fotodagbok',
-    text: 'Ett foto per vecka räcker långt. Du ser om tomatplantan faktiskt hämtade sig efter den kalla natten, och kan visa Gro samma bild senare.',
+    link: { path: '/app/photos', label: 'Öppna din fotodagbok' },
+    text: 'Välj två foton av samma sådd eller krukväxt och se dem sida vid sida. Datum och bildtexter hjälper dig att minnas vad som hände mellan bilderna.',
   },
   {
     icon: Leaf,
@@ -93,8 +94,7 @@ export default function Funktioner() {
             Funktioner som gör odlingen lättare att minnas
           </h1>
           <p className="text-lg text-muted-foreground leading-relaxed">
-            Startsida och funktionssida är inte samma sak. Här är vad appen faktiskt gör när säsongen är igång:
-            du planerar, loggar och tittar tillbaka – utan att sprida anteckningarna i tre appar och en pärm.
+            Planera sådden, följ plantorna i bilder och spara det du vill göra igen nästa säsong.
           </p>
         </header>
 
@@ -108,6 +108,7 @@ export default function Funktioner() {
                 </div>
                 <h2 className="font-serif text-xl text-foreground mb-2">{feature.title}</h2>
                 <p className="text-sm text-muted-foreground leading-relaxed">{feature.text}</p>
+                {feature.link && <Link className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" to={feature.link.path}>{feature.link.label}<ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>}
               </section>
             );
           })}
