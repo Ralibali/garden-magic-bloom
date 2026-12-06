@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const spine = readFileSync(resolve(process.cwd(), 'supabase/migrations/20260902160000_garden_os_spine.sql'), 'utf8');
-const seeds = readFileSync(resolve(process.cwd(), 'supabase/migrations/20260902170000_seed_inventory_crop_key.sql'), 'utf8');
+const spine = readFileSync('supabase/migrations/20260902160000_garden_os_spine.sql', 'utf8');
+const seeds = readFileSync('supabase/migrations/20260902170000_seed_inventory_crop_key.sql', 'utf8');
 
 describe('garden data spine migration safety', () => {
   it('keeps the merged spine additive and non-destructive', () => {
