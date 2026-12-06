@@ -2,29 +2,11 @@
 
 const DEFAULT_RETURN = '/app';
 
-const ALLOWED_PREFIXES = [
-  '/app',
-  '/app/sowings',
-  '/app/pests',
-  '/app/calendar',
-  '/app/my-plants',
-  '/app/beds',
-  '/app/gro',
-];
-
 export function safeAppReturnPath(value: string | null | undefined): string {
-  if (!value) return DEFAULT_RETURN;
-  const raw = value.trim();
-  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || raw.includes('://')) {
-    return DEFAULT_RETURN;
-  }
-  const path = raw.split(/[?#]/)[0];
-  if (!path || path.includes('..')) return DEFAULT_RETURN;
-  const allowed = ALLOWED_PREFIXES.some((prefix) => path === prefix || (prefix !== '/app' && path.startsWith(`${prefix}/`)) || path === '/app');
-  if (path === '/app' || path.startsWith('/app/')) {
-    if (allowed || /^\/app\/[a-z0-9/-]+$/i.test(path)) return path;
-  }
-  return DEFAULT_RETURN;
+  if (!value || value.length > 4096 || value.includes('\\') || Array.from(value).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return DEFAULT_RETURN;
+  const [path] = value.split(/[?#]/);
+  if (!/^\/app(?:\/[a-z0-9_-]+)*\/?$/i.test(path)) return DEFAULT_RETURN;
+  return value;
 }
 
 export function registerUrl(options: {

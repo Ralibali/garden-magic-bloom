@@ -1,17 +1,12 @@
-import { ReactNode, useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { ArrowRight, Instagram, Leaf, Menu, Sprout, X } from 'lucide-react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
+import { ArrowRight, Menu } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import BrandMark from '@/components/BrandMark';
 import StickySignupBar from '@/components/StickySignupBar';
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 
-interface PublicLayoutProps {
-  children: ReactNode;
-  bare?: boolean;
-}
-
-type NavItem = { label: string; to: string; anchor?: string; matchPrefix?: string };
-
-export const PUBLIC_NAV: NavItem[] = [
+export const PUBLIC_NAV = [
   { label: 'Hur det fungerar', to: '/hur-det-fungerar', matchPrefix: '/hur-det-fungerar' },
   { label: 'Funktioner', to: '/funktioner', matchPrefix: '/funktioner' },
   { label: 'Odlingskalender', to: '/odlingskalender', matchPrefix: '/odlingskalender' },
@@ -20,206 +15,87 @@ export const PUBLIC_NAV: NavItem[] = [
   { label: 'Priser', to: '/priser', matchPrefix: '/priser' },
 ];
 
-const NAV = PUBLIC_NAV;
+const footerGroups = [
+  { title: 'Din odlingsdagbok', links: [['Så fungerar det', '/hur-det-fungerar'], ['Alla funktioner', '/funktioner'], ['Gratis & Plus', '/priser'], ['Odlingscoachen Gro', '/gro'], ['Installera webbappen', '/install']] },
+  { title: 'Odla med kunskap', links: [['Såkalender', '/sakalender'], ['Månad för månad', '/odlingskalender'], ['Såtider för dina grödor', '/satider'], ['Hitta din odlingszon', '/odlingszon'], ['Sista frost', '/sista-frost'], ['Växtbibliotek', '/vaxter'], ['Jordkalkylator', '/verktyg/jordkalkylator-pallkrage']] },
+  { title: 'Lär känna oss', links: [['Odlingsbloggen', '/blogg'], ['Om Odlingsdagboken', '/om-oss'], ['Odlingsakuten', '/odlingsakuten'], ['Villkor', '/terms'], ['Integritet', '/terms#integritet'], ['Radera konto', '/radera-konto']] },
+];
 
-
-function buildHref(item: NavItem, isHome: boolean): string {
-  if (!item.anchor) return item.to;
-  return isHome ? `#${item.anchor}` : item.to;
+function Brand() {
+  return <Link to="/" className="juice-brand" aria-label="Odlingsdagboken – startsida"><BrandMark /><span>Odlingsdagboken</span></Link>;
 }
 
-export default function PublicLayout({ children, bare = false }: PublicLayoutProps) {
-  const location = useLocation();
+export default function PublicLayout({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
+  const { pathname, search, hash } = useLocation();
+  const navigationType = useNavigationType();
+  const { isAuthenticated } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const isHome = location.pathname === '/';
-
-  // Close menu on route change
+  const mainRef = useRef<HTMLElement>(null);
+  const startHref = isAuthenticated ? '/app' : '/login?mode=register';
+  const startLabel = isAuthenticated ? 'Till min odling' : 'Börja odla gratis';
+  useEffect(() => setMobileOpen(false), [pathname, search, hash]);
   useEffect(() => {
-    setMobileOpen(false);
-  }, [location.pathname, location.hash]);
-
-  // Prevent body scroll when menu is open
+    const wide = window.matchMedia('(min-width: 1200px)');
+    const closeOnWide = () => { if (wide.matches) setMobileOpen(false); };
+    wide.addEventListener('change', closeOnWide);
+    return () => wide.removeEventListener('change', closeOnWide);
+  }, []);
   useEffect(() => {
-    if (!mobileOpen) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMobileOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [mobileOpen]);
+    if (bare || (navigationType === 'POP' && !hash)) return;
+    const frame = requestAnimationFrame(() => {
+      let anchor: HTMLElement | null = null;
+      try { if (hash) anchor = document.getElementById(decodeURIComponent(hash.slice(1))); } catch { /* Ignore invalid fragments. */ }
+      if (anchor) anchor.scrollIntoView({ block: 'start' });
+      else window.scrollTo({ top: 0, behavior: 'instant' });
+      mainRef.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [bare, pathname, hash, navigationType]);
 
   if (bare) return <>{children}</>;
-
-  const isActive = (item: NavItem) => {
-    if (item.matchPrefix) return location.pathname === item.matchPrefix || location.pathname.startsWith(item.matchPrefix + '/');
-    return false;
-  };
+  const navigation = (mobile: boolean) => PUBLIC_NAV.map(({ to, label }) => (
+    <Link key={to} to={to} aria-current={pathname === to || pathname.startsWith(to + '/') ? 'page' : undefined}
+      onClick={mobile ? () => setMobileOpen(false) : undefined}>
+      {label}{mobile && <ArrowRight aria-hidden="true" />}
+    </Link>
+  ));
 
   return (
-    <div className="min-h-screen bg-background flex flex-col app-canvas">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground focus:shadow-lg"
-      >
-        Hoppa till innehåll
-      </a>
-
-      <header className="sticky top-0 z-40 border-b border-border/45 bg-background/85 backdrop-blur-2xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] flex items-center justify-between gap-2 lg:gap-4">
-          <Link to="/" className="group flex items-center gap-2 sm:gap-3 min-w-0">
-            <span className="botanical-panel w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:-rotate-3 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none">
-              <Sprout className="h-5 w-5 text-white" aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-serif text-[14px] sm:text-[18px] leading-none text-foreground whitespace-nowrap">Odlingsdagboken</span>
-              <span className="hidden sm:block text-[9px] uppercase tracking-[0.15em] text-muted-foreground mt-1.5">Svensk odlingshjälp</span>
-            </span>
-          </Link>
-
-          <nav aria-label="Huvudmeny" className="hidden lg:flex items-center gap-1 rounded-full border border-border/60 bg-card/60 p-1 shadow-sm">
-            {NAV.map(item => (
-              <Link
-                key={item.label}
-                to={buildHref(item, isHome)}
-                aria-current={isActive(item) ? 'page' : undefined}
-                className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-background ${
-                  isActive(item)
-                    ? 'bg-primary/10 text-primary'
-                    : 'text-muted-foreground hover:bg-primary/7 hover:text-foreground'
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex min-h-[40px]">
-              <Link to="/login?mode=login">Logga in</Link>
-            </Button>
-            <Button asChild size="sm" className="gap-1.5 min-h-[40px] px-3 sm:px-4">
-              <Link to="/login?mode=register">Testa gratis <ArrowRight className="hidden sm:inline h-3.5 w-3.5" aria-hidden="true" /></Link>
-            </Button>
-            <button
-              type="button"
-              onClick={() => setMobileOpen(v => !v)}
-              aria-expanded={mobileOpen}
-              aria-controls="public-mobile-menu"
-              aria-label={mobileOpen ? 'Stäng meny' : 'Öppna meny'}
-              className="lg:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              {mobileOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
-            </button>
+    <div className="public-site min-h-screen flex flex-col">
+      <a href="#main-content" className="juice-skip-link">Hoppa till innehåll</a>
+      <header className="juice-site-header">
+        <div className="juice-container juice-header-inner">
+          <Brand />
+          <nav aria-label="Huvudmeny" className="juice-desktop-nav">{navigation(false)}</nav>
+          <div className="juice-header-actions">
+            <Link to={isAuthenticated ? '/app' : '/login?mode=login'} className="juice-login">{isAuthenticated ? 'Min odling' : 'Logga in'}<ArrowRight aria-hidden="true" /></Link>
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetTrigger asChild><button type="button" className="juice-menu-trigger" aria-label="Öppna meny"><Menu aria-hidden="true" /></button></SheetTrigger>
+              <SheetContent side="right" className="juice-mobile-sheet w-[min(90vw,24rem)] overflow-y-auto">
+                <SheetTitle className="font-serif text-2xl">Odlingsdagboken</SheetTitle>
+                <SheetDescription>Hitta din nästa odlingsidé.</SheetDescription>
+                <nav aria-label="Mobilmeny" className="juice-mobile-nav">{navigation(true)}</nav>
+                <div className="juice-mobile-actions">
+                  <Link to={startHref} className="juice-button" onClick={() => setMobileOpen(false)}>{startLabel}<ArrowRight aria-hidden="true" /></Link>
+                  {!isAuthenticated && <Link to="/login?mode=login" className="juice-text-link" onClick={() => setMobileOpen(false)}>Jag har redan ett konto</Link>}
+                </div>
+              </SheetContent>
+            </Sheet>
           </div>
         </div>
-
-        {/* Mobile menu */}
-        {mobileOpen && (
-          <div
-            id="public-mobile-menu"
-            className="lg:hidden border-t border-border/45 bg-background/98 backdrop-blur-2xl"
-          >
-            <nav aria-label="Mobilmeny" className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col gap-1">
-              {NAV.map(item => (
-                <Link
-                  key={item.label}
-                  to={buildHref(item, isHome)}
-                  onClick={() => setMobileOpen(false)}
-                  aria-current={isActive(item) ? 'page' : undefined}
-                  className={`min-h-[44px] flex items-center rounded-xl px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    isActive(item)
-                      ? 'bg-primary/10 text-primary'
-                      : 'text-foreground hover:bg-muted'
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              ))}
-              <div className="mt-2 pt-3 border-t border-border/50 flex flex-col gap-2 sm:hidden">
-                <Button asChild variant="outline" className="w-full min-h-[44px]">
-                  <Link to="/login?mode=login" onClick={() => setMobileOpen(false)}>Logga in</Link>
-                </Button>
-                <Button asChild className="w-full gap-1.5 min-h-[44px]">
-                  <Link to="/login?mode=register" onClick={() => setMobileOpen(false)}>
-                    Testa gratis <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </Button>
-              </div>
-            </nav>
-          </div>
-        )}
       </header>
-
-      <main id="main-content" tabIndex={-1} className="flex-1">{children}</main>
-
+      <main ref={mainRef} id="main-content" tabIndex={-1} className="flex-1">{children}</main>
       <StickySignupBar />
-
-      <footer data-public-footer className="mt-20 border-t border-white/8 bg-[hsl(151_34%_12%)] text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-          <div className="grid gap-10 md:grid-cols-[1.35fr_.65fr_.65fr]">
-            <div className="max-w-md">
-              <div className="flex items-center gap-3">
-                <span className="w-11 h-11 rounded-2xl bg-white/8 border border-white/10 flex items-center justify-center">
-                  <Leaf className="h-5 w-5 text-lime-200" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="font-serif text-xl">Odlingsdagboken</p>
-                  <p className="text-[10px] uppercase tracking-[0.16em] text-white/75 mt-1">Från frö till erfarenhet</p>
-                </div>
-              </div>
-              <p className="mt-5 text-sm leading-relaxed text-white/80">
-                Planera sådd, logga skörd och bygg din egen kunskapsbank för svenska förhållanden — säsong efter säsong.
-              </p>
-            </div>
-
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/75 mb-4">Upptäck</p>
-              <div className="grid gap-3 text-sm text-white/70">
-                {[
-                  ['Såkalender', '/sakalender'],
-                  ['Jordkalkylator för pallkrage', '/verktyg/jordkalkylator-pallkrage'],
-                  ['Sista frost', '/sista-frost'],
-                  ['Odlingszoner', '/odlingszon'],
-                  ['Funktioner', '/funktioner'],
-                  ['Hur det fungerar', '/hur-det-fungerar'],
-                  ['Växtguider', '/vaxter'],
-                  ['Odlingsakuten', '/odlingsakuten'],
-                  ['Gro AI', '/gro'],
-                ].map(([label, href]) => (
-                  <Link key={href} to={href} className="hover:text-white transition-colors focus-visible:outline-none focus-visible:text-white">
-                    {label}
-                  </Link>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/75 mb-4">Företaget</p>
-              <div className="grid gap-3 text-sm text-white/70">
-                {[
-                  ['Blogg', '/blogg'],
-                  ['Om oss', '/om-oss'],
-                  ['Priser', '/priser'],
-                  ['Villkor', '/terms'],
-                  ['Logga in', '/login?mode=login'],
-                ].map(([label, href]) => (
-                  <Link key={href} to={href} className="hover:text-white transition-colors focus-visible:outline-none focus-visible:text-white">
-                    {label}
-                  </Link>
-                ))}
-              </div>
-            </div>
+      <footer data-public-footer className="juice-site-footer">
+        <div className="juice-container">
+          <div className="juice-footer-grid">
+            <div><Brand /><p className="juice-footer-intro">För de första fröna, de stora skördarna och allt du lär dig däremellan. Din odling, samlad på ett ställe.</p><Link to={startHref} className="juice-text-link">{startLabel}<ArrowRight aria-hidden="true" /></Link></div>
+            {footerGroups.map(group => (
+              <nav key={group.title} aria-label={group.title}><h2>{group.title}</h2><ul>{group.links.map(([label, to]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul></nav>
+            ))}
           </div>
-
-          <div className="mt-12 pt-6 border-t border-white/8 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-white/75">
-            <span>© {new Date().getFullYear()} Aurora Media AB · Org.nr 559272-0220</span>
-            <div className="flex items-center gap-3">
-              <span>Byggd med omtanke i Sverige</span>
-              <Instagram className="h-4 w-4" aria-hidden="true" />
-            </div>
+          <div className="juice-footer-bottom"><span>© {new Date().getFullYear()} Aurora Media AB · Org.nr 559272-0220</span>
+            <button type="button" onClick={() => window.dispatchEvent(new Event('open-cookie-preferences'))} className="min-h-11 underline underline-offset-4">Cookie-inställningar</button>
           </div>
         </div>
       </footer>

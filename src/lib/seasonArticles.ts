@@ -1,6 +1,6 @@
 import frame from '@/data/season-articles/pallkrage-storlek-guide.json';
 import seedlings from '@/data/season-articles/forodla-inomhus-guide.json';
-import journal from '../../supabase/functions/_shared/journal-consolidation.json';
+import journal from '../../supabase/functions/_shared/journal-consolidation.json' with { type: 'json' };
 import { blogDestination } from '../../supabase/functions/_shared/publicSeoRoutes';
 import { legacyBlogTarget } from './legacyBlog';
 
@@ -34,6 +34,12 @@ function updateContentLinks(content: string) {
 }
 
 const revision = '2026-11-30T00:00:00.000Z';
+
+export function publicArticleSummary<T extends { slug: string; title: string; excerpt: string | null; cover_image_url: string | null; updated_at?: string }>(post: T) {
+  const article = seasonArticles.find(item => item.slug === post.slug);
+  if (!article || (post.updated_at && Date.parse(post.updated_at) > Date.parse(revision))) return post;
+  return { ...post, title: article.heading, excerpt: article.intro, cover_image_url: article.image, updated_at: revision };
+}
 
 export function publicArticle<T extends { slug: string; title: string; content: string; updated_at?: string }>(post: T) {
   const article = seasonArticles.find(item => item.slug === post.slug);

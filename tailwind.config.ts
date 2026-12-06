@@ -14,8 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        serif: ['Fraunces', 'serif'],
-        sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-heading, Georgia, serif)'],
+        sans: ['var(--font-body, system-ui, sans-serif)'],
       },
       colors: {
         border: "hsl(var(--border))",

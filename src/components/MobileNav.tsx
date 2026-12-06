@@ -2,7 +2,8 @@ import { isNativeApp } from '@/lib/native';
 import { Home, Sprout, LayoutGrid, Flower2, MoreHorizontal, BarChart3, Settings, Crown, Shield, CalendarDays, RefreshCw, Package, Clock, Heart, Bug, Camera, Carrot, BookOpen, Sparkles, Bell } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useGardenProfile } from '@/hooks/useGardenProfile';
@@ -46,12 +47,21 @@ const moreItems = [
 export function MobileNav() {
   const [showMore, setShowMore] = useState(false);
   const { user } = useAuth();
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => setShowMore(false), [pathname]);
   const [isAdmin, setIsAdmin] = useState(false);
   const { categories, isVisible } = useGardenProfile();
 
   useEffect(() => {
-    if (!user?.id) return;
-    supabase.rpc('has_role', { _user_id: user.id, _role: 'admin' }).then(({ data }) => setIsAdmin(!!data));
+    let current = true;
+    setIsAdmin(false);
+    if (user?.id) {
+      void Promise.resolve(supabase.rpc('has_role', { _user_id: user.id, _role: 'admin' }))
+        .then(({ data }) => { if (current) setIsAdmin(Boolean(data)); })
+        .catch(() => { if (current) setIsAdmin(false); });
+    }
+    return () => { current = false; };
   }, [user?.id]);
 
   const usesGardenLogs = categories.length === 0 || categories.some(category => category !== 'krukvaxter');
@@ -59,11 +69,15 @@ export function MobileNav() {
   const primaryUrls = useMemo(() => new Set(primaryItems.map(item => item.url)), [primaryItems]);
   const visibleMore = moreItems.filter(item => !primaryUrls.has(item.url) && isVisible(item.url) && (!isNativeApp() || item.url !== '/app/premium'));
   const allMore = isAdmin ? [...visibleMore, { title: 'Admin', url: '/app/admin', icon: Shield }] : visibleMore;
+  const moreActive = allMore.some(item => pathname === item.url || pathname.startsWith(item.url + '/'));
 
   return (
     <>
       <Sheet open={showMore} onOpenChange={setShowMore}>
-        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-3xl pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <SheetContent side="bottom" onCloseAutoFocus={event => {
+          event.preventDefault();
+          moreRef.current?.focus();
+        }} className="max-h-[85dvh] overflow-y-auto rounded-t-3xl pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <SheetHeader className="mb-5 text-left"><SheetTitle>Mer i odlingsdagboken</SheetTitle><SheetDescription>Planera, följ upp och anpassa din odling.</SheetDescription></SheetHeader>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{allMore.map(item => <NavLink key={item.url} to={item.url} className="flex min-h-12 items-center gap-3 rounded-xl bg-muted/40 px-3 py-3 text-sm" activeClassName="bg-primary/10 text-primary" onClick={() => setShowMore(false)}><item.icon className="h-5 w-5 shrink-0 text-primary" /><span>{item.title}</span></NavLink>)}</div>
         </SheetContent>
@@ -71,8 +85,8 @@ export function MobileNav() {
       <nav aria-label="Huvudmeny" className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden">
         <div className="mx-auto flex min-h-[72px] max-w-lg items-center justify-around">
           {primaryItems.map(item => item.url === '#more'
-            ? <button key="more" onClick={() => setShowMore(true)} aria-expanded={showMore} className="flex min-h-12 min-w-14 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-muted-foreground"><item.icon className="h-5 w-5" /><span>{item.title}</span></button>
-            : <NavLink key={item.url} to={item.url} end={item.url === '/app'} className="flex min-h-12 min-w-14 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-muted-foreground" activeClassName="bg-primary/8 text-primary" onClick={() => setShowMore(false)}><item.icon className="h-5 w-5" /><span>{item.title}</span></NavLink>)}
+            ? <button key="more" type="button" ref={moreRef} aria-haspopup="dialog" aria-current={moreActive ? "page" : undefined} onClick={() => setShowMore(true)} aria-expanded={showMore} className="flex min-h-12 min-w-0 w-1/5 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-muted-foreground aria-[current=page]:bg-primary/10 aria-[current=page]:text-primary"><item.icon className="h-5 w-5" /><span>{item.title}</span></button>
+            : <NavLink key={item.url} to={item.url} end={item.url === '/app'} className="flex min-h-12 min-w-0 w-1/5 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-muted-foreground" activeClassName="bg-primary/10 text-primary" onClick={() => setShowMore(false)}><item.icon className="h-5 w-5" /><span>{item.title}</span></NavLink>)}
         </div>
       </nav>
     </>

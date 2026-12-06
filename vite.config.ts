@@ -118,8 +118,8 @@ export default defineConfig(({ mode }) => ({
         name: "Odlingsdagboken",
         short_name: "Odling",
         description: "Din digitala odlingsdagbok – logga sådder, skördar och växtföljd.",
-        theme_color: "#4A7C59",
-        background_color: "#FAF9F6",
+        theme_color: "#f8f1e9",
+        background_color: "#f8f1e9",
         display: "standalone",
         orientation: "portrait",
         scope: "/",
@@ -138,6 +138,7 @@ export default defineConfig(({ mode }) => ({
     mode !== "native" && prerenderOnBuild(),
   ].filter(Boolean),
   build: {
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
     outDir: mode === "native" ? "dist-native" : "dist",
     reportCompressedSize: mode !== "native",
     cssCodeSplit: true,

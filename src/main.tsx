@@ -5,6 +5,7 @@ import App from "./App.tsx";
 import "./index.css";
 import "./design-system.css";
 import "./design-compat.css";
+import "./styles/juice-public.css";
 import { attemptRecovery, installRecoveryHandlers } from "./lib/recovery";
 import { setupServiceWorker } from "./lib/pwa";
 

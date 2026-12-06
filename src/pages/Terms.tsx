@@ -6,13 +6,15 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-const LAST_UPDATED = '2026-10-01';
+import PublicLayout from '@/components/PublicLayout';
+
+const LAST_UPDATED = '2026-12-06';
 
 export default function Terms() {
   const navigate = useNavigate();
   const nativeApp = isNativeApp();
 
-  return (
+  const content = (
     <div className="max-w-3xl mx-auto py-8 px-4 animate-fade-in">
       <Seo
         title="Användarvillkor & Integritetspolicy | Odlingsdagboken"
@@ -292,12 +294,7 @@ export default function Terms() {
             <a href="https://www.arn.se" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline"> Allmänna reklamationsnämnden (ARN)</a>,
             Box 174, 101 23 Stockholm, eller av allmän domstol.
           </p>
-          <p className="text-sm text-foreground leading-relaxed">
-            EU-kommissionens plattform för tvistlösning online (ODR) finns på
-            <a href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline"> ec.europa.eu/consumers/odr</a>.
-          </p>
-
-          {/* ---------------------------------------------------------------- */}
+{/* ---------------------------------------------------------------- */}
           <h2 className="font-serif text-lg text-foreground mt-6 mb-2">16. Kontakt</h2>
           <p className="text-sm text-foreground leading-relaxed">
             Aurora Media / Odlingsdagboken<br />
@@ -308,4 +305,5 @@ export default function Terms() {
       </Card>
     </div>
   );
+  return nativeApp ? content : <PublicLayout>{content}</PublicLayout>;
 }

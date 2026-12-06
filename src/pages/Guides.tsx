@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Seo } from '@/hooks/useSeo';
 import { useQuery } from '@tanstack/react-query';
-import { loadPublicBlogPosts } from '@/lib/publicBlog';
+import { readPrerenderBoot } from '@/lib/prerenderBoot';
+import { loadPublicBlogPosts, publicBlogPostsKey } from '@/lib/publicBlog';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { legacyBlogTarget } from '@/lib/legacyBlog';
 import { Badge } from '@/components/ui/badge';
@@ -24,12 +25,6 @@ const categoryLabels: Record<string, string> = {
   friluftsliv: 'Friluftsliv & natur',
 };
 
-const readingTime = (content?: string | null) => {
-  if (!content) return 4;
-  const words = content.replace(/<[^>]+>/g, '').split(/\s+/).filter(Boolean).length;
-  return Math.max(2, Math.round(words / 220));
-};
-
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('sv-SE', { year: 'numeric', month: 'long', day: 'numeric' });
 
@@ -41,8 +36,11 @@ export default function Guides() {
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
+  const boot = readPrerenderBoot();
   const { data: posts = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['public-blog-posts'],
+    queryKey: publicBlogPostsKey,
+    initialData: boot?.route === '/blogg' ? boot.posts : undefined,
+    initialDataUpdatedAt: 0,
     queryFn: loadPublicBlogPosts,
     retry: 1,
   });
@@ -116,7 +114,7 @@ export default function Guides() {
                 url: `https://odlingsdagboken.com/blogg/${p.slug}`,
                 name: p.title,
               })),
-            }),
+            }).replace(/</g, '\\u003c'),
           }}
         />
       )}
@@ -186,7 +184,7 @@ export default function Guides() {
         </div>
       </section>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
         {/* Loading */}
         {isLoading && (
           <div className="flex justify-center py-24" aria-live="polite">
@@ -243,8 +241,7 @@ export default function Guides() {
               <div>
                 <div className="flex items-center gap-2 flex-wrap mb-3">
                   {featured.category && <Badge variant="secondary" className="text-[10px]">{categoryLabels[featured.category] || featured.category}</Badge>}
-                  <span className="text-xs text-muted-foreground">{readingTime(featured.content)} min läsning</span>
-                  {featured.published_at && <span className="text-xs text-muted-foreground">· {formatDate(featured.published_at)}</span>}
+                  {featured.published_at && <span className="text-xs text-muted-foreground">{formatDate(featured.published_at)}</span>}
                 </div>
                 <h3 className="font-serif text-2xl sm:text-3xl md:text-4xl text-foreground leading-tight mb-3 group-hover:text-primary transition-colors">
                   {featured.title}
@@ -304,7 +301,6 @@ export default function Guides() {
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 flex-wrap">
                         {post.category && <Badge variant="secondary" className="text-[10px]">{categoryLabels[post.category] || post.category}</Badge>}
-                        <span className="text-[11px] text-muted-foreground">{readingTime(post.content)} min läsning</span>
                         {post.published_at && <span className="text-[11px] text-muted-foreground">· {new Date(post.published_at).toLocaleDateString('sv-SE', { month: 'short', day: 'numeric' })}</span>}
                       </div>
                       <h3 className="font-serif text-xl sm:text-2xl text-foreground leading-snug group-hover:text-primary transition-colors">
@@ -328,7 +324,7 @@ export default function Guides() {
             variant="card"
           />
         </div>
-      </main>
+      </div>
     </PublicLayout>
   );
 }

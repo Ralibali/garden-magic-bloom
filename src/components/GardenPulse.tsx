@@ -81,7 +81,7 @@ function PulseRow({
   compact?: boolean;
 }) {
   const navigate = useNavigate();
-  if (compact) return <article className="border-b border-border/60 py-4 last:border-0">
+  if (compact) return <article className="garden-pulse-row border-b border-border/60 py-4 last:border-0">
     <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><h3 className="font-sans text-sm font-semibold leading-relaxed">{item.title}</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{item.description}</p></div>
       <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={`Fler val för ${item.title}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
         <DropdownMenuItem disabled={pending} onSelect={() => onSnooze(item)}><Clock3 className="mr-2 h-4 w-4" />Flytta till imorgon</DropdownMenuItem>

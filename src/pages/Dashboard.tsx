@@ -4,7 +4,7 @@ import { formatKg } from '@/lib/formatNumber';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, BookOpen, Camera, Carrot, ChevronDown, CloudSun, Flower2, MapPin, NotebookPen, Plus, Snowflake, Sparkles, Sprout } from 'lucide-react';
+import { ArrowRight, Bell, BookOpen, Camera, Carrot, ChevronDown, CloudSun, Flower2, MapPin, MessageCircle, NotebookPen, Plus, Snowflake, Sprout } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/hooks/useAuth';
@@ -23,7 +23,9 @@ import GardenPulse from '@/components/GardenPulse';
 import CultivationImage from '@/components/CultivationImage';
 import SeasonWrapDialog from '@/components/SeasonWrapDialog';
 import CalendarWeekCard from '@/components/calendar/CalendarWeekCard';
-import type { CalendarSowing } from '@/lib/gardenCalendar';
+import DashboardWeek from '@/components/dashboard/DashboardWeek';
+import DashboardDiaryImage from '@/components/dashboard/DashboardDiaryImage';
+import type { CalendarHarvest, CalendarReminder, CalendarSowing } from '@/lib/gardenCalendar';
 import gardenImage from '@/assets/hero-harvest-hands.jpg';
 
 const AchievementsSection = lazy(() => import('@/components/AchievementsSection'));
@@ -101,66 +103,123 @@ export default function Dashboard() {
   const completeOnboarding = async () => {
     await client.invalidateQueries({ queryKey: ['profile'] });
   };
-  if (profile.data && !(profile.data as { onboarding_completed?: boolean }).onboarding_completed) return <OnboardingFlow onComplete={completeOnboarding} />;
+  if (profile.isPending) return (
+    <section className="mx-auto max-w-6xl space-y-6" aria-busy="true" aria-label="Hämtar din odling">
+      <p role="status" className="text-sm text-muted-foreground">Hämtar din odling…</p>
+      <Skeleton className="h-12 w-2/3 max-w-sm" /><Skeleton className="h-24 rounded-2xl" />
+    </section>
+  );
+  if (profile.isError || !profile.data) return (
+    <section className="garden-paper mx-auto max-w-lg p-6 sm:p-8" role="alert">
+      <h1 className="text-2xl">Din odlingsprofil kunde inte hämtas</h1>
+      <p className="mt-3 text-sm text-muted-foreground">Försök igen för att hämta dina inställningar och rätt råd för din odling.</p>
+      <Button className="mt-5 min-h-11" disabled={profile.isFetching} onClick={() => void profile.refetch()}>
+        {profile.isFetching ? 'Hämtar profilen…' : 'Försök igen'}
+      </Button>
+    </section>
+  );
+  if (!profile.data.onboarding_completed) return <OnboardingFlow onComplete={completeOnboarding} />;
 
   return (
     <div className="garden-home mx-auto max-w-6xl space-y-7 sm:space-y-9">
-      <header className="flex flex-wrap items-end justify-between gap-5">
+      <header className="garden-welcome-row">
         <div>
           <p className="garden-eyebrow">{new Intl.DateTimeFormat('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</p>
-          <h1 className="mt-2 text-3xl sm:text-[2.75rem]">{firstName ? `Din odling, ${firstName}.` : 'Din odling.'}</h1>
+          <h1 className="garden-welcome-heading">{firstName ? `Din odling, ${firstName}.` : 'Din odling.'}</h1>
           <p className="mt-2 text-base text-muted-foreground">{plantOnly ? 'En liten stund med dina växter.' : 'En liten stund i det gröna.'}</p>
         </div>
-        <Button asChild className="min-h-11 gap-2 rounded-full px-5"><Link to="/app/timeline" state={{ openEditor: true }}><NotebookPen className="h-4 w-4" />Skriv i dagboken</Link></Button>
+        <section className="garden-weather-card" aria-label="Väder vid odlingen">
+          <span className="garden-weather-icon" aria-hidden="true"><CloudSun /></span>
+          <div className="min-w-0 flex-1">
+            <p className={temperature != null ? 'garden-weather-temperature' : 'text-sm font-medium'}>{temperature != null ? Math.round(temperature) + '°' : weather.isPending ? 'Hämtar vädret…' : 'Väder saknas just nu'}</p>
+            {temperature != null && <p className="mt-1 text-sm text-muted-foreground">{weatherDescription(weather.data?.current?.weather_code)}</p>}
+            <p className="mt-1 text-xs text-muted-foreground">{hasLocation ? 'Vid din sparade plats' : 'Ungefärligt väder · zon ' + climateZone}</p>
+            {!weather.isPending && temperature == null && <button type="button" disabled={weather.isFetching} onClick={() => void weather.refetch()} className="mt-1 min-h-10 text-sm font-medium text-primary underline underline-offset-4">{weather.isFetching ? 'Hämtar vädret…' : 'Försök hämta vädret igen'}</button>}
+          </div>
+          <Link to="/app/settings" className="garden-location-link"><MapPin aria-hidden="true" />{hasLocation ? 'Ändra plats' : 'Ange plats'}</Link>
+        </section>
       </header>
 
       {(user?.access_type === 'trial' || user?.access_type === 'stripe_trial') && <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4"><p className="font-semibold">Du provar Plus</p><p className="mt-1 text-sm text-muted-foreground">{subscriptionDescription(user)}</p><Link to="/app/settings" className="mt-2 inline-block text-sm font-medium text-primary">Visa abonnemang</Link></section>}
-      <nav aria-label="Lägg till i odlingen" className="garden-quick-actions">
-        <Link to={plantOnly ? '/app/my-plants' : '/app/sowings'} state={plantOnly ? { openCreate: true } : { prefill: {} }}><Plus />{plantOnly ? 'Ny växt' : 'Ny sådd'}</Link>
-        <Link to="/app/photos" state={{ openUpload: true }}><Camera />Lägg till foto</Link>
-        <Link to={plantOnly ? '/app/my-plants' : '/app/harvests'} state={plantOnly ? undefined : { prefill: {} }}>{plantOnly ? <Flower2 /> : <Carrot />}{plantOnly ? 'Titta till växter' : 'Logga skörd'}</Link>
-        <Link to="/app/gro"><Sparkles />Fråga Gro</Link>
-      </nav>
+      <section aria-labelledby="dashboard-actions-heading">
+        <h2 id="dashboard-actions-heading" className="garden-actions-heading">Vad vill du göra härnäst?</h2>
+        <nav aria-label="Lägg till i odlingen" className="garden-dashboard-actions">
+          <Link className="is-primary" to={plantOnly ? '/app/my-plants' : '/app/sowings'} state={plantOnly ? { openCreate: true } : { prefill: {} }} aria-label={plantOnly ? 'Ny växt' : 'Ny sådd'}>
+            <span className="garden-action-icon"><Sprout aria-hidden="true" /></span><span><strong>{plantOnly ? 'Ny växt' : 'Ny sådd'}</strong><small>{plantOnly ? 'Lägg till en planta' : 'Från första fröet'}</small></span>
+          </Link>
+          {plantOnly ? <Link to="/app/reminders"><span className="garden-action-icon"><Bell aria-hidden="true" /></span><span><strong>Påminn mig</strong><small>Planera nästa steg</small></span></Link>
+            : <Link to="/app/my-plants" state={{ openCreate: true }} aria-label="Ny växt"><span className="garden-action-icon"><Plus aria-hidden="true" /></span><span><strong>Ny växt</strong><small>Lägg till en planta</small></span></Link>}
+          <Link to="/app/photos" state={{ openUpload: true }} aria-label="Lägg till foto"><span className="garden-action-icon"><Camera aria-hidden="true" /></span><span><strong>Lägg till foto</strong><small>Spara ett ögonblick</small></span></Link>
+          <Link to={plantOnly ? '/app/my-plants' : '/app/harvests'} state={plantOnly ? undefined : { prefill: {} }} aria-label={plantOnly ? 'Titta till växter' : 'Logga skörd'}>
+            <span className="garden-action-icon">{plantOnly ? <Flower2 aria-hidden="true" /> : <Carrot aria-hidden="true" />}</span><span><strong>{plantOnly ? 'Titta till växter' : 'Logga skörd'}</strong><small>{plantOnly ? 'En stund av omsorg' : 'Se vad odlingen ger'}</small></span>
+          </Link>
+          <Link className="is-gro" to="/app/gro" aria-label="Fråga Gro"><span className="garden-action-icon"><MessageCircle aria-hidden="true" /></span><span><strong>Fråga Gro</strong><small>Din odlingscoach</small></span></Link>
+        </nav>
+      </section>
 
       {calendarSaveFailed && <div role="alert" className="rounded-xl border p-4">Din såkalender kunde inte sparas. <button className="underline" onClick={() => setSaveAttempt(n => n + 1)}>Försök igen</button></div>}
       {!planDismissed && prefs.sowing_calendar ? <PublicPlanHandoff plan={prefs.sowing_calendar} onDismiss={() => setPlanDismissed(true)} onNavigate={(path, state) => navigate(path, { state })} /> :
         !planDismissed && !garden.isPending && !garden.isError && !active.length && prefs.onboarding_plan && ((prefs.onboarding_plan.crops?.length ?? 0) > 0 || prefs.onboarding_plan.public_plan) && <PublicPlanHandoff plan={prefs.onboarding_plan.public_plan ?? prefs.onboarding_plan} onDismiss={() => setPlanDismissed(true)} onNavigate={(path, state) => navigate(path, { state })} />}
 
-
-      {!plantOnly && <WateringAdvice rain={rain.data} temperature={temperature} />}
-
       {frost && <section role="status" className="flex items-start gap-3 rounded-2xl border border-sky-300/60 bg-sky-50 p-4 text-sky-950 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100"><Snowflake className="mt-0.5 h-5 w-5 shrink-0" /><div><h2 className="font-sans text-base font-semibold text-inherit">{frost.headline}</h2><p className="mt-1 text-sm">{frost.advice}</p></div></section>}
 
-      <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 space-y-8">
+      <div className="garden-dashboard-grid">
+        <div className="garden-dashboard-main min-w-0 space-y-7">
+          <div className="garden-dashboard-card garden-today-panel">
+            <div className="garden-section-heading"><h2>Dagens uppgifter</h2><Link to="/app/reminders">Alla påminnelser <ArrowRight aria-hidden="true" /></Link></div>
+          <GardenPulse weather={weather.data} rainData={rain.data} climateZone={climateZone} remindersData={reminders.data} sowings={garden.data?.sowings} beds={garden.data?.beds} overduePlants={overduePlants} isLoading={garden.isLoading || reminders.isLoading} isError={garden.isError || reminders.isError} compact />
+          </div>
           <section aria-labelledby="growing-heading">
             <div className="garden-section-heading"><h2 id="growing-heading">Här växer det</h2><Link to="/app/odlingar">Alla odlingar <ArrowRight /></Link></div>
             {garden.isLoading ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3" aria-label="Hämtar odlingar" aria-busy="true">{[1, 2, 3].map(n => <Skeleton key={n} className="h-60 rounded-2xl last:hidden sm:last:block" />)}</div>
               : garden.isError ? <div className="garden-paper p-6" role="alert"><h3 className="text-xl">Odlingarna kunde inte hämtas</h3><p className="mt-2 text-sm text-muted-foreground">Försök igen för att se dina sparade växter och sådder.</p><Button variant="outline" className="mt-4" onClick={() => void garden.refetch()}>Försök igen</Button></div>
-              : active.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">{active.slice(0, 3).map(item => <Link key={item.id} to="/app/odlingar" state={{ cultivationId: item.id }} className="garden-plant-card group">
+              : active.length ? <div className="garden-cultivation-grid">{active.slice(0, 3).map(item => <Link key={item.id} to="/app/odlingar" state={{ cultivationId: item.id }} className="garden-plant-card group">
                 <CultivationImage item={item} />
                 <div className="p-3 sm:p-4"><p className="truncate text-xs text-muted-foreground">{item.place}</p><h3 className="mt-1 break-words text-xl leading-snug group-hover:text-primary">{item.name}</h3><p className="mt-3 flex items-start gap-1.5 text-sm"><span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${item.status === 'attention' ? 'bg-amber-600' : 'bg-primary'}`} /><span>{item.status === 'attention' ? 'Dags för en titt' : item.stage}</span></p></div>
               </Link>)}</div>
               : <div className="garden-welcome grid overflow-hidden rounded-2xl sm:grid-cols-[1fr_180px]"><div className="p-6 sm:p-8"><Sprout className="h-7 w-7 text-primary" /><h3 className="mt-4 text-2xl">{items.length ? 'Vad vill du odla härnäst?' : 'Det börjar med något litet.'}</h3><p className="mt-3 max-w-md text-base leading-relaxed text-muted-foreground">{items.length ? 'Dina avslutade odlingar finns kvar i historiken. Börja en ny när du vill.' : 'En kruka i fönstret eller en hel köksträdgård. Lägg till det du odlar, så får det en egen historia.'}</p><Button asChild className="mt-5"><Link to={plantOnly ? '/app/my-plants' : '/app/sowings'} state={plantOnly ? { openCreate: true } : { prefill: {} }}><Plus className="mr-2 h-4 w-4" />{plantOnly ? 'Lägg till en växt' : 'Lägg till en sådd'}</Link></Button></div><img src={gardenImage} alt="Händer med nyskördade grönsaker" className="hidden h-full w-full object-cover sm:block" /></div>}
           </section>
 
-          <section aria-labelledby="diary-heading">
-            <div className="garden-section-heading"><h2 id="diary-heading">Senast i din dagbok</h2><Link to="/app/timeline">Öppna dagboken <ArrowRight /></Link></div>
+          <section className="garden-dashboard-card garden-diary-card" aria-labelledby="diary-heading">
+            <div className="garden-section-heading"><h2 id="diary-heading">Senast i din dagbok</h2><Link to="/app/timeline" state={{ openEditor: true }} className="garden-note-action"><NotebookPen aria-hidden="true" />Skriv i dagboken</Link></div>
             <div className="garden-paper overflow-hidden">
               {diary.isLoading ? <div className="space-y-4 p-5" aria-busy="true" aria-label="Hämtar dagboken"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
                 : diary.isError ? <div role="alert" className="p-5"><p>Dagboken kunde inte hämtas.</p><Button variant="link" className="mt-2 px-0" onClick={() => void diary.refetch()}>Försök igen</Button></div>
-                : recent.length ? <div className="divide-y divide-border/60">{recent.map(event => <Link key={event.id} to="/app/timeline" state={{ ...(event.subjectId ? { subjectId: event.subjectId } : {}), eventId: event.id }} className="group flex items-start gap-4 p-4 transition-colors hover:bg-muted/40 sm:p-5"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/5 text-primary">{event.kind === 'photo' ? <Camera className="h-5 w-5" /> : event.kind === 'harvest' ? <Carrot className="h-5 w-5" /> : event.kind === 'note' ? <NotebookPen className="h-5 w-5" /> : <Sprout className="h-5 w-5" />}</span><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{dateLabel(event.date)} · {DIARY_LABELS[event.kind]}</p><h3 className="mt-1 text-lg leading-snug group-hover:text-primary">{event.title}</h3>{event.body && <p className="mt-1 line-clamp-2 break-words text-sm leading-relaxed text-muted-foreground">{event.body}</p>}</div><ArrowRight className="mt-3 h-4 w-4 shrink-0 text-muted-foreground" /></Link>)}</div>
+                : recent.length ? <div className="divide-y divide-border/60">{recent.map(event => <Link key={event.id} to="/app/timeline" state={{ ...(event.subjectId ? { subjectId: event.subjectId } : {}), eventId: event.id }} className="garden-diary-entry group"><DashboardDiaryImage event={event} /><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{dateLabel(event.date)} · {DIARY_LABELS[event.kind]}</p><h3 className="mt-1 text-lg leading-snug group-hover:text-primary">{event.title}</h3>{event.body && <p className="mt-1 line-clamp-2 break-words text-sm leading-relaxed text-muted-foreground">{event.body}</p>}</div><ArrowRight className="mt-3 h-4 w-4 shrink-0 text-muted-foreground" /></Link>)}</div>
                 : <div className="p-6"><BookOpen className="h-6 w-6 text-primary" /><h3 className="mt-3 text-xl">Vad vill du minnas från idag?</h3><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Ett nytt blad, något som grott eller en idé till nästa år.</p><Button asChild variant="link" className="mt-3 h-auto p-0"><Link to="/app/timeline" state={{ openEditor: true }}>Skriv dina första rader <ArrowRight className="ml-2 h-4 w-4" /></Link></Button></div>}
             </div>
+            <Link to="/app/timeline" className="garden-card-link">Öppna hela dagboken <ArrowRight aria-hidden="true" /></Link>
           </section>
         </div>
 
-        <aside className="min-w-0 space-y-5">
-          <div className="garden-section-heading"><h2>En stund idag</h2><Link to="/app/reminders" aria-label="Alla påminnelser"><ArrowRight /></Link></div>
-          <GardenPulse weather={weather.data} rainData={rain.data} climateZone={climateZone} remindersData={reminders.data} sowings={garden.data?.sowings} beds={garden.data?.beds} overduePlants={overduePlants} isLoading={garden.isLoading || reminders.isLoading} isError={garden.isError || reminders.isError} compact />
+        <aside className="garden-dashboard-side min-w-0 space-y-7" aria-label="Kalender, odlingscoach och statistik">
+          {!plantOnly && <DashboardWeek today={today} zone={climateZone}
+            sowings={(garden.data?.sowings ?? []) as unknown as CalendarSowing[]}
+            harvests={(garden.data?.harvests ?? []) as unknown as CalendarHarvest[]}
+            reminders={((reminders.data?.settings as { reminders?: CalendarReminder[] } | null)?.reminders ?? [])}
+            loading={garden.isLoading || reminders.isLoading} error={garden.isError || reminders.isError} />}
           {!plantOnly && garden.data && <CalendarWeekCard sowings={garden.data.sowings as unknown as CalendarSowing[]} zone={climateZone} today={today} />}
-          <section className="garden-weather" aria-label="Väder vid odlingen"><div className="flex items-center gap-3"><CloudSun className="h-8 w-8 text-primary" /><div><p className="text-sm font-medium">{temperature != null ? `${Math.round(temperature)}° · ${weatherDescription(weather.data?.current?.weather_code)}` : weather.isError ? 'Vädret kunde inte hämtas' : 'Hämtar vädret…'}</p><p className="mt-1 text-xs text-muted-foreground">{hasLocation ? 'Vid din sparade plats' : `Ungefärligt väder · zon ${climateZone}`}</p></div></div><Link to="/app/settings" className="mt-3 inline-flex items-center gap-1.5 text-sm text-primary"><MapPin className="h-3.5 w-3.5" />{hasLocation ? 'Ändra plats' : 'Ange din plats'}</Link></section>
-          <div className="border-t border-border/70 pt-5"><p className="garden-eyebrow">Din säsong {year}</p><div className="mt-3 flex gap-6"><Link to="/app/odlingar" className="text-sm text-muted-foreground"><strong className="mb-1 block font-serif text-3xl font-normal text-foreground">{garden.isPending || garden.isError ? '–' : active.length}</strong>aktiva odlingar</Link><Link to={plantOnly ? '/app/photos' : '/app/harvests'} className="text-sm text-muted-foreground"><strong className="mb-1 block font-serif text-3xl font-normal text-foreground">{garden.isPending || garden.isError ? '–' : plantOnly ? garden.data?.photos.filter(photo => photo.taken_at.startsWith(String(year))).length : formatKg(harvested / 1000)}</strong>{plantOnly ? 'foton i år' : 'kg skördat i år'}</Link></div><Link to="/app/statistics" className="mt-4 inline-flex items-center gap-2 text-sm text-primary">Se din statistik <ArrowRight className="h-3.5 w-3.5" /></Link></div>
+          <section className="garden-dashboard-card garden-gro-card" aria-labelledby="dashboard-gro-heading">
+            <div className="flex items-center gap-3"><span className="garden-gro-avatar"><Sprout aria-hidden="true" /></span>
+              <div><h2 id="dashboard-gro-heading">Odlingscoachen Gro</h2><p className="mt-1 text-xs text-muted-foreground">AI-hjälp utifrån din odling</p></div>
+            </div>
+            <p className="garden-gro-intro">Fastnat i något? Fråga om en växt, planera nästa steg eller fundera över det du har loggat.</p>
+            <div className="space-y-2">
+              {(plantOnly ? ['Hur vet jag om min växt behöver vatten?', 'Vad ska jag titta efter när bladen gulnar?'] : ['Vad kan jag planera för i zon ' + climateZone + ' just nu?', 'Vad kan jag lära mig av min odlingsdagbok?']).map(prompt =>
+                <Link key={prompt} to="/app/gro" state={{ prompt, source: 'dashboard' }} className="garden-gro-prompt">{prompt}<ArrowRight aria-hidden="true" /></Link>)}
+            </div>
+          </section>
+          {!plantOnly && <WateringAdvice rain={rain.data} temperature={temperature} />}
+          <section className="garden-dashboard-card" aria-labelledby="dashboard-season-heading">
+            <div className="garden-section-heading"><h2 id="dashboard-season-heading">Din säsong {year}</h2></div>
+            <div className="garden-stats-grid">
+              <Link to="/app/odlingar"><strong>{garden.isPending || garden.isError ? '–' : active.length}</strong><span>aktiva odlingar</span></Link>
+              <Link to={plantOnly ? '/app/photos' : '/app/harvests'}><strong>{garden.isPending || garden.isError ? '–' : plantOnly ? garden.data?.photos.filter(photo => photo.taken_at.startsWith(String(year))).length : formatKg(harvested / 1000)}</strong><span>{plantOnly ? 'foton i år' : 'kg skördat i år'}</span></Link>
+              <Link to={plantOnly ? '/app/my-plants' : '/app/sowings'}><strong>{garden.isPending || garden.isError ? '–' : plantOnly ? garden.data?.plants.length : garden.data?.sowings.filter(sowing => sowing.sow_date.startsWith(String(year))).length}</strong><span>{plantOnly ? 'växter' : 'sådder i år'}</span></Link>
+              <Link to="/app/timeline"><strong>{diary.isPending || diary.isError ? '–' : diary.data?.filter(event => event.date.startsWith(String(year)) && event.date <= today).length}</strong><span>dagbokshändelser i år</span></Link>
+            </div>
+            <Link to="/app/statistics" className="garden-card-link">Se din statistik <ArrowRight aria-hidden="true" /></Link>
+          </section>
         </aside>
       </div>
       {new Date().getMonth() >= 8 && new Date().getMonth() <= 9 && !!garden.data?.beds.length && <section className="flex flex-wrap items-center justify-between gap-4 border-t border-border/70 pt-6"><div><h2 className="text-xl">Ta med dig det som fungerade.</h2><p className="mt-1 text-sm text-muted-foreground">Spara säsongens lärdomar inför nästa år.</p></div><Button variant="outline" className="rounded-full" onClick={() => setWrapOpen(true)}>Summera säsongen <ArrowRight className="ml-2 h-4 w-4" /></Button></section>}

@@ -3,7 +3,8 @@ import { isNativeApp } from '@/lib/native';
 import { useEffect, useRef, useState } from 'react';
 import { Home, Sprout, LayoutGrid, Carrot, BarChart3, Settings, LogOut, Crown, Shield, CalendarDays, RefreshCw, Package, Clock, Heart, Bug, Camera, Flower2, BookOpen, Sparkles, Bell, ArrowUpRight, ChevronDown, MoreHorizontal } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import BrandMark from '@/components/BrandMark';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useGardenProfile } from '@/hooks/useGardenProfile';
@@ -11,7 +12,6 @@ import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarFooter, useSidebar,
 } from '@/components/ui/sidebar';
-import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 
 const coreGroups = [
@@ -45,6 +45,7 @@ export function AppSidebar() {
   const collapsed = state === 'collapsed';
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [isAdmin, setIsAdmin] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const { isVisible } = useGardenProfile();
@@ -53,9 +54,19 @@ export function AppSidebar() {
   const initial = displayName.charAt(0).toUpperCase();
 
   useEffect(() => {
-    if (!user?.id) return;
-    supabase.rpc('has_role', { _user_id: user.id, _role: 'admin' }).then(({ data }) => setIsAdmin(!!data));
+    let current = true;
+    setIsAdmin(false);
+    if (user?.id) {
+      void Promise.resolve(supabase.rpc('has_role', { _user_id: user.id, _role: 'admin' }))
+        .then(({ data }) => { if (current) setIsAdmin(Boolean(data)); })
+        .catch(() => { if (current) setIsAdmin(false); });
+    }
+    return () => { current = false; };
   }, [user?.id]);
+
+  useEffect(() => {
+    if (advancedItems.some(item => pathname === item.url || pathname.startsWith(item.url + '/'))) setShowAdvanced(true);
+  }, [pathname]);
 
   const handleLogout = async () => {
     try { await logout(); navigate('/login?mode=login'); }
@@ -107,10 +118,11 @@ export function AppSidebar() {
       <SidebarMenuItem key={item.title}>
         <SidebarMenuButton asChild tooltip={collapsed ? item.title : undefined}>
           <NavLink
+            aria-label={item.title}
             to={item.url}
             end={item.url === '/app'}
-            className="group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sidebar-foreground/78 hover:text-white hover:bg-white/[0.07] transition-all duration-200"
-            activeClassName="bg-white/[0.11] text-white font-semibold shadow-[inset_0_1px_rgba(255,255,255,0.07)] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-sidebar-primary"
+            className="garden-side-link group flex items-center gap-3 px-3 py-2.5 rounded-xl"
+            activeClassName="is-current"
           >
             <item.icon className="h-[17px] w-[17px] shrink-0 transition-transform duration-200 group-hover:scale-105" />
             {!collapsed && <span className="text-sm truncate">{item.title}</span>}
@@ -124,22 +136,20 @@ export function AppSidebar() {
     .filter(item => isVisible(item.url));
 
   return (
-    <Sidebar collapsible="icon" className="hidden md:flex border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[18px_0_50px_-36px_rgba(10,35,23,0.8)]">
-      <SidebarContent ref={scrollRef} className="pt-4 overflow-x-hidden overflow-y-auto scrollbar-thin scrollbar-thumb-white/15 scrollbar-track-transparent">
-        <div className={`mx-3 mb-4 rounded-[1.35rem] border border-white/8 bg-white/[0.045] ${collapsed ? 'p-2' : 'p-3.5'}`}>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-sidebar-primary to-emerald-300 text-sidebar-primary-foreground flex items-center justify-center shrink-0 shadow-lg shadow-black/15"><Sprout className="h-5 w-5" /></div>
-            {!collapsed && <div className="min-w-0"><p className="font-serif text-[17px] text-white leading-none truncate">Odlingsdagboken</p><p className="text-xs uppercase tracking-[0.16em] text-sidebar-foreground/65 mt-1.5">Din plats att växa</p></div>}
-          </div>
-        </div>
+    <Sidebar collapsible="icon" className="garden-side-nav hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+      <SidebarContent ref={scrollRef} className="overflow-x-hidden overflow-y-auto pt-4">
+        <Link to="/app" aria-label="Odlingsdagboken – översikt" className={'garden-side-brand' + (collapsed ? ' is-collapsed' : '')}>
+          <BrandMark className="h-7 w-7 shrink-0" />
+          {!collapsed && <div className="min-w-0"><p className="font-serif text-lg">Odlingsdagboken</p><p className="mt-1 text-xs text-muted-foreground">Din plats att växa</p></div>}
+        </Link>
 
         {coreGroups.map(group => {
           const items = group.items.filter(item => isVisible(item.url));
           if (!items.length) return null;
           return (
             <SidebarGroup key={group.label} className="py-1">
-              {!collapsed && <SidebarGroupLabel className="text-xs text-sidebar-foreground/45 uppercase tracking-[0.18em] px-5 mb-1 font-semibold">{group.label}</SidebarGroupLabel>}
-              <SidebarGroupContent><SidebarMenu className="gap-0.5 px-2">{renderItems(items)}</SidebarMenu></SidebarGroupContent>
+              {!collapsed && <SidebarGroupLabel className="text-[10px] text-muted-foreground uppercase tracking-[0.12em] px-5 mb-1 font-semibold">{group.label}</SidebarGroupLabel>}
+              <SidebarGroupContent><SidebarMenu className="gap-0.5">{renderItems(items)}</SidebarMenu></SidebarGroupContent>
             </SidebarGroup>
           );
         })}
@@ -148,8 +158,10 @@ export function AppSidebar() {
           <button
             type="button"
             onClick={() => setShowAdvanced(current => !current)}
-            className={`w-full flex items-center rounded-xl px-3 py-2.5 text-sidebar-foreground/62 hover:text-white hover:bg-white/[0.07] transition-colors ${collapsed ? 'justify-center' : 'gap-3'}`}
+            className={`w-full flex items-center rounded-xl px-3 py-2.5 text-sidebar-foreground hover:text-foreground hover:bg-sidebar-accent transition-colors ${collapsed ? 'justify-center' : 'gap-3'}`}
             aria-expanded={showAdvanced}
+            aria-label="Fler verktyg"
+            aria-controls="garden-advanced-tools"
             title="Fler verktyg"
           >
             <MoreHorizontal className="h-[17px] w-[17px] shrink-0" />
@@ -158,23 +170,26 @@ export function AppSidebar() {
         </div>
 
         {showAdvanced && visibleAdvanced.length > 0 && (
-          <SidebarGroup className="py-1">
-            {!collapsed && <SidebarGroupLabel className="text-xs text-sidebar-foreground/45 uppercase tracking-[0.18em] px-5 mb-1 font-semibold">Fördjupa</SidebarGroupLabel>}
-            <SidebarGroupContent><SidebarMenu className="gap-0.5 px-2">{renderItems(visibleAdvanced as typeof coreGroups[number]['items'])}</SidebarMenu></SidebarGroupContent>
+          <SidebarGroup id="garden-advanced-tools" className="py-1">
+            {!collapsed && <SidebarGroupLabel className="text-[10px] text-muted-foreground uppercase tracking-[0.12em] px-5 mb-1 font-semibold">Fördjupa</SidebarGroupLabel>}
+            <SidebarGroupContent><SidebarMenu className="gap-0.5">{renderItems(visibleAdvanced as typeof coreGroups[number]['items'])}</SidebarMenu></SidebarGroupContent>
           </SidebarGroup>
         )}
       </SidebarContent>
 
-      <SidebarFooter className="p-3 border-t border-white/8 space-y-3">
-        {!isNativeApp() && !collapsed && !isPremium && (
-          <button onClick={() => navigate('/app/premium')} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-sidebar-foreground hover:bg-white/5 hover:text-white"><Crown className="h-4 w-4" />Odlingsdagboken Plus<ArrowUpRight className="ml-auto h-4 w-4" /></button>
+      <SidebarFooter className="space-y-2 border-t border-sidebar-border p-3">
+        {!isNativeApp() && !isPremium && (
+          <Link to="/app/premium" aria-label="Odlingsdagboken Plus" className="garden-account-link">
+            <Crown aria-hidden="true" />
+            {!collapsed && <>Odlingsdagboken Plus<ArrowUpRight className="ml-auto" aria-hidden="true" /></>}
+          </Link>
         )}
-
-        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3 rounded-2xl bg-white/[0.045] p-2.5'}`}>
-          <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center text-sm font-bold text-white shrink-0">{initial}</div>
-          {!collapsed && <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-white truncate">{displayName}</p><p className="text-xs text-sidebar-foreground/55 truncate">{subscriptionLabel(user)}</p></div>}
-          {!collapsed && <Button variant="ghost" size="icon" className="h-8 w-8 text-sidebar-foreground/60 hover:text-white hover:bg-white/10" onClick={() => navigate('/app/settings')} aria-label="Inställningar"><Settings className="h-3.5 w-3.5" /></Button>}
-          {!collapsed && <Button variant="ghost" size="icon" className="h-8 w-8 text-sidebar-foreground/60 hover:text-white hover:bg-white/10" onClick={handleLogout} aria-label="Logga ut"><LogOut className="h-3.5 w-3.5" /></Button>}
+        <div className={'garden-sidebar-account' + (collapsed ? ' is-collapsed' : '')}>
+          {!collapsed && <><span className="garden-account-avatar">{initial}</span><div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{displayName}</p><p className="truncate text-xs text-muted-foreground">{subscriptionLabel(user)}</p>
+          </div></>}
+          <Link to="/app/settings" className="garden-account-icon" aria-label="Inställningar" title="Inställningar"><Settings aria-hidden="true" /></Link>
+          <button type="button" className="garden-account-icon" onClick={handleLogout} aria-label="Logga ut" title="Logga ut"><LogOut aria-hidden="true" /></button>
         </div>
       </SidebarFooter>
     </Sidebar>

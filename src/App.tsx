@@ -1,3 +1,4 @@
+import ProtectedRoute from '@/components/ProtectedRoute';
 import GardenInvite from '@/pages/GardenInvite';
 import { gardenExpansionEnabled } from '@/lib/gardenFeatures';
 import ConnectAccount from '@/pages/ConnectAccount';
@@ -85,14 +86,14 @@ const queryClient = new QueryClient({
 });
 
 const LoadingFallback = () => (
-  <div className="min-h-screen flex items-center justify-center bg-background">
+  <div role="status" className="min-h-screen flex items-center justify-center bg-background">
     <div className="flex flex-col items-center gap-4">
       <div className="relative">
         <span className="text-4xl animate-[pulse_1.5s_ease-in-out_infinite]">🌱</span>
         <div className="absolute -inset-3 rounded-full bg-primary/10 animate-[ping_2s_ease-in-out_infinite] opacity-30" />
       </div>
       <div className="flex flex-col items-center gap-1.5">
-        <span className="text-sm font-medium text-foreground">Odlingsdagboken</span>
+        <span className="text-sm font-medium text-foreground">Laddar Odlingsdagboken…</span>
         <div className="flex gap-1">
           <div className="w-1.5 h-1.5 rounded-full bg-primary animate-[bounce_1s_ease-in-out_infinite]" />
           <div className="w-1.5 h-1.5 rounded-full bg-primary animate-[bounce_1s_ease-in-out_0.15s_infinite]" />
@@ -153,13 +154,6 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
     }
     return this.props.children;
   }
-}
-
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, loading } = useAuth();
-  if (loading) return <LoadingFallback />;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
-  return <>{children}</>;
 }
 
 // Redirect /guider/:slug → /blogg/:slug (consolidate duplicate content)
@@ -240,7 +234,7 @@ const AppRoutes = () => (
           <Route path="/verktyg/jordkalkylator-pallkrage" element={<SoilCalculator />} />
           <Route path="/sakalender/:slug" element={<SatiderCrop />} />
           <Route path="/sista-frost" element={<SistaFrost />} />
-          <Route path="/app" element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
+          <Route path="/app" element={<ProtectedRoute fallback={<LoadingFallback />}><AppLayout /></ProtectedRoute>}>
             <Route index element={<Dashboard />} />
             <Route path="beds" element={<Beds />} />
             <Route path="sowings" element={<Sowings />} />

@@ -39,6 +39,26 @@ describe('garden home journeys', () => {
     fireEvent.click(await screen.findByRole('link', { name: /Sungold/ }));
     expect(await screen.findByTestId('destination')).toHaveTextContent('"cultivationId":"sowing:tomato"');
   });
+  it('lets a failed profile read recover before presenting advice', async () => {
+    mocks.profile.mockRejectedValueOnce(new Error('offline'));
+    show();
+    expect(await screen.findByRole('heading', { name: 'Din odlingsprofil kunde inte hämtas' })).toBeVisible();
+    expect(screen.queryByText(/Ungefärligt väder/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Försök igen' }));
+    expect(await screen.findByText('Din odling, Alex.')).toBeVisible();
+  });
+  it('offers retry when a forecast succeeds without a temperature', async () => {
+    show();
+    expect(await screen.findByText('Väder saknas just nu')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Försök hämta vädret igen' })).toBeEnabled();
+  });
+  it('opens Gro with the question selected on the dashboard', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('link', { name: 'Vad kan jag lära mig av min odlingsdagbok?' }));
+    const destination = await screen.findByTestId('destination');
+    expect(destination).toHaveTextContent('/app/gro');
+    expect(destination).toHaveTextContent('Vad kan jag lära mig av min odlingsdagbok?');
+  });
   it('gives plant-only gardeners a plant action instead of harvest prompts', async () => {
     mocks.profile.mockResolvedValue({ onboarding_completed: true, preferences: { garden_categories: ['krukvaxter'] } });
     show();

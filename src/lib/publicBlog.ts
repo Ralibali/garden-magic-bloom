@@ -1,4 +1,4 @@
-import { publicArticle } from './seasonArticles';
+import { publicArticle, publicArticleSummary } from './seasonArticles';
 import { BLOG_DESTINATIONS } from '../../supabase/functions/_shared/publicSeoRoutes';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
@@ -31,13 +31,28 @@ export async function loadPublicBlogPost(slug: string) {
   return { ...publicArticle(data), author_name: 'Odlingsdagboken' };
 }
 
+export const publicBlogPostsKey = ['public-blog-posts'] as const;
+
+const listColumns = 'id, title, slug, excerpt, cover_image_url, category, tags, published_at, updated_at';
+type BlogPostRow = Database['public']['Tables']['blog_posts']['Row'];
+type PublicBlogListRow = Pick<BlogPostRow, 'id' | 'title' | 'slug' | 'excerpt' | 'cover_image_url' | 'category' | 'tags' | 'published_at' | 'updated_at'>;
+
 export async function loadPublicBlogPosts() {
-  const { data, error } = await withPublicTimeout(signal =>
-    publicContent.from('blog_posts')
-      .select('id, title, slug, excerpt, cover_image_url, category, tags, published_at, updated_at, content')
-      .eq('is_published', true).order('published_at', { ascending: false }).abortSignal(signal));
-  if (error) throw error;
-  return data.filter(post => !Object.prototype.hasOwnProperty.call(BLOG_DESTINATIONS, post.slug)).map(publicArticle);
+  const posts: PublicBlogListRow[] = [];
+  let offset = 0;
+  const pageSize = 250;
+  while (true) {
+    const { data, count, error } = await withPublicTimeout(signal =>
+      publicContent.from('blog_posts').select(listColumns, { count: 'exact' })
+        .eq('is_published', true).order('published_at', { ascending: false }).order('id', { ascending: false })
+        .range(offset, offset + pageSize - 1).abortSignal(signal));
+    if (error) throw error;
+    if (data.length === 0 && count != null && offset < count) throw new Error('Artikellistan kunde inte läsas färdigt.');
+    posts.push(...data);
+    offset += data.length;
+    if (data.length === 0 || (count != null && offset >= count)) break;
+  }
+  return posts.filter(post => !Object.prototype.hasOwnProperty.call(BLOG_DESTINATIONS, post.slug)).map(publicArticleSummary);
 }
 
 export async function loadPublicBlogGlossary(ids: string[]) {
