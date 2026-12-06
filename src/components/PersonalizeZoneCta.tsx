@@ -81,7 +81,7 @@ export default function PersonalizeZoneCta({ className = '', source }: Personali
           </p>
         </div>
       </div>
-      <Button type="button" size="lg" className="gap-2 min-h-[44px]" onClick={go} disabled={saving}>
+      <Button type="button" size="lg" className="h-auto min-h-11 w-full max-w-full gap-2 whitespace-normal px-4 py-3 sm:w-auto" onClick={go} disabled={saving}>
         {isAuthenticated ? 'Spara zonen och öppna min kalender' : 'Skapa konto med den här zonen'}
         <ArrowRight className="h-4 w-4" />
       </Button>

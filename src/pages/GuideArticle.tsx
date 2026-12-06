@@ -6,7 +6,7 @@ import React, { useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import DOMPurify from 'dompurify';
 import { useQuery } from '@tanstack/react-query';
-import { loadPublicBlogPost, loadPublicBlogPosts, loadPublicBlogGlossary } from '@/lib/publicBlog';
+import { loadPublicBlogPost, loadPublicBlogPosts, publicBlogPostsKey, loadPublicBlogGlossary } from '@/lib/publicBlog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -45,8 +45,18 @@ function isHtmlContent(content: string): boolean {
 }
 
 /** Simple markdown to HTML - handles common patterns */
+function escapeAttribute(value: string) {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function renderMarkdown(md: string): string {
-  const html = md
+  const images: string[] = [];
+  const text = md.replace(/!\[([^\]\n]*)\]\(<?([^\s)>]+)>?(?:\s+"([^"\n]*)")?\)/g, (_, alt: string, src: string, title?: string) => {
+    const titleAttr = title ? ` title="${escapeAttribute(title)}"` : '';
+    images.push(`<img src="${escapeAttribute(src)}" alt="${escapeAttribute(alt)}"${titleAttr} class="rounded-2xl my-6 w-full" loading="lazy" />`);
+    return `\uE000od-image-${images.length - 1}\uE001`;
+  });
+  const html = text
     .replace(/^### (.+)$/gm, '<h3>$1</h3>')
     .replace(/^## (.+)$/gm, '<h2>$1</h2>')
     .replace(/^# (.+)$/gm, '<h2>$1</h2>')
@@ -54,16 +64,16 @@ function renderMarkdown(md: string): string {
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/\[(.+?)\]\((.+?)\)/g, (_, text, url) => {
       const isAffiliate = url.includes('adtraction') || url.includes('awin') || url.includes('tradedoubler') || url.includes('partner') || text.includes('→') || text.toLowerCase().includes('köp');
-      if (isAffiliate) return `<a href="${url}" target="_blank" rel="noopener sponsored" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity no-underline">${text}</a>`;
-      return `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+      if (isAffiliate) return `<a href="${escapeAttribute(url)}" target="_blank" rel="noopener sponsored" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity no-underline">${text}</a>`;
+      return `<a href="${escapeAttribute(url)}" target="_blank" rel="noopener">${text}</a>`;
     })
-    .replace(/!\[(.+?)\]\((.+?)\)/g, '<img src="$2" alt="$1" class="rounded-2xl my-6 w-full" loading="lazy" />')
     .replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>')
     .replace(/^---$/gm, '<hr />')
     .replace(/^[-*] (.+)$/gm, '<li>$1</li>')
     .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
     .replace(/\n\n/g, '</p><p>')
-    .replace(/\n/g, '<br />');
+    .replace(/\n/g, '<br />')
+    .replace(/\uE000od-image-(\d+)\uE001/g, (original, index) => images[Number(index)] ?? original);
   return `<p>${html}</p>`;
 }
 
@@ -138,7 +148,7 @@ function PublishedArticle() {
 
   const boot = readPrerenderBoot();
   const seed = boot?.article?.slug === slug ? boot.article : undefined;
-  const { data: post, isLoading, error } = useQuery({
+  const { data: post, isLoading, error, refetch, isFetching } = useQuery({
     initialData: seed,
     initialDataUpdatedAt: 0,
     queryKey: ['blog-post', slug],
@@ -148,7 +158,7 @@ function PublishedArticle() {
   });
 
   const { data: allPosts = [] } = useQuery({
-    queryKey: ['all-published-posts'],
+    queryKey: publicBlogPostsKey,
     queryFn: loadPublicBlogPosts,
     retry: 1,
   });
@@ -207,10 +217,17 @@ function PublishedArticle() {
       </PublicLayout>
     );
   }
-  if (!post || (error && 'code' in error && error.code === 'PGRST116')) {
+  if ((error && 'code' in error && error.code === 'PGRST116') || (!post && !error)) {
+    return <PublicNotFound path={`/blogg/${slug || ''}`} title="Artikeln hittades inte" description="Artikeln finns inte eller är inte längre publicerad." backTo="/blogg" backLabel="Tillbaka till bloggen" />;
+  }
+  if (!post) {
     return (
       <PublicLayout>
-        <PublicNotFound path={`/blogg/${slug || ''}`} title="Artikeln hittades inte" description="Artikeln finns inte eller är inte längre publicerad." backTo="/blogg" backLabel="Tillbaka till bloggen" />
+        <section role="alert" className="mx-auto max-w-xl px-4 py-16">
+          <h1 className="font-serif text-3xl">Artikeln kunde inte hämtas</h1>
+          <p className="my-4">Försök igen för att läsa artikeln.</p>
+          <Button disabled={isFetching} onClick={() => void refetch()}>Försök igen</Button>
+        </section>
       </PublicLayout>
     );
   }
@@ -229,6 +246,7 @@ function PublishedArticle() {
         jsonLd={jsonLd}
         articleMeta={articleMeta}
       />
+      {error && <p role="status" className="mx-auto max-w-3xl p-4">Visar den sparade artikeln. <button type="button" className="underline" onClick={() => void refetch()}>Försök uppdatera</button></p>}
       {/* Breadcrumb-ish back bar */}
       <div className="border-b border-border/40 bg-card/40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">

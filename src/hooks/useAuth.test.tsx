@@ -6,6 +6,7 @@ import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 const mocks = vi.hoisted(() => ({
   listener: undefined as ((event: AuthChangeEvent, session: Session | null) => void) | undefined,
   getSession: vi.fn(),
+  getAccess: vi.fn(),
   signInWithPassword: vi.fn(),
   clear: vi.fn(),
   trackEvent: vi.fn(),
@@ -32,7 +33,7 @@ vi.mock('@/integrations/supabase/client', () => ({
         return { data: { subscription: { unsubscribe: vi.fn() } } };
       },
     },
-    functions: { invoke: vi.fn().mockResolvedValue({ data: null }) },
+    functions: { invoke: mocks.getAccess },
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }),
   },
 }));
@@ -52,6 +53,7 @@ async function mountAuth() {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.isNativeApp.mockReturnValue(false);
+  mocks.getAccess.mockReset().mockResolvedValue({ data: null });
   mocks.getSession.mockResolvedValue({ data: { session: null } });
   mocks.trackEvent.mockResolvedValue(undefined);
   mocks.signInWithPassword.mockResolvedValue({ data: { user, session }, error: null });
@@ -124,5 +126,51 @@ describe('login completion telemetry', () => {
     await act(async () => { await hook.result.current.login(user.email, 'password'); });
     expect(hook.result.current.isAuthenticated).toBe(true);
     expect(mocks.sendAnalyticsEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('kontoåterställning och abonnemang', () => {
+  it('ignorerar ett försenat lagringssvar efter inloggning', async () => {
+    let resolveInitial!: (value: unknown) => void;
+    mocks.getSession.mockReturnValue(new Promise(resolve => { resolveInitial = resolve; }));
+    const hook = renderHook(useAuth, { wrapper: ({ children }) => <AuthProvider>{children}</AuthProvider> });
+    await act(async () => { mocks.listener?.('SIGNED_IN', session); });
+    await act(async () => { resolveInitial({ data: { session: null } }); });
+    expect(hook.result.current.user?.id).toBe(user.id);
+  });
+
+  it('återskapar inte användaren efter utloggning när ett sessionssvar kommer sent', async () => {
+    let resolveInitial!: (value: unknown) => void;
+    mocks.getSession.mockReturnValue(new Promise(resolve => { resolveInitial = resolve; }));
+    const hook = renderHook(useAuth, { wrapper: ({ children }) => <AuthProvider>{children}</AuthProvider> });
+    await act(async () => { mocks.listener?.('SIGNED_OUT', null); });
+    await act(async () => { resolveInitial({ data: { session } }); });
+    expect(hook.result.current.isAuthenticated).toBe(false);
+  });
+
+  it('behåller användarens Plus-status när samma token förnyas', async () => {
+    mocks.getAccess.mockResolvedValue({ data: { subscribed: true, access_type: 'grant' } });
+    mocks.getSession.mockResolvedValue({ data: { session } });
+    const hook = await mountAuth();
+    await waitFor(() => expect(hook.result.current.user?.is_premium).toBe(true));
+    await act(async () => { mocks.listener?.('TOKEN_REFRESHED', session); });
+    expect(hook.result.current.user?.is_premium).toBe(true);
+  });
+
+  it('nollställer behörigheter när ett annat konto blir aktivt', async () => {
+    mocks.getAccess.mockResolvedValueOnce({ data: { subscribed: true, access_type: 'grant' } });
+    mocks.getSession.mockResolvedValue({ data: { session } });
+    const hook = await mountAuth();
+    await waitFor(() => expect(hook.result.current.user?.is_premium).toBe(true));
+    await act(async () => { mocks.listener?.('SIGNED_IN', { ...session, user: { ...user, id: 'other-user' } }); });
+    expect(hook.result.current.user?.id).toBe('other-user');
+    expect(hook.result.current.user?.is_premium).toBe(false);
+  });
+
+  it('låter e-postinloggning slutföras när statistiktjänsten fallerar', async () => {
+    mocks.trackEvent.mockRejectedValue(new Error('unavailable'));
+    const hook = await mountAuth();
+    await act(() => hook.result.current.login(user.email, 'password'));
+    expect(hook.result.current.user?.id).toBe(user.id);
   });
 });

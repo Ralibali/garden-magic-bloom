@@ -134,7 +134,7 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'DM Sans', system-ui, sans-serif;
+    font-family: var(--font-body, 'DM Sans', system-ui, sans-serif);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-text-size-adjust: 100%;
@@ -142,7 +142,7 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Fraunces', serif;
+    font-family: var(--font-heading, 'Fraunces', serif);
     @apply text-foreground tracking-tight leading-tight;
   }
 
@@ -262,7 +262,7 @@
 .prose-custom h3,
 .prose-custom h4 {
   color: hsl(var(--foreground)) !important;
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-heading, 'Fraunces', serif);
 }
 
 .prose-custom h2 {
@@ -339,7 +339,7 @@
 }
 
 .prose-custom .intro-block p {
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-heading, 'Fraunces', serif);
   font-size: 18px;
   line-height: 1.85;
   font-style: italic;
@@ -446,7 +446,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-heading, 'Fraunces', serif);
   font-weight: 700;
   font-size: 14px;
   margin-top: 2px;
@@ -497,7 +497,7 @@
 .prose-custom .faq-q {
   background: hsl(var(--muted) / 0.3) !important;
   padding: 18px 22px;
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-heading, 'Fraunces', serif);
   font-weight: 600;
   font-size: 16px;
   color: hsl(var(--foreground)) !important;
@@ -753,7 +753,7 @@
 }
 
 .prose-custom .product-card-body h3 {
-  font-family: 'Fraunces', serif;
+  font-family: var(--font-heading, 'Fraunces', serif);
   font-size: 17px;
   font-weight: 600;
   color: hsl(var(--foreground)) !important;

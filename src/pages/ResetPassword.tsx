@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Seo } from '@/hooks/useSeo';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
@@ -7,67 +7,86 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Lock, Loader2, CheckCircle, Sprout } from 'lucide-react';
-import { toast } from '@/hooks/use-toast';
 
 export default function ResetPassword() {
   const navigate = useNavigate();
+  const { search, hash } = useLocation();
+  const callbackFailed = [search.slice(1), hash.slice(1)].some(part => {
+    const params = new URLSearchParams(part);
+    return ['error', 'error_code', 'error_description'].some(key => params.has(key));
+  });
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [sessionReady, setSessionReady] = useState(false);
-  const [linkExpired, setLinkExpired] = useState(false);
+  const [sessionState, setSessionState] = useState<'checking' | 'ready' | 'expired'>('checking');
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') {
-        setSessionReady(true);
+    if (callbackFailed) return;
+    let active = true;
+    let observedSession = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const loadSession = async (lastAttempt: boolean) => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!active || observedSession) return;
+        if (!error && data.session) {
+          setSessionState('ready');
+          return;
+        }
+      } catch { /* A delayed recovery event may still finish sign-in. */ }
+      if (!active || observedSession) return;
+      if (lastAttempt) setSessionState('expired');
+      else retry = setTimeout(() => void loadSession(true), 4000);
+    };
+    setSessionState('checking');
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === 'SIGNED_OUT') {
+        observedSession = true;
+        setSessionState('expired');
+      } else if (session && (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN')) {
+        observedSession = true;
+        setSessionState('ready');
       }
     });
+    void loadSession(false);
+    return () => {
+      active = false;
+      clearTimeout(retry);
+      subscription.unsubscribe();
+    };
+  }, [callbackFailed]);
 
-    // Check if we already have a session (user clicked link and was auto-logged in)
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        setSessionReady(true);
-      } else {
-        // If no session after a few seconds, show error
-        setTimeout(() => {
-          supabase.auth.getSession().then(({ data: { session: s } }) => {
-            if (s) {
-              setSessionReady(true);
-            } else {
-              setSessionReady(false);
-              setLinkExpired(true);
-            }
-          });
-        }, 4000);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
+  useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(() => navigate('/app', { replace: true }), 2000);
+    return () => clearTimeout(timer);
+  }, [navigate, success]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 6) {
-      toast({ title: 'Lösenordet måste vara minst 6 tecken', variant: 'destructive' });
+    if (callbackFailed || sessionState !== 'ready' || loading) return;
+    if (password.length < 8) {
+      setErrorMessage('Lösenordet måste vara minst 8 tecken.');
       return;
     }
     if (password !== confirmPassword) {
-      toast({ title: 'Lösenorden matchar inte', variant: 'destructive' });
+      setErrorMessage('Lösenorden matchar inte.');
       return;
     }
 
+    setErrorMessage('');
     setLoading(true);
     try {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       setSuccess(true);
-      toast({ title: 'Lösenord uppdaterat! ✅' });
-      setTimeout(() => navigate('/login', { replace: true }), 2000);
+
     } catch (err: any) {
-      toast({ title: 'Fel', description: err.message, variant: 'destructive' });
+      setErrorMessage(err.message || 'Lösenordet kunde inte uppdateras. Försök igen.');
     } finally {
       setLoading(false);
     }
@@ -91,25 +110,26 @@ export default function ResetPassword() {
 
         <Card>
           <CardContent className="p-6 space-y-5">
+            {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
             {success ? (
               <div className="text-center space-y-3 py-4">
                 <CheckCircle className="h-12 w-12 text-primary mx-auto" />
                 <h2 className="text-lg font-semibold text-foreground">Lösenord uppdaterat!</h2>
-                <p className="text-sm text-muted-foreground">Du skickas till inloggningen...</p>
+                <p className="text-sm text-muted-foreground">Du skickas till din odling…</p>
               </div>
-            ) : linkExpired ? (
+            ) : callbackFailed || sessionState === 'expired' ? (
               <div className="text-center space-y-3 py-4">
                 <Lock className="h-12 w-12 text-destructive mx-auto" />
-                <h2 className="text-lg font-semibold text-foreground">Länken har gått ut</h2>
+                <h2 role="alert" className="text-lg font-semibold text-foreground">Länken är ogiltig eller har gått ut</h2>
                 <p className="text-sm text-muted-foreground">Återställningslänken är inte längre giltig. Begär en ny via inloggningssidan.</p>
-                <Button variant="outline" onClick={() => navigate('/login', { replace: true })} className="mt-2">
-                  Till inloggningen
+                <Button variant="outline" onClick={() => navigate('/login?mode=forgot', { replace: true })} className="mt-2">
+                  Begär en ny återställningslänk
                 </Button>
               </div>
-            ) : !sessionReady ? (
+            ) : sessionState === 'checking' ? (
               <div className="text-center space-y-3 py-4">
                 <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
-                <p className="text-sm text-muted-foreground">Verifierar din länk...</p>
+                <p role="status" className="text-sm text-muted-foreground">Verifierar din länk…</p>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
@@ -124,11 +144,12 @@ export default function ResetPassword() {
                     <Input
                       id="new-password"
                       type="password"
-                      placeholder="Minst 6 tecken"
+                      placeholder="Minst 8 tecken"
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       className="pl-10 h-11"
-                      minLength={6}
+                      minLength={8}
+                      autoComplete="new-password"
                       required
                     />
                   </div>
@@ -144,7 +165,8 @@ export default function ResetPassword() {
                       value={confirmPassword}
                       onChange={e => setConfirmPassword(e.target.value)}
                       className="pl-10 h-11"
-                      minLength={6}
+                      minLength={8}
+                      autoComplete="new-password"
                       required
                     />
                   </div>

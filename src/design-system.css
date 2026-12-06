@@ -1,39 +1,41 @@
 /* Odlingsdagboken 2026 visual system — botanical, calm and premium */
 
 :root {
-  --background: 48 28% 96%;
-  --foreground: 156 20% 13%;
-  --card: 48 38% 99%;
-  --card-foreground: 156 20% 13%;
-  --popover: 48 38% 99%;
-  --popover-foreground: 156 20% 13%;
-  --primary: 151 43% 26%;
-  --primary-foreground: 48 40% 98%;
-  --secondary: 45 24% 90%;
-  --secondary-foreground: 151 26% 20%;
-  --muted: 46 20% 91%;
-  --muted-foreground: 151 9% 35%;
-  --accent: 24 61% 46%;
-  --accent-foreground: 48 40% 98%;
-  --border: 48 18% 84%;
-  --input: 48 18% 82%;
-  --ring: 151 43% 30%;
-  --radius: 1rem;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-heading: 'Lora', Georgia, serif;
+  --background: 32 52% 94%;
+  --foreground: 36 14% 14%;
+  --card: 0 0% 100%;
+  --card-foreground: 36 14% 14%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 36 14% 14%;
+  --primary: 9 49% 45%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 31 34% 89%;
+  --secondary-foreground: 36 14% 14%;
+  --muted: 31 27% 90%;
+  --muted-foreground: 32 10% 37%;
+  --accent: 107 17% 36%;
+  --accent-foreground: 0 0% 100%;
+  --border: 33 23% 82%;
+  --input: 32 19% 73%;
+  --ring: 9 49% 45%;
+  --radius: .8125rem;
 
-  --sidebar-background: 151 34% 14%;
-  --sidebar-foreground: 48 18% 76%;
-  --sidebar-primary: 85 42% 64%;
-  --sidebar-primary-foreground: 151 38% 12%;
-  --sidebar-accent: 151 25% 20%;
-  --sidebar-accent-foreground: 48 38% 96%;
-  --sidebar-border: 151 20% 24%;
-  --sidebar-ring: 85 42% 64%;
+  --sidebar-background: 33 48% 96%;
+  --sidebar-foreground: 32 10% 37%;
+  --sidebar-primary: 9 49% 45%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 24 40% 90%;
+  --sidebar-accent-foreground: 36 14% 14%;
+  --sidebar-border: 33 23% 82%;
+  --sidebar-ring: 9 49% 45%;
 
-  --surface: 47 25% 93%;
-  --surface-highlight: 47 23% 86%;
-  --hero-gradient: linear-gradient(135deg, hsl(151 43% 24%), hsl(140 38% 32%) 55%, hsl(25 58% 44%));
-  --card-shadow: 0 1px 2px hsl(151 20% 12% / 0.04), 0 10px 30px -20px hsl(151 30% 12% / 0.22);
-  --card-shadow-hover: 0 18px 42px -20px hsl(151 32% 12% / 0.30), 0 4px 12px -6px hsl(151 24% 12% / 0.12);
+  --surface: 31 34% 91%;
+  --surface-highlight: 31 28% 85%;
+  --hero-gradient: linear-gradient(135deg,hsl(9 49% 45%),hsl(24 45% 45%));
+  --card-shadow: 0 6px 20px rgb(100 83 69 / 3%);
+  --card-shadow-hover: 0 10px 28px rgb(100 83 69 / 8%);
 }
 
 .dark {
@@ -68,12 +70,8 @@
   --card-shadow-hover: 0 20px 46px -20px hsl(0 0% 0% / 0.85);
 }
 
-body {
-  background-image:
-    radial-gradient(circle at 12% 0%, hsl(var(--primary) / 0.08), transparent 28rem),
-    radial-gradient(circle at 96% 14%, hsl(var(--accent) / 0.07), transparent 24rem);
-  background-attachment: fixed;
-}
+body { background-image: none; }
+.native-app { --font-body: 'DM Sans', system-ui, sans-serif; --font-heading: 'Fraunces', Georgia, serif; }
 
 ::selection {
   background: hsl(var(--primary) / 0.2);

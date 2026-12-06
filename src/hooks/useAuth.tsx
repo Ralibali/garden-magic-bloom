@@ -96,6 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let isMounted = true;
+    let authEventObserved = false;
 
     const applySession = (session: Session | null, hydrateProfile: boolean) => {
       const supaUser = session?.user ?? null;
@@ -106,7 +107,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (isMounted) setUser(toBasicProfile(supaUser));
+      if (isMounted) {
+        setUser(current => current?.id === supaUser.id
+          ? { ...current, email: supaUser.email ?? current.email }
+          : toBasicProfile(supaUser));
+      }
       if (supaUser.email) void markLeadConverted(supaUser.email, supaUser.id);
 
       if (hydrateProfile) {
@@ -121,18 +126,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     supabase.auth
       .getSession()
       .then(({ data: { session } }) => {
-        if (!isMounted) return;
+        if (!isMounted || authEventObserved) return;
         applySession(session, true);
         setLoading(false);
       })
       .catch(() => {
-        if (!isMounted) return;
+        if (!isMounted || authEventObserved) return;
         setUser(null);
         setLoading(false);
       });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!isMounted) return;
+
+      authEventObserved = true;
 
       if (event === 'SIGNED_OUT') {
         queryClient.clear();
@@ -155,7 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     plausibleEvent('Login Started', { method: 'email' });
-    await trackEvent('login_started', { email: email.toLowerCase() });
+    void trackEvent('login_started', { email: email.toLowerCase() }).catch(() => undefined);
 
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
@@ -171,7 +178,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // SIGNED_IN also fires on session recovery and tab focus. Count only this
       // explicit password login after Supabase has returned a valid session.
       if (data.session) {
-        void trackEvent('login_completed', { method: 'email' });
+        void trackEvent('login_completed', { method: 'email' }).catch(() => undefined);
         plausibleEvent('Login Completed', { method: 'email' });
         trackBrowserEvent('login', { method: 'email' });
       }
@@ -180,7 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = async (email: string, password: string, name: string) => {
     plausibleEvent('Signup Started', { method: 'email' });
-    await trackEvent('register_started', { email: email.toLowerCase() });
+    void trackEvent('register_started', { email: email.toLowerCase() }).catch(() => undefined);
 
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -208,7 +215,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       void trackEvent('register_completed', {
         email: data.user.email,
         requires_email_confirmation: !data.session,
-      });
+      }).catch(() => undefined);
       plausibleEvent('Signup Created', {
         method: 'email',
         confirmation_required: !data.session,

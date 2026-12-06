@@ -1,7 +1,7 @@
 import { useBottomInset } from '@/hooks/useBottomInset';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Sprout, X } from 'lucide-react';
 import { hasDecision, CONSENT_EVENT } from '@/lib/cookieConsent';
@@ -21,6 +21,7 @@ const SCROLL_TRIGGER_VH = 0.55;
  */
 export default function StickySignupBar() {
   const location = useLocation();
+  const reduceMotion = useReducedMotion();
   const { isAuthenticated, loading } = useAuth();
   const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(() => {
@@ -31,7 +32,7 @@ export default function StickySignupBar() {
     }
   });
 
-  const isLoginPage = location.pathname === '/login' || location.pathname.startsWith('/auth/');
+  const isLoginPage = ['/login', '/reset-password', '/terms', '/radera-konto'].includes(location.pathname) || location.pathname.startsWith('/auth/');
 
   useEffect(() => {
     if (dismissed || isLoginPage || loading || isAuthenticated) return;
@@ -40,7 +41,7 @@ export default function StickySignupBar() {
       const footer = document.querySelector('[data-public-footer]');
       if (footer && footer.getBoundingClientRect().top < window.innerHeight) { setVisible(false); return; }
       if (!hasDecision()) { setVisible(false); return; } // cookie-bannern har företräde
-      if (window.scrollY < window.innerHeight * SCROLL_TRIGGER_VH) return;
+      if (window.scrollY < window.innerHeight * SCROLL_TRIGGER_VH) { setVisible(false); return; }
       setVisible(true);
       try {
         if (!sessionStorage.getItem(SHOWN_KEY)) {
@@ -85,10 +86,10 @@ export default function StickySignupBar() {
     <AnimatePresence>
       {show && (
         <motion.div ref={bannerRef}
-          initial={{ y: 96, opacity: 0 }}
+          initial={{ y: reduceMotion ? 0 : 96, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 96, opacity: 0 }}
-          transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+          exit={{ y: reduceMotion ? 0 : 96, opacity: 0 }}
+          transition={reduceMotion ? { duration: 0 } : { type: 'spring', damping: 26, stiffness: 320 }}
           className="fixed inset-x-0 bottom-0 p-3 z-40 flex justify-center pointer-events-none"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
@@ -102,13 +103,13 @@ export default function StickySignupBar() {
             </span>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-foreground leading-snug">
-                Spara det här i din egen odlingsdagbok
+                Samla din odling i en egen dagbok
               </p>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                Gratis · inget betalkort · tar under en minut
+                Börja gratis · inget betalkort
               </p>
             </div>
-            <Button asChild size="sm" className="gap-1.5 shrink-0 min-h-[40px]">
+            <Button asChild size="sm" className="gap-1.5 shrink-0 min-h-11">
               <Link
                 to="/login?mode=register&source=sticky_bar"
                 onClick={() => plausibleEvent('Sticky Signup Clicked', { page: location.pathname })}

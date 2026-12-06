@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { PUBLIC_NAV } from '@/components/PublicLayout';
 import AddPlantCta from '@/components/AddPlantCta';
 
@@ -31,21 +30,21 @@ describe('standalone marketing routes (hydrate must not 404)', () => {
   });
 
   it('moves old month URLs permanently to the gardening calendar', () => {
-    const config = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8'));
+    const config = JSON.parse(readFileSync('vercel.json', 'utf8'));
     expect(config.redirects).toContainEqual({ source: '/manad/:slug', destination: '/odlingskalender/:slug', statusCode: 301 });
   });
 
   it('gates the Din trädgård Annons to /odlingskalender/maj in the month page', () => {
-    const page = readFileSync(join(process.cwd(), 'src/pages/OdlingskalenderManad.tsx'), 'utf8');
+    const page = readFileSync('src/pages/OdlingskalenderManad.tsx', 'utf8');
     expect(page).toContain('isDinTradgardMajRoute(location.pathname)');
     expect(page).toContain('AnnonsCta');
     expect(page).toContain('DIN_TRADGARD_MAJ_ANNONS');
   });
 
   it('registers /funktioner and /hur-det-fungerar as router paths', () => {
-    const app = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
-    const funktioner = readFileSync(join(process.cwd(), 'src/pages/Funktioner.tsx'), 'utf8');
-    const how = readFileSync(join(process.cwd(), 'src/pages/HurDetFungerar.tsx'), 'utf8');
+    const app = readFileSync('src/App.tsx', 'utf8');
+    const funktioner = readFileSync('src/pages/Funktioner.tsx', 'utf8');
+    const how = readFileSync('src/pages/HurDetFungerar.tsx', 'utf8');
     expect(app).toContain('path="/funktioner"');
     expect(app).toContain('path="/hur-det-fungerar"');
     expect(app).toContain('element={<Funktioner />}');

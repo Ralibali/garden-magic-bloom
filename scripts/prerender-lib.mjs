@@ -19,8 +19,8 @@ export const DEFAULT_SUPABASE_URL = 'https://ysonnvbkrwajacvdkqut.supabase.co';
 export const DEFAULT_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlzb25udmJrcndhamFjdmRrcXV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI4Mzg5MjEsImV4cCI6MjA4ODQxNDkyMX0.noi4GzE33SVpbFvdwOmGiNpaq6KfY3IcRSJYwJwQ0Ww';
 
-export const HOMEPAGE_TITLE = 'Odlingsdagboken – såkalender, odlingsplan och skördelogg';
-export const HOMEPAGE_H1 = 'Digital odlingsdagbok för svenska odlare';
+export const HOMEPAGE_TITLE = 'Odlingsdagboken – digital odlingsdagbok & såkalender';
+export const HOMEPAGE_H1 = 'Din odling, från första fröet till nästa säsong.';
 export const HOMEPAGE_CANONICAL = `${ORIGIN}/`;
 
 export const REQUIRED_FIRST_BYTE_PAGES = [
@@ -138,30 +138,30 @@ export function mergeRequiredPages(pages = []) {
 }
 
 function replaceTitle(html, title) {
-  return html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
+  return html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(title)}</title>`);
 }
 
 function replaceMetaName(html, name, content) {
   const tag = `<meta name="${name}" content="${escapeHtml(content)}" data-rh="true" />`;
   const regex = new RegExp(`<meta\\s+name=["']${escapeRegExp(name)}["'][^>]*>`, 'i');
-  return regex.test(html) ? html.replace(regex, tag) : html.replace('</head>', `  ${tag}\n  </head>`);
+  return regex.test(html) ? html.replace(regex, () => tag) : html.replace('</head>', () => `  ${tag}\n  </head>`);
 }
 
 function replaceMetaProperty(html, property, content) {
   const tag = `<meta property="${property}" content="${escapeHtml(content)}" data-rh="true" />`;
   const regex = new RegExp(`<meta\\s+property=["']${escapeRegExp(property)}["'][^>]*>`, 'i');
-  return regex.test(html) ? html.replace(regex, tag) : html.replace('</head>', `  ${tag}\n  </head>`);
+  return regex.test(html) ? html.replace(regex, () => tag) : html.replace('</head>', () => `  ${tag}\n  </head>`);
 }
 
 function replaceCanonical(html, canonical) {
   const tag = `<link rel="canonical" data-rh="true" href="${escapeHtml(canonical)}" />`;
-  return html.replace(/<link\s+rel=["']canonical["'][^>]*>/i, tag);
+  return html.replace(/<link\s+rel=["']canonical["'][^>]*>/i, () => tag);
 }
 
 function replaceAlternate(html, hreflang, href) {
   const tag = `<link rel="alternate" hreflang="${hreflang}" href="${escapeHtml(href)}" data-rh="true" />`;
   const regex = new RegExp(`<link\\s+rel=["']alternate["'][^>]*hreflang=["']${escapeRegExp(hreflang)}["'][^>]*>`, 'i');
-  return regex.test(html) ? html.replace(regex, tag) : html.replace('</head>', `  ${tag}\n  </head>`);
+  return regex.test(html) ? html.replace(regex, () => tag) : html.replace('</head>', () => `  ${tag}\n  </head>`);
 }
 
 function injectJsonLd(html, schema) {
@@ -169,7 +169,7 @@ function injectJsonLd(html, schema) {
   const payload = JSON.stringify({ '@context': 'https://schema.org', ...(Array.isArray(schema) ? { '@graph': schema } : schema) }).replace(/</g, '\\u003c');
   const script = `<script id="prerender-page-schema" data-rh="true" type="application/ld+json">${payload}</script>`;
   const cleaned = html.replace(/\s*<script id="prerender-page-schema"[\s\S]*?<\/script>/i, '');
-  return cleaned.replace('</head>', `  ${script}\n  </head>`);
+  return cleaned.replace('</head>', () => `  ${script}\n  </head>`);
 }
 
 export function plantAddCtaMarkup(crop) {
@@ -197,6 +197,7 @@ export function annonsCtaMarkup(route) {
 }
 
 export function fallbackMarkup(page) {
+  if (page.rootHtml) return `<div id="root">${page.rootHtml}</div>`;
   const body = truncate(page.body || page.description, 900);
   // contentHtml är färdig, escapad markup från en generator (t.ex. såtidssidorna).
   const articleBody = typeof page.contentHtml === 'string' && page.contentHtml
@@ -263,7 +264,7 @@ export function renderPage(template, page) {
   if (page.publishedTime) html = replaceMetaProperty(html, 'article:published_time', page.publishedTime);
   if (page.modifiedTime) html = replaceMetaProperty(html, 'article:modified_time', page.modifiedTime);
   html = injectJsonLd(html, pageSchema(page));
-  html = html.replace('<div id="root"></div>', fallbackMarkup(page));
+  html = html.replace('<div id="root"></div>', () => fallbackMarkup(page));
   html = injectPrerenderBoot(html, page);
   return html;
 }
@@ -276,6 +277,7 @@ export function prerenderBootPayload(page) {
     heading: page.heading || page.title || '',
     plantName: page.plantName || null,
     ...(page.articleSeed ? { article: page.articleSeed } : {}),
+    ...(page.postsSeed ? { posts: page.postsSeed } : {}),
     slug,
   };
 }
@@ -284,7 +286,7 @@ export function injectPrerenderBoot(html, page) {
   const payload = JSON.stringify(prerenderBootPayload(page)).replace(/</g, '\\u003c');
   const script = `<script id="od-prerender-boot">window.__OD_PRERENDER__=${payload}</script>`;
   const cleaned = html.replace(/\s*<script id="od-prerender-boot">[\s\S]*?<\/script>/i, '');
-  if (/<\/body>/i.test(cleaned)) return cleaned.replace(/<\/body>/i, `  ${script}\n  </body>`);
+  if (/<\/body>/i.test(cleaned)) return cleaned.replace(/<\/body>/i, () => `  ${script}\n  </body>`);
   return `${cleaned}\n${script}\n`;
 }
 

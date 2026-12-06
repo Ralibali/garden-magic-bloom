@@ -8,6 +8,12 @@ describe('safeAppReturnPath', () => {
     expect(safeAppReturnPath('/app/calendar')).toBe('/app/calendar');
   });
 
+  it('preserves the query and fragment for an internal destination', () => {
+    const target = '/app/calendar?month=2027-03&crop=tomat#vecka-12';
+    expect(safeAppReturnPath(target)).toBe(target);
+    expect(new URL(registerUrl({ source: 'guide', returnTo: target }), 'https://example.test').searchParams.get('return')).toBe(target);
+  });
+
   it('rejects open redirects and leftover public shells', () => {
     expect(safeAppReturnPath('https://evil.example/phish')).toBe('/app');
     expect(safeAppReturnPath('//evil.example')).toBe('/app');

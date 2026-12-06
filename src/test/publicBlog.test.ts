@@ -18,7 +18,7 @@ describe('public blog reads', () => {
       const headers = new Headers(init?.headers);
       requests.push({ url, authorization: headers.get('Authorization') });
       return new Response(JSON.stringify(url.searchParams.has('slug') ? article : [article]), {
-        status: 200, headers: { 'Content-Type': 'application/json' },
+        status: 200, headers: { 'Content-Type': 'application/json', 'Content-Range': '0-0/1' },
       });
     }));
     const { loadPublicBlogPost, loadPublicBlogPosts } = await import('@/lib/publicBlog');
@@ -31,6 +31,24 @@ describe('public blog reads', () => {
       expect(request.url.searchParams.get('is_published')).toBe('eq.true');
       expect(request.authorization).toBe('Bearer public-test-key');
     }
+  });
+
+  it('collects every summary even if the server returns fewer rows than requested', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://public-content-test.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'public-test-key');
+    const offsets: number[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      expect(url.searchParams.get('select')?.split(',')).not.toContain('content');
+      const offset = Number(url.searchParams.get('offset'));
+      offsets.push(offset);
+      return new Response(JSON.stringify([{ id: String(offset), slug: 'post-' + offset, title: 'Test' }]), {
+        status: 200, headers: { 'Content-Type': 'application/json', 'Content-Range': offset + '-' + offset + '/2' },
+      });
+    }));
+    const { loadPublicBlogPosts } = await import('@/lib/publicBlog');
+    expect((await loadPublicBlogPosts()).map(post => post.slug)).toEqual(['post-0', 'post-1']);
+    expect(offsets).toEqual([0, 1]);
   });
 
   it('surfaces failed public reads instead of pretending an empty list was loaded', async () => {

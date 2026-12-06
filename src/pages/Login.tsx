@@ -79,9 +79,15 @@ function authError(message?: string) {
 
 export default function Login() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryMode = searchParams.get('mode');
   const { login, register, isAuthenticated, loading: authLoading } = useAuth();
-  const [authMode, setAuthMode] = useState<AuthMode>(searchParams.get('mode') === 'login' ? 'login' : 'register');
+  const [confirmationPending, setConfirmationPending] = useState(false);
+  const authMode: AuthMode = queryMode === 'forgot' ? 'forgot'
+    : queryMode === 'login' ? 'login'
+      : confirmationPending ? 'verify' : 'register';
+  const [errorMessage, setErrorMessage] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -94,7 +100,30 @@ export default function Login() {
   const [appleLoading, setAppleLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const formViewTracked = useRef(false);
+  const navigatedAfterAuth = useRef(false);
   const source = searchParams.get('source') || 'direct';
+
+  const setAuthMode = (mode: AuthMode) => {
+    setErrorMessage('');
+    setStatusMessage('');
+    setPassword('');
+    setShowPassword(false);
+    setConfirmationPending(mode === 'verify');
+    if (mode === 'verify') return;
+    setVerificationEmail('');
+    const next = new URLSearchParams(searchParams);
+    next.set('mode', mode);
+    setSearchParams(next);
+  };
+
+  useEffect(() => {
+    setErrorMessage('');
+    setStatusMessage('');
+    setConfirmationPending(false);
+    setVerificationEmail('');
+    setPassword('');
+    setShowPassword(false);
+  }, [queryMode]);
 
   useEffect(() => {
     // OAuth and email verification may return through /app without the guide URL.
@@ -103,17 +132,28 @@ export default function Login() {
   }, [searchParams, isAuthenticated]);
 
   const goAfterAuth = () => {
-    if(pendingAccountLink()){navigate('/auth/connect',{replace:true});return;}
-    if(sessionStorage.getItem('pending_garden_invite')){navigate('/app/settings',{replace:true});return;}
+    // Both the session listener and the submitted form can finish the same login.
+    if (navigatedAfterAuth.current) return;
+    navigatedAfterAuth.current = true;
+    if (pendingAccountLink()) {
+      navigate('/auth/connect', { replace: true });
+      return;
+    }
+    try {
+      if (sessionStorage.getItem('pending_garden_invite')) {
+        navigate('/app/settings', { replace: true });
+        return;
+      }
+    } catch { /* Storage can be disabled in a private browser. */ }
     const dest = destinationFromSearch(searchParams, loadProductIntent());
     clearProductIntent();
     navigate(dest.path, { replace: true, state: dest.state });
   };
 
   useEffect(() => {
-    if (!authLoading && isAuthenticated) goAfterAuth();
+    if (!authLoading && isAuthenticated && queryMode !== 'forgot') goAfterAuth();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, isAuthenticated, navigate]);
+  }, [authLoading, isAuthenticated, navigate, queryMode]);
 
   useEffect(() => {
     const queryEmail = searchParams.get('email');
@@ -193,12 +233,17 @@ export default function Login() {
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
+    setErrorMessage('');
+    setStatusMessage('');
     setLoading(true);
     try {
       await login(email.trim(), password);
       goAfterAuth();
     } catch (error: any) {
-      toast({ title: 'Kunde inte logga in', description: authError(error.message), variant: 'destructive' });
+      setErrorMessage(authError(error.message));
+      if (String(error.message).toLowerCase().includes('email not confirmed')) {
+        setVerificationEmail(email.trim().toLowerCase());
+      }
     } finally {
       setLoading(false);
     }
@@ -206,6 +251,8 @@ export default function Login() {
 
   const handleRegister = async (event: React.FormEvent) => {
     event.preventDefault();
+    setErrorMessage('');
+    setStatusMessage('');
     setLoading(true);
     try {
       const normalizedEmail = email.trim().toLowerCase();
@@ -229,7 +276,7 @@ export default function Login() {
         plausibleEvent('Signup Confirmation Required', { source });
       }
     } catch (error: any) {
-      toast({ title: 'Kunde inte skapa kontot', description: authError(error.message), variant: 'destructive' });
+      setErrorMessage(authError(error.message));
     } finally {
       setLoading(false);
     }
@@ -238,13 +285,15 @@ export default function Login() {
   const handleForgotPassword = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!email.trim()) return;
+    setErrorMessage('');
+    setStatusMessage('');
     setLoading(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${authWebOrigin()}/reset-password` });
       if (error) throw error;
-      toast({ title: 'Återställningslänken är skickad', description: 'Kontrollera även skräpposten om du inte ser mejlet.' });
+      setStatusMessage('Om e-postadressen är registrerad skickas en återställningslänk. Kontrollera även skräpposten.');
     } catch (error: any) {
-      toast({ title: 'Kunde inte skicka länken', description: authError(error.message), variant: 'destructive' });
+      setErrorMessage(authError(error.message));
     } finally {
       setLoading(false);
     }
@@ -252,6 +301,8 @@ export default function Login() {
 
   const resendConfirmation = async () => {
     if (!verificationEmail) return;
+    setErrorMessage('');
+    setStatusMessage('');
     setResending(true);
     try {
       const { error } = await supabase.auth.resend({
@@ -261,9 +312,9 @@ export default function Login() {
       });
       if (error) throw error;
       plausibleEvent('Signup Confirmation Resent', { source });
-      toast({ title: 'Ny länk skickad', description: 'Kontrollera inkorgen och skräpposten.' });
+      setStatusMessage('Ny bekräftelselänk skickad. Kontrollera inkorgen och skräpposten.');
     } catch (error: any) {
-      toast({ title: 'Kunde inte skicka en ny länk', description: authError(error.message), variant: 'destructive' });
+      setErrorMessage(authError(error.message));
     } finally {
       setResending(false);
     }
@@ -286,7 +337,8 @@ export default function Login() {
       <button
         type="button"
         onClick={() => setShowPassword(current => !current)}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+        className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground"
+        aria-pressed={showPassword}
         aria-label={showPassword ? 'Dölj lösenord' : 'Visa lösenord'}
       >
         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -297,7 +349,7 @@ export default function Login() {
   return (
     <PublicLayout>
     <div className="min-h-screen flex bg-background">
-      <Seo title="Skapa gratis konto | Odlingsdagboken" description="Skapa ett gratis konto och börja spara såkalender, odlingsplan, skördar och anteckningar." path="/login" noindex />
+      <Seo title={authMode === 'forgot' ? 'Återställ lösenord | Odlingsdagboken' : authMode === 'login' ? 'Logga in | Odlingsdagboken' : 'Skapa gratis konto | Odlingsdagboken'} description="Skapa ett gratis konto och börja spara såkalender, odlingsplan, skördar och anteckningar." path="/login" noindex />
 
       <aside className="hidden lg:flex lg:w-[48%] relative overflow-hidden">
         <img src={heroGarden} alt="Svensk köksträdgård med odlingsbäddar" className="absolute inset-0 w-full h-full object-cover" />
@@ -320,20 +372,25 @@ export default function Login() {
         </div>
       </aside>
 
-      <main className="flex-1 flex items-center justify-center p-5 sm:p-8 bg-gradient-to-br from-background via-background to-primary/5">
+      <section className="flex-1 flex items-center justify-center p-5 sm:p-8 bg-gradient-to-br from-background via-background to-primary/5">
         <div className="w-full max-w-md">
           <Link to="/" className="flex items-center gap-3 mb-7 hover:opacity-80 transition-opacity"><div className="w-11 h-11 rounded-2xl bg-primary/10 flex items-center justify-center"><Sprout className="h-5 w-5 text-primary" /></div><div><h1 className="font-serif text-xl text-foreground">Odlingsdagboken</h1><p className="text-xs text-muted-foreground">Din personliga odlingsassistent</p></div></Link>
 
           <div className="rounded-3xl border border-border bg-card/95 shadow-xl p-5 sm:p-7">
+            {errorMessage && <p role="alert" className="mb-4 rounded-lg border border-destructive/40 p-3 text-sm">{errorMessage}</p>}
+            {statusMessage && <p role="status" className="mb-4 rounded-lg border p-3 text-sm">{statusMessage}</p>}
             {authMode === 'login' && (
               <form onSubmit={handleLogin} className="space-y-5">
                 <div><h2 className="font-serif text-3xl mb-2">Välkommen tillbaka</h2><p className="text-sm text-muted-foreground">Fortsätt bygga din odlingshistorik.</p></div>
                 {!isNativeApp() && <>{renderGoogleButton()}{renderAppleButton()}<AuthDivider label="eller med e-post" /></>}
                 <div className="space-y-4">
                   <div><Label htmlFor="email">E-post</Label><div className="relative mt-1.5"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="pl-10 h-11" required /></div></div>
-                  <div><p className="text-sm text-muted-foreground mb-4">Inget betalkort krävs för att skapa konto.</p><Label htmlFor="password">Lösenord</Label>{renderPasswordField('password', 'current-password')}</div>
+                  <div><Label htmlFor="password">Lösenord</Label>{renderPasswordField('password', 'current-password')}</div>
                 </div>
                 <Button type="submit" className="w-full h-12" disabled={loading}>{loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Logga in <ArrowRight className="ml-2 h-4 w-4" /></Button>
+                {verificationEmail && verificationEmail === email.trim().toLowerCase() && (
+                  <Button type="button" variant="outline" className="min-h-11 w-full" disabled={resending} onClick={resendConfirmation}>Skicka en ny bekräftelselänk</Button>
+                )}
                 <div className="flex justify-between text-sm"><button type="button" className="text-primary hover:underline" onClick={() => setAuthMode('forgot')}>Glömt lösenord?</button><button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => setAuthMode('register')}>Skapa konto</button></div>
               </form>
             )}
@@ -358,7 +415,7 @@ export default function Login() {
             {authMode === 'forgot' && (
               <form onSubmit={handleForgotPassword} className="space-y-5">
                 <div><h2 className="font-serif text-3xl mb-2">Återställ lösenord</h2><p className="text-sm text-muted-foreground">Vi skickar en säker länk till din e-post.</p></div>
-                <div><Label htmlFor="forgot-email">E-post</Label><div className="relative mt-1.5"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input id="forgot-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="pl-10 h-11" required /></div></div>
+                <div><Label htmlFor="forgot-email">E-post</Label><div className="relative mt-1.5"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input id="forgot-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="pl-10 h-11" required /></div></div>
                 <Button type="submit" className="w-full h-12" disabled={loading}>{loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Skicka återställningslänk</Button>
                 <button type="button" className="text-sm text-muted-foreground hover:text-foreground" onClick={() => setAuthMode('login')}>← Tillbaka</button>
               </form>
@@ -380,7 +437,7 @@ export default function Login() {
             )}
           </div>
         </div>
-      </main>
+      </section>
     </div>
     </PublicLayout>
   );
