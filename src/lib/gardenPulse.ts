@@ -1,3 +1,4 @@
+import { reminderDestination } from '@/lib/diaryFollowUp';
 /**
  * Garden Pulse — groups existing gardenToday actions into
  * IDAG / DEN HÄR VECKAN / SAKER SOM ÄR SENA.
@@ -32,6 +33,7 @@ export interface PulseItem {
   groPrompt: string;
   reminderType: GardenAction['reminderType'];
   sourceReminderId?: string;
+  diaryEventId?: string;
   sourceSowingId?: string;
   sourceBedId?: string;
   why: PulseWhy;
@@ -75,6 +77,7 @@ function actionToItem(action: GardenAction, bucket: PulseBucket): PulseItem {
     groPrompt: action.groPrompt,
     reminderType: action.reminderType,
     sourceReminderId: action.sourceReminderId,
+    diaryEventId: action.diaryEventId,
     sourceSowingId: action.sourceSowingId,
     sourceBedId: action.sourceBedId,
     why: action.why || 'inference',
@@ -93,8 +96,7 @@ function upcomingWeekActions(reminders: GardenReminder[], today: string): Garden
         description: inDays === 1 ? 'Planerad till imorgon.' : `Planerad om ${inDays} dagar.`,
         priority: 'soon' as const,
         kind: 'reminder' as const,
-        actionPath: '/app/reminders',
-        actionLabel: 'Öppna påminnelser',
+        ...reminderDestination(reminder),
         groPrompt: `Hjälp mig förbereda uppgiften "${reminder.title}" som är planerad ${reminder.date}.`,
         reminderType: reminder.type,
         sourceReminderId: reminder.id,
@@ -177,7 +179,8 @@ export function buildGardenPulse(input: GardenPulseInput): GardenPulseResult {
 }
 
 /** A sowing reference does not make a task a harvest. */
-export function getPulseLogTarget(item: Pick<PulseItem, 'kind' | 'sourceSowingId' | 'sourceBedId' | 'actionPath'>, sowings: { id: string; variety: string; bed_id?: string | null }[]) {
+export function getPulseLogTarget(item: Pick<PulseItem, 'kind' | 'sourceSowingId' | 'sourceBedId' | 'actionPath' | 'diaryEventId'>, sowings: { id: string; variety: string; bed_id?: string | null }[]) {
+  if (item.diaryEventId) return { path: '/app/timeline', state: { openEditor: true } };
   if (item.kind !== 'harvest') return { path: item.actionPath, state: undefined };
   const sowing = sowings.find(candidate => candidate.id === item.sourceSowingId);
   return {

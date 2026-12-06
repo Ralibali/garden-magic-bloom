@@ -20,16 +20,23 @@ export interface SeedPlan {
   transplant_date: string | null;
   notes: string;
 }
-// New RPCs are kept typed here until generated Supabase types catch up.
-const rpc = supabase.rpc as unknown as (
-  name: string,
-  args: Record<string, unknown>,
-) => Promise<{ data: unknown; error: { message: string } | null }>;
 export async function seedRpc<T>(
   name: string,
   args: Record<string, unknown>,
+  accountId?: string,
 ): Promise<T> {
-  const { data, error } = await rpc(name, args);
+  // Generated Supabase types predate these RPCs.
+  const request = supabase.rpc(name as never, args as never);
+  if (accountId) {
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error || !session || session.user.id !== accountId) {
+      throw new Error('Kontot har ändrats. Öppna uppgiften igen.');
+    }
+    // Bind this write to the account where the user opened the editor,
+    // including a session change between this check and the HTTP request.
+    request.setHeader('Authorization', 'Bearer ' + session.access_token);
+  }
+  const { data, error } = await request;
   if (error) throw new Error(error.message);
   return data as T;
 }

@@ -1,11 +1,11 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DiaryEvent } from '@/lib/diary';
-const mocks = vi.hoisted(() => ({ getDiary: vi.fn(), saveDiaryNote: vi.fn(), deleteDiaryNote: vi.fn(), toast: vi.fn(), getSeasonSummaries: vi.fn(), upsertSeasonSummary: vi.fn() }));
-vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'gardener' } }) }));
+const mocks = vi.hoisted(() => ({ accountId: 'gardener', getDiary: vi.fn(), saveDiaryNote: vi.fn(), deleteDiaryNote: vi.fn(), toast: vi.fn(), getSeasonSummaries: vi.fn(), upsertSeasonSummary: vi.fn() }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: mocks.accountId } }) }));
 vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/lib/diaryApi', () => ({ ...mocks, getDiaryPhotoUrl: vi.fn() }));
 vi.mock('@/lib/api', () => ({ api: { getSeasonSummaries: mocks.getSeasonSummaries, upsertSeasonSummary: mocks.upsertSeasonSummary } }));
@@ -16,7 +16,7 @@ function show(ui: React.ReactElement, state?: Record<string, unknown>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[{ pathname: "/app/timeline", state }]}>{ui}</MemoryRouter></QueryClientProvider>);
 }
-beforeEach(() => { vi.clearAllMocks(); mocks.getDiary.mockResolvedValue([event]); mocks.saveDiaryNote.mockResolvedValue({ id: 'saved' }); });
+beforeEach(() => { sessionStorage.clear(); mocks.accountId = 'gardener'; vi.clearAllMocks(); mocks.getDiary.mockResolvedValue([event]); mocks.saveDiaryNote.mockResolvedValue({ id: 'saved' }); });
 afterEach(cleanup);
 
 describe('diary interactions', () => {
@@ -26,6 +26,110 @@ describe('diary interactions', () => {
     fireEvent.change(screen.getByLabelText('Vad hände i odlingen?'), { target: { value: 'Första röda tomaten.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Spara i dagboken' }));
     await waitFor(() => expect(mocks.saveDiaryNote).toHaveBeenCalledWith(expect.objectContaining({ note: 'Första röda tomaten.' })));
+  });
+
+  it('starts a task note with an editable title and preserves an existing draft on the next shortcut', async () => {
+    const page = show(<Timeline />, { openEditor: true, taskTitle: '  Vattna   tomaterna  ' });
+    const text = await screen.findByLabelText('Vad hände i odlingen?');
+    expect(text).toHaveValue('Vattna tomaterna\n');
+    expect(sessionStorage.length).toBe(0);
+    fireEvent.change(text, { target: { value: 'Jorden var fortfarande fuktig.' } });
+    page.unmount();
+
+    show(<Timeline />, { openEditor: true, taskTitle: 'Plantera om gurkan' });
+    expect(await screen.findByLabelText('Vad hände i odlingen?')).toHaveValue('Jorden var fortfarande fuktig.');
+    expect(mocks.saveDiaryNote).not.toHaveBeenCalled();
+  });
+
+  it('resumes a draft from the dashboard after leaving, only for the account that wrote it', async () => {
+    const original = show(<Timeline />, { openEditor: true });
+    const text = await screen.findByLabelText('Vad hände i odlingen?');
+    fireEvent.change(text, { target: { value: 'Jorden var torr under ytan.' } });
+    fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '2024-04-19' } });
+    original.unmount();
+
+    mocks.accountId = 'other';
+    const other = show(<Timeline />, { openEditor: true });
+    expect(await screen.findByLabelText('Vad hände i odlingen?')).toHaveValue('');
+    other.unmount();
+
+    mocks.accountId = 'gardener';
+    show(<Timeline />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Fortsätt med utkast' }));
+    expect(await screen.findByLabelText('Vad hände i odlingen?')).toHaveValue('Jorden var torr under ytan.');
+    expect(screen.getByLabelText('Datum')).toHaveValue('2024-04-19');
+    fireEvent.click(screen.getByRole('button', { name: 'Fortsätt senare' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fortsätt med utkast' }));
+    expect(screen.getByLabelText('Vad hände i odlingen?')).toHaveValue('Jorden var torr under ytan.');
+    expect(mocks.saveDiaryNote).not.toHaveBeenCalled();
+  });
+
+  it('removes an explicitly discarded draft', async () => {
+    const page = show(<Timeline />, { openEditor: true });
+    const text = await screen.findByLabelText('Vad hände i odlingen?');
+    fireEvent.change(text, { target: { value: 'Tillfällig anteckning' } });
+    fireEvent.keyDown(text, { key: 'Escape' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Kasta ändringar' }));
+    page.unmount();
+    show(<Timeline />, { openEditor: true });
+    expect(await screen.findByLabelText('Vad hände i odlingen?')).toHaveValue('');
+  });
+
+  it('reveals the saved backdated note beyond the first page and clears its draft', async () => {
+    const recent = Array.from({ length: 32 }, (_, i) => ({ ...event, id: `sowing-${i}` }));
+    const saved = { ...event, kind: 'note', id: 'note-saved', sourceId: 'saved', date: '2024-03-14', body: 'Första bladparet.' };
+    mocks.getDiary.mockResolvedValueOnce(recent).mockResolvedValue([...recent, saved]);
+    const page = show(<Timeline />, { openEditor: true });
+    fireEvent.change(await screen.findByLabelText('Vad hände i odlingen?'), { target: { value: saved.body } });
+    fireEvent.change(screen.getByLabelText('Datum'), { target: { value: saved.date } });
+    fireEvent.click(screen.getByRole('button', { name: 'Spara i dagboken' }));
+    const article = (await screen.findByText(saved.body, { selector: 'article p' })).closest('article');
+    await waitFor(() => expect(article).toHaveFocus());
+    expect(mocks.saveDiaryNote).toHaveBeenCalledWith({ accountId: 'gardener', clientId: expect.any(String), date: saved.date, note: saved.body });
+    page.unmount();
+    show(<Timeline />, { openEditor: true });
+    expect(await screen.findByLabelText('Vad hände i odlingen?')).toHaveValue('');
+  });
+
+  it.each([
+    { entry: event, expected: 'Tomat' },
+    { entry: { ...event, id: 'note-1', kind: 'note', subject: '', body: '\nTomaterna behöver tjuvas.\nFölj upp framåt kvällen.' }, expected: 'Tomaterna behöver tjuvas.' },
+  ])('opens an account-bound follow-up for $entry.id', async ({ entry, expected }) => {
+    mocks.getDiary.mockResolvedValue([entry]);
+    function ReminderState() {
+      const { state } = useLocation();
+      return <output>{state?.sourceAccountId} · {state?.followUp?.eventId} · {state?.followUp?.title}</output>;
+    }
+    show(<Routes><Route path="/app/timeline" element={<Timeline />} /><Route path="/app/reminders" element={<ReminderState />} /></Routes>);
+    fireEvent.click(await screen.findByRole('link', { name: 'Följ upp' }));
+    expect(await screen.findByText(`gardener · ${entry.id} · ${expected}`)).toBeInTheDocument();
+  });
+
+  it('shows the remaining history when an old reminder points to a deleted entry', async () => {
+    show(<Timeline />, { eventId: 'note-deleted', subjectId: 'plant:deleted' });
+    expect(await screen.findByText(/Händelsen finns inte längre/)).toBeInTheDocument();
+    expect(screen.getByText('Sådde Tomat')).toBeInTheDocument();
+  });
+
+  it('does not apply an entry link from a different signed-in account', async () => {
+    show(<Timeline />, { eventId: event.id, sourceAccountId: 'previous-account' });
+    expect(await screen.findByText(/länken hör till ett annat konto/)).toBeInTheDocument();
+    expect((await screen.findByText('Sådde Tomat')).closest('article')).not.toHaveFocus();
+  });
+
+  it('reuses the original draft id after a lost save confirmation and a page reload', async () => {
+    mocks.saveDiaryNote.mockRejectedValueOnce(new Error('Förlorat svar')).mockResolvedValueOnce({ id: 'saved' });
+    const first = show(<Timeline />, { openEditor: true, taskTitle: 'Täck jorden' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Spara i dagboken' }));
+    await screen.findByText(/Anteckningen kunde inte sparas/);
+    first.unmount();
+    show(<Timeline />, { openEditor: true });
+    expect(await screen.findByLabelText('Vad hände i odlingen?')).toHaveValue('Täck jorden\n');
+    fireEvent.click(screen.getByRole('button', { name: 'Spara i dagboken' }));
+    await waitFor(() => expect(mocks.saveDiaryNote).toHaveBeenCalledTimes(2));
+    const [original, retried] = mocks.saveDiaryNote.mock.calls;
+    expect(original[0].clientId).toMatch(/^[a-f0-9-]{36}$/);
+    expect(retried[0].clientId).toBe(original[0].clientId);
   });
 
   it('keeps filters available when a selected type is empty', async () => {

@@ -126,7 +126,10 @@ export async function submitFeedback(feedbackData: any) {
 // ==================== REMINDER SETTINGS ====================
 
 export async function getReminderSettings() {
-  const userId = await getUserId();
+  return getReminderSettingsForAccount(await getUserId());
+}
+
+export async function getReminderSettingsForAccount(userId: string) {
   const { data, error } = await supabase.from('reminder_settings').select('*').eq('user_id', userId).single();
   if (error && error.code === 'PGRST116') {
     const { data: newData, error: insertError } = await supabase
@@ -141,8 +144,8 @@ export async function getReminderSettings() {
   return data;
 }
 
-export async function updateReminderSettings(settings: any, expectedSettings?: unknown) {
-  const userId = await getUserId();
+export async function updateReminderSettings(settings: any, expectedSettings?: unknown, accountId?: string) {
+  const userId = accountId ?? await getUserId();
   let query = supabase.from('reminder_settings').update(settings).eq('user_id', userId);
   if (expectedSettings !== undefined) query = query.eq('settings', JSON.stringify(expectedSettings));
   const { data, error } = await query.select().maybeSingle();
@@ -341,6 +344,7 @@ export const api = {
   deleteHarvest,
   submitFeedback,
   getReminderSettings,
+  getReminderSettingsForAccount,
   updateReminderSettings,
   getSeasonSummaries,
   upsertSeasonSummary,
