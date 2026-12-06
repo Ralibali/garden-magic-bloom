@@ -5,6 +5,7 @@ import { subscriptionLabel, subscriptionDescription } from '@/lib/subscriptionSt
 import { downloadAccountData } from '@/lib/accountExport';
 import { hasAiConsent, setAiConsent } from '@/lib/aiConsent';
 import { isNativeApp } from '@/lib/native';
+import NativeStartSetting from '@/components/NativeStartSetting';
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -163,6 +164,7 @@ const SettingsPage = () => {
       <Card><CardHeader><CardTitle>AI och dina uppgifter</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">{aiAllowed ? 'Du har valt att dela odlingsuppgifter och valda bilder med Gemini via Lovable när du använder AI.' : 'Du har inte godkänt AI-delning på den här enheten.'}</p>{aiAllowed && <Button variant="outline" onClick={() => { if (user?.id) { setAiConsent(user.id, false); setAiAllowed(false); } }}>Återkalla AI-samtycke</Button>}</CardContent></Card>
       <h1 className="text-2xl font-bold flex items-center gap-2"><SettingsIcon className="h-6 w-6" /> Inställningar</h1>
 
+      {isNativeApp() && user?.id && <NativeStartSetting key={user.id} accountId={user.id} />}
       <Card>
         <CardHeader><CardTitle>Profil</CardTitle></CardHeader>
         <CardContent className="space-y-4">

@@ -5,8 +5,8 @@ Mobilappen använder Capacitor 8 med den befintliga React-appen som paketerade f
 ## Identitet och releasestatus
 
 - Visningsnamn: **Odlingsdagboken**.
-- Föreslaget Bundle ID / applicationId: **com.odlingsdagboken.app**. Bekräfta att det matchar eventuell befintlig butiksapp innan identifieraren registreras eller en release signeras.
-- Appversion: **1.0**, iOS build **2** för nästa uppladdning. Höj buildnummer inför varje ny butiksuppladdning.
+- Android använder **com.odlingsdagboken.app**, samma paket som aurora media AB:s [befintliga Google Play-app](https://play.google.com/store/apps/details?id=com.odlingsdagboken.app).
+- Androids uppdateringskandidat har versionsnamnet **1.1.0** och versionskoden **20261206**. Föregående kod i repot var 1. Kontrollera även högsta uppladdade kod i Play Consoles App Bundle Explorer före uppladdning. iOS har version **1.0**, build **2**.
 - Minsta OS: iOS 15 / Android 7 (API 24). Android compile/target SDK 36.
 - Distributionsmodell: gratis följeapp. Native har inga köp, Stripe-kassor, portal- eller uppgraderingslänkar. Befintliga kontorättigheter respekteras.
 - Ingen automatisk publicering ingår i dessa byggkommandon. Ett lyckat osignerat bygge är inte en uppladdad, granskad eller publicerad app.
@@ -73,6 +73,21 @@ cd android
 ```
 
 `app-debug.apk` är en testapp. En `.aab` utan konfigurerad upload key är **osignerad** och kan inte publiceras. Lägg aldrig keystore, lösenord, Apple-certifikat eller profiler i Git. Använd Android Studios signeringsdialog eller skyddade bygghemligheter. iOS signeras genom rätt Apple-team i Xcode/Organizer.
+
+### Google Play 1.1.0
+
+Android-jobbet i **Native app verification** sparar `bundle/release/app-release.aab` i artefakten `android-test-builds`. Välj körningen för ändringen som ska släppas. Den färdigbyggda filen kan signeras lokalt med appens befintliga uppladdningsnyckel utan ombyggnad. `jarsigner` frågar efter lösenordet i terminalen.
+
+```sh
+jarsigner -keystore "$UPLOAD_KEYSTORE" -signedjar odlingsdagboken-1.1.0.aab \
+  bundle/release/app-release.aab "$UPLOAD_KEY_ALIAS"
+jarsigner -verify -verbose -certs odlingsdagboken-1.1.0.aab
+keytool -printcert -jarfile odlingsdagboken-1.1.0.aab
+```
+
+Jämför certifikatets SHA-256 med **Upload key certificate** i Play Console, öppna Odlingsdagbokens befintliga produktionsspår och ladda upp den signerade filen där. Den svenska versionsnyheten för den här uppdateringen är:
+
+> Se vad som behöver göras i din odling och skriv en anteckning direkt från uppgiften. Välj när du vill följa upp en dagbokshändelse och öppna den igen från påminnelsen. Du kan också välja att starta appen i din inloggade översikt. Fältdagboken finns kvar för dagar utan internet.
 
 Inför iOS Release/TestFlight/App Store: kör `npm run build:native` och `npx cap sync ios` på nytt. Det sätter APNs till production; Xcode stoppar ett Releasebygge med sandbox-paket. För Androids riktiga push krävs korrekt `android/app/google-services.json` och FCM-serverkonfiguration. CI använder inga riktiga pushnycklar och kan inte verifiera leverans.
 

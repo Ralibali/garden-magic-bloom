@@ -4,6 +4,7 @@ import { gardenExpansionEnabled } from '@/lib/gardenFeatures';
 import ConnectAccount from '@/pages/ConnectAccount';
 import { isNativeApp } from './lib/native';
 import NativeShell from './components/NativeShell';
+import NativeStart from './components/NativeStart';
 import AiConsentGate from './components/AiConsentGate';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -190,7 +191,7 @@ const AppRoutes = () => (
     <ErrorBoundary>
       <Suspense fallback={<LoadingFallback />}>
         <Routes>
-          <Route path="/" element={isNativeApp() ? <FieldJournal /> : <GrowthHome />} />
+          <Route path="/" element={isNativeApp() ? <NativeStart loadingScreen={<LoadingFallback />} /> : <GrowthHome />} />
           <Route path="/faltdagbok" element={<FieldJournal />} />
           <Route path="/radera-konto" element={<DeleteAccountInfo />} />
           <Route path="/login" element={<Login />} />

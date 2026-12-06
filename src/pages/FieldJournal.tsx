@@ -144,7 +144,7 @@ export default function FieldJournalPage() {
   return <main id="main-content" className="field-journal min-h-screen bg-background pb-12">
     <header className="px-5 py-4 flex items-center justify-between border-b border-border/50 bg-card">
       <Link to="/faltdagbok" className="flex items-center gap-2 font-serif text-lg"><Sprout className="h-6 w-6 text-primary" /> Odlingsdagboken</Link>
-      <Link to="/app/odlingar" className="text-sm font-medium text-primary flex items-center gap-1">Mitt konto <ChevronRight className="h-4 w-4" /></Link>
+      <Link to="/app" className="text-sm font-medium text-primary flex items-center gap-1">Min översikt <ChevronRight className="h-4 w-4" /></Link>
     </header>
     <div className="max-w-4xl mx-auto px-5 pt-6 space-y-6">
       <div className="relative overflow-hidden rounded-[1.75rem] min-h-52 bg-[#234b36] text-white p-6 sm:p-8">
