@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Bot, CalendarDays, Check, ChevronRight, Clock3, Leaf, MoreHorizontal, PencilLine, SunMedium, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { api } from '@/lib/api';
 import { toast } from '@/hooks/use-toast';
+import { ToastAction } from '@/components/ui/toast';
 import { recordProductActivity } from '@/lib/analytics';
 import {
   addDaysToDateKey,
@@ -25,6 +26,7 @@ const WHY_LABEL: Record<PulseWhy, string> = {
 };
 
 interface GardenPulseProps {
+  accountId?: string;
   weather?: any;
   rainData?: { dryDays: number; totalPrecipitation: number } | null;
   climateZone: number;
@@ -62,6 +64,7 @@ function toAction(item: PulseItem): GardenAction {
 }
 
 function PulseRow({
+  accountId,
   item,
   onComplete,
   onSnooze,
@@ -71,6 +74,7 @@ function PulseRow({
   pending,
   compact = false,
 }: {
+  accountId?: string;
   item: PulseItem;
   onComplete: (item: PulseItem) => void;
   onSnooze: (item: PulseItem) => void;
@@ -81,18 +85,35 @@ function PulseRow({
   compact?: boolean;
 }) {
   const navigate = useNavigate();
-  if (compact) return <article className="garden-pulse-row border-b border-border/60 py-4 last:border-0">
-    <div className="flex items-start gap-3"><div className="min-w-0 flex-1"><h3 className="font-sans text-sm font-semibold leading-relaxed">{item.title}</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{item.description}</p></div>
-      <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={`Fler val för ${item.title}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
-        <DropdownMenuItem disabled={pending} onSelect={() => onSnooze(item)}><Clock3 className="mr-2 h-4 w-4" />Flytta till imorgon</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onLog(item)}><PencilLine className="mr-2 h-4 w-4" />Logga en händelse</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => onAskGro(item)}><Bot className="mr-2 h-4 w-4" />Fråga Gro</DropdownMenuItem>
-        <DropdownMenuItem disabled={pending} onSelect={() => onDismiss(item)}><X className="mr-2 h-4 w-4" />Inte relevant</DropdownMenuItem>
-      </DropdownMenuContent></DropdownMenu>
-    </div>
-    <div className="mt-3 flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" className="rounded-full" disabled={pending} onClick={() => onComplete(item)} aria-label={`Markera klar: ${item.title}`}><Check className="mr-1 h-3.5 w-3.5" />Klar</Button><Button size="sm" variant="ghost" className="h-auto min-h-9 whitespace-normal text-left" onClick={() => navigate(item.actionPath)}>{item.actionLabel}<ChevronRight className="ml-1 h-3.5 w-3.5 shrink-0" /></Button></div>
-    <p className="mt-2 text-xs text-muted-foreground">{WHY_LABEL[item.why]}</p>
-  </article>;
+  const openAction = () => navigate(item.actionPath, item.diaryEventId ? { state: { eventId: item.diaryEventId, sourceAccountId: accountId } } : undefined);
+  if (compact) return (
+    <article className="garden-pulse-row">
+      <Button variant="outline" size="icon" className="garden-pulse-complete" disabled={pending}
+        onClick={() => onComplete(item)} aria-label={`Markera klar: ${item.title}`} title="Markera klar">
+        <Check aria-hidden="true" />
+      </Button>
+      <div className="min-w-0 flex-1">
+        <h3 className="break-words font-sans text-sm font-semibold leading-relaxed">{item.title}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{item.description}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{WHY_LABEL[item.why]}</p>
+        <div className="garden-pulse-links">
+          <button type="button" onClick={openAction}>{item.actionLabel} <ChevronRight aria-hidden="true" /></button>
+          <Link to="/app/timeline" state={{ openEditor: true, taskTitle: item.title, sourceAccountId: accountId }}>
+            <PencilLine aria-hidden="true" /> Anteckna i dagboken
+          </Link>
+        </div>
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label={`Fler val för ${item.title}`}><MoreHorizontal aria-hidden="true" className="h-4 w-4" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem disabled={pending} onSelect={() => onSnooze(item)}><Clock3 className="mr-2 h-4 w-4" />{item.bucket === 'week' && item.sourceReminderId ? 'Skjut upp en dag' : 'Flytta till imorgon'}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onLog(item)}><PencilLine className="mr-2 h-4 w-4" />Logga en händelse</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onAskGro(item)}><Bot className="mr-2 h-4 w-4" />Fråga Gro</DropdownMenuItem>
+          <DropdownMenuItem disabled={pending} onSelect={() => onDismiss(item)}><X className="mr-2 h-4 w-4" />Inte relevant</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </article>
+  );
   return (
     <article className="rounded-2xl border border-border/65 bg-card/80 p-3.5">
       <div className="flex items-start justify-between gap-3">
@@ -106,10 +127,10 @@ function PulseRow({
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <Button size="sm" onClick={() => onComplete(item)} disabled={pending}><Check className="h-3.5 w-3.5" /> Klar</Button>
         <Button size="sm" variant="ghost" onClick={() => onLog(item)}><PencilLine className="h-3.5 w-3.5" /> Logga</Button>
-        <Button size="sm" variant="ghost" onClick={() => onSnooze(item)} disabled={pending}><Clock3 className="h-3.5 w-3.5" /> Imorgon</Button>
+        <Button size="sm" variant="ghost" onClick={() => onSnooze(item)} disabled={pending}><Clock3 className="h-3.5 w-3.5" />{item.bucket === 'week' && item.sourceReminderId ? 'Skjut upp en dag' : 'Imorgon'}</Button>
         <Button size="sm" variant="ghost" onClick={() => onDismiss(item)} disabled={pending}><X className="h-3.5 w-3.5" /> Inte relevant</Button>
         <Button size="sm" variant="ghost" onClick={() => onAskGro(item)}><Bot className="h-3.5 w-3.5" /> Fråga Gro</Button>
-        <Button size="sm" variant="ghost" className="ml-auto" onClick={() => navigate(item.actionPath)}>
+        <Button size="sm" variant="ghost" className="ml-auto" onClick={openAction}>
           {item.actionLabel} <ChevronRight className="h-3.5 w-3.5" />
         </Button>
       </div>
@@ -118,6 +139,7 @@ function PulseRow({
 }
 
 export default function GardenPulse({
+  accountId,
   weather,
   rainData,
   climateZone,
@@ -154,7 +176,7 @@ export default function GardenPulse({
   );
 
   const saveMutation = useMutation({
-    mutationFn: (nextSettings: any) => api.updateReminderSettings({ settings: { ...settings, ...nextSettings } }, settings),
+    mutationFn: (nextSettings: any) => api.updateReminderSettings({ settings: { ...settings, ...nextSettings } }, settings, accountId),
     onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['reminder-settings'] }), queryClient.invalidateQueries({ queryKey: ['cultivations'] })]); },
     onError: (error: any) => toast({ title: 'Kunde inte spara ändringen', description: error?.message || 'Försök igen.', variant: 'destructive' }),
   });
@@ -166,18 +188,30 @@ export default function GardenPulse({
     const nextReminders = action.sourceReminderId
       ? reminders.map((reminder) => reminder.id === action.sourceReminderId ? { ...reminder, done: true, completed_at: now } : reminder)
       : reminders;
-    saveMutation.mutate({ smart_action_state: nextState, reminders: nextReminders }, { onSuccess: () => {
+    const updated = action.sourceReminderId ? { reminders: nextReminders } : { smart_action_state: nextState };
+    saveMutation.mutate(updated, { onSuccess: () => {
       void recordProductActivity('smart_action_completed', { action_id: action.id, kind: action.kind });
-      toast({ title: 'Klart', description: action.title });
+      toast({
+        title: 'Uppgiften är klar',
+        description: action.title,
+        action: <ToastAction altText="Skriv en anteckning om uppgiften"
+          onClick={() => navigate('/app/timeline', { state: { openEditor: true, taskTitle: action.title, sourceAccountId: accountId } })}>Anteckna</ToastAction>,
+      });
     } });
   };
 
   const snoozeItem = (item: PulseItem) => {
     const action = toAction(item);
-    const nextState = { ...actionState, [action.id]: { ...actionState[action.id], snoozedUntil: addDaysToDateKey(localDateKey(), 1) } };
-    saveMutation.mutate({ smart_action_state: nextState }, { onSuccess: () => {
-      void recordProductActivity('smart_action_snoozed', { action_id: action.id, kind: action.kind });
-      toast({ title: 'Flyttad till imorgon', description: action.title });
+    const today = localDateKey();
+    const reminder = reminders.find(saved => saved.id === item.sourceReminderId);
+    const nextDate = addDaysToDateKey(reminder && reminder.date > today ? reminder.date : today, 1);
+    const nextState = { ...actionState, [action.id]: { ...actionState[action.id], snoozedUntil: nextDate } };
+    const updated = reminder
+      ? { reminders: reminders.map(saved => saved.id === reminder.id ? { ...saved, date: nextDate } : saved) }
+      : { smart_action_state: nextState };
+    saveMutation.mutate(updated, { onSuccess: () => {
+      void recordProductActivity('smart_action_snoozed', { action_id: item.id, kind: item.kind });
+      toast({ title: 'Uppgiften har flyttats', description: new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'long' }).format(new Date(nextDate + 'T12:00:00')) });
     } });
   };
 
@@ -189,7 +223,10 @@ export default function GardenPulse({
   const logItem = (item: PulseItem) => {
     void recordProductActivity('smart_action_log', { action_id: item.id, kind: item.kind });
     const target = getPulseLogTarget(item, sowings);
-    navigate(target.path, { state: target.state });
+    const state = target.path === '/app/timeline' && target.state?.openEditor
+      ? { ...target.state, taskTitle: item.title, sourceAccountId: accountId }
+      : target.state;
+    navigate(target.path, { state });
   };
 
   const dismissItem = (item: PulseItem) => {
@@ -207,7 +244,7 @@ export default function GardenPulse({
       {isLoading ? <p className="py-5 text-sm text-muted-foreground">Hämtar dagens uppgifter…</p>
         : isError ? <div role="alert" className="py-5"><p className="text-sm">Dagens lista kunde inte hämtas.</p><Button variant="link" className="mt-2 h-auto p-0" onClick={() => { void queryClient.invalidateQueries({ queryKey: ['cultivations'] }); void queryClient.invalidateQueries({ queryKey: ['reminder-settings'] }); }}>Försök igen</Button></div>
         : !all.length ? <div className="py-5"><Check className="mb-3 h-5 w-5 text-primary" /><h3 className="text-xl">En lugn stund.</h3><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Inga uppgifter i din lista just nu. Titta till det som växer eller spara ett ögonblick i dagboken.</p></div>
-        : <><p className="border-b border-border/60 py-3 text-xs text-muted-foreground">{all.length} {all.length === 1 ? 'uppgift' : 'uppgifter'} · idag och kommande veckan</p>{visible.map(item => <div key={item.id}><p className="pt-4 text-xs font-medium text-muted-foreground">{item.bucket === 'late' ? 'Att följa upp' : item.bucket === 'today' ? 'Idag' : 'Den här veckan'}</p><PulseRow item={item} onComplete={completeItem} onSnooze={snoozeItem} onAskGro={askGro} onLog={logItem} onDismiss={dismissItem} pending={saveMutation.isPending} compact /></div>)}{all.length > 3 && <Button variant="ghost" className="my-3 w-full" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>{expanded ? 'Visa färre' : `Visa alla ${all.length} uppgifter`}</Button>}</>}
+        : <><p className="border-b border-border/60 py-3 text-xs text-muted-foreground">{all.length} {all.length === 1 ? 'uppgift' : 'uppgifter'} · idag och kommande veckan</p>{visible.map(item => <div key={item.id}><p className="pt-4 text-xs font-medium text-muted-foreground">{item.bucket === 'late' ? 'Att följa upp' : item.bucket === 'today' ? 'Idag' : 'Den här veckan'}</p><PulseRow accountId={accountId} item={item} onComplete={completeItem} onSnooze={snoozeItem} onAskGro={askGro} onLog={logItem} onDismiss={dismissItem} pending={saveMutation.isPending} compact /></div>)}{all.length > 3 && <Button variant="ghost" className="my-3 w-full" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>{expanded ? 'Visa färre' : `Visa alla ${all.length} uppgifter`}</Button>}</>}
     </section>;
   }
 
@@ -285,6 +322,7 @@ export default function GardenPulse({
                 {(expanded ? items : items.slice(0, 4)).map((item) => (
                   <PulseRow
                     key={item.id}
+                    accountId={accountId}
                     item={item}
                     onComplete={completeItem}
                     onSnooze={snoozeItem}

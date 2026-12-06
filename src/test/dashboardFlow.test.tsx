@@ -1,24 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-const mocks = vi.hoisted(() => ({ garden: vi.fn(), diary: vi.fn(), profile: vi.fn() }));
+const mocks = vi.hoisted(() => ({ garden: vi.fn(), diary: vi.fn(), profile: vi.fn(), reminders: vi.fn() }));
 vi.mock('@/lib/analytics', () => ({ recordProductActivity: vi.fn() }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'gardener' } }) }));
 vi.mock('@/lib/cultivationApi', () => ({ getCultivationData: mocks.garden }));
 vi.mock('@/lib/diaryApi', () => ({ getDiary: mocks.diary, getDiaryPhotoUrl: vi.fn() }));
-vi.mock('@/lib/api', () => ({ api: { getProfile: mocks.profile, getReminderSettings: vi.fn().mockResolvedValue({ settings: {} }), getRainHistory: vi.fn().mockResolvedValue(null) } }));
+vi.mock('@/lib/api', () => ({ api: { getProfile: mocks.profile, getReminderSettingsForAccount: mocks.reminders, getRainHistory: vi.fn().mockResolvedValue(null) } }));
 vi.mock('@/lib/gardenWeather', () => ({ getGardenForecast: vi.fn().mockResolvedValue(null), weatherDescription: () => '' }));
 vi.mock('@/components/SeasonWrapDialog', () => ({ default: () => null }));
 vi.mock('@/components/OnboardingFlow', () => ({ default: () => <div>Introduktion</div> }));
 import Dashboard from '@/pages/Dashboard';
+import { localDateKey } from '@/lib/gardenToday';
 const empty = { beds: [], sowings: [], plants: [], care: [], waterings: [], photos: [], harvests: [], pests: [], reminders: [] };
 function Destination() { const location = useLocation(); return <pre data-testid="destination">{JSON.stringify({ path: location.pathname, state: location.state })}</pre>; }
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/app']}><Routes><Route path="/app" element={<Dashboard />} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter></QueryClientProvider>);
 }
-beforeEach(() => { vi.clearAllMocks(); mocks.garden.mockResolvedValue(empty); mocks.diary.mockResolvedValue([]); mocks.profile.mockResolvedValue({ display_name: 'Alex', onboarding_completed: true, preferences: { garden_categories: ['kokstradgard'] } }); });
+beforeEach(() => { vi.clearAllMocks(); mocks.reminders.mockResolvedValue({ settings: {} }); mocks.garden.mockResolvedValue(empty); mocks.diary.mockResolvedValue([]); mocks.profile.mockResolvedValue({ display_name: 'Alex', onboarding_completed: true, preferences: { garden_categories: ['kokstradgard'] } }); });
 afterEach(cleanup);
 describe('garden home journeys', () => {
   it('opens the existing diary editor rather than just navigating to the diary', async () => {
@@ -65,4 +66,82 @@ describe('garden home journeys', () => {
     expect(await screen.findByRole('link', { name: 'Ny växt' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Logga skörd' })).not.toBeInTheDocument();
   });
+  it('keeps a hidden guide available and restores the preference for this account', async () => {
+    try {
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Dölj guide' }));
+      expect(screen.queryByRole('link', { name: /Anteckna vad som hänt/ })).not.toBeInTheDocument();
+      cleanup();
+      show();
+      const toggle = await screen.findByRole('button', { name: 'Visa guide' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      expect(screen.getByRole('link', { name: /Anteckna vad som hänt/ })).toHaveAttribute('href', '/app/timeline');
+    } finally {
+      localStorage.removeItem('garden-guide-hidden:gardener');
+    }
+  });
+
+  it.each(['odling', 'anteckning'])('opens compactly for a returning grower with a saved %s unless they choose to show the guide', async source => {
+    if (source === 'odling') {
+      mocks.garden.mockResolvedValue({ ...empty, sowings: [{ id: 's1', variety: 'Sungold', status: 'sown', sow_date: '2025-06-10', plant_kind: 'edible' }] });
+    } else {
+      mocks.diary.mockResolvedValue([{ id: 'n1', kind: 'note', date: '2025-06-10', title: 'Fler blad' }]);
+    }
+    try {
+      show();
+      const toggle = await screen.findByRole('button', { name: 'Visa guide' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      cleanup();
+      show();
+      expect(await screen.findByRole('button', { name: 'Dölj guide' })).toHaveAttribute('aria-expanded', 'true');
+    } finally { localStorage.removeItem('garden-guide-hidden:gardener'); }
+  });
+
+  it('waits for diary history before deciding that an empty garden belongs to a new grower', async () => {
+    let finishRead!: (events: unknown[]) => void;
+    mocks.diary.mockReturnValue(new Promise(resolve => { finishRead = resolve; }));
+    show();
+    expect(await screen.findByText('Hämtar din odling…')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Dölj guide' })).not.toBeInTheDocument();
+    finishRead([]);
+    expect(await screen.findByRole('button', { name: 'Dölj guide' })).toBeVisible();
+  });
+
+  it('filters the entire diary by place before limiting the dashboard preview', async () => {
+    const today = localDateKey();
+    mocks.garden.mockResolvedValue({ ...empty, beds: [{ id: 'empty', name: 'Växthuset' }] });
+    mocks.diary.mockResolvedValue([
+      ...['a', 'b', 'c'].map(id => ({ id, date: today, title: 'Sådd ' + id, kind: 'sowing', place: 'Pallkragen', placeId: 'bed:first' })),
+      { id: 'berry', date: '2025-06-10', title: 'Skördade jordgubbar', kind: 'harvest', place: 'Balkongen', placeId: 'bed:second', subjectId: 'sowing:berry' },
+      { id: 'future', date: '2100-06-10', title: 'Framtida händelse', kind: 'sowing', place: 'Balkongen', placeId: 'bed:second' },
+    ]);
+    show();
+    const filters = await screen.findByRole('group', { name: 'Filtrera dagboken efter odlingsplats' });
+    expect(screen.queryByRole('link', { name: /Skördade jordgubbar/ })).not.toBeInTheDocument();
+    fireEvent.click(within(filters).getByRole('button', { name: 'Växthuset' }));
+    expect(screen.getByText('Inga dagboksinlägg från Växthuset ännu.')).toBeVisible();
+    fireEvent.click(within(filters).getByRole('button', { name: 'Balkongen' }));
+    expect(screen.queryByText('Framtida händelse')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: /Skördade jordgubbar/ }));
+    const destination = await screen.findByTestId('destination');
+    expect(destination).toHaveTextContent('"eventId":"berry"');
+    expect(destination).toHaveTextContent('"subjectId":"sowing:berry"');
+    expect(destination).toHaveTextContent('"sourceAccountId":"gardener"');
+  });
+
+  it('starts a diary note with the real task title and account', async () => {
+    mocks.reminders.mockResolvedValue({ settings: { reminders: [{ id: 'water', date: localDateKey(), title: 'Se över basilikan', type: 'watering', done: false }] } });
+    show();
+    const shortcut = await screen.findByRole('link', { name: 'Du har en påminnelse idag' });
+    expect(shortcut).toHaveAttribute('href', '#' + screen.getByRole('heading', { name: 'Dagens uppgifter' }).id);
+    const taskLink = await screen.findByRole('link', { name: 'Anteckna i dagboken' });
+    fireEvent.click(taskLink);
+    const destination = await screen.findByTestId('destination');
+    expect(destination).toHaveTextContent('"taskTitle":"Se över basilikan"');
+    expect(destination).toHaveTextContent('"sourceAccountId":"gardener"');
+    expect(destination).toHaveTextContent('"openEditor":true');
+  });
+
 });

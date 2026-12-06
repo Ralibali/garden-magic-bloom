@@ -1,3 +1,4 @@
+import { reminderDestination } from '@/lib/diaryFollowUp';
 import { normalizePlantKind } from '@/lib/plantKind';
 
 export type GardenActionPriority = 'urgent' | 'today' | 'soon';
@@ -15,6 +16,7 @@ export interface GardenAction {
   groPrompt: string;
   reminderType: 'sowing' | 'transplant' | 'watering' | 'other';
   sourceReminderId?: string;
+  diaryEventId?: string;
   sourceSowingId?: string;
   sourceBedId?: string;
   why?: PulseWhy;
@@ -107,8 +109,7 @@ export function buildGardenActions({ reminders = [], sowings = [], overduePlants
         description: lateBy > 0 ? `Påminnelsen är ${lateBy} ${lateBy === 1 ? 'dag' : 'dagar'} försenad.` : 'Den här uppgiften är planerad till idag.',
         priority: lateBy > 0 ? 'urgent' : 'today',
         kind: 'reminder',
-        actionPath: '/app/reminders',
-        actionLabel: 'Öppna påminnelser',
+        ...reminderDestination(reminder),
         groPrompt: `Hjälp mig genomföra uppgiften "${reminder.title}" i min odling idag. Ge mig en kort steg-för-steg-plan.`,
         reminderType: reminder.type,
         sourceReminderId: reminder.id,

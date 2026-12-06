@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { DiaryNoteConflict } from '@/lib/diaryDraft';
 import { buildDiary, validateDiaryNote } from '@/lib/diary';
 
 interface Page<T> { data: T[] | null; error: { message: string } | null }
@@ -27,27 +28,43 @@ export async function getDiary() {
   return buildDiary({ sowings, harvests, photos, notes, care, pests, seasons });
 }
 
-async function userId() {
+async function userId(accountId: string) {
   const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) throw new Error('Logga in igen för att spara i dagboken.');
+  if (error || !user || user.id !== accountId) throw new Error('Logga in igen för att spara i dagboken.');
   return user.id;
 }
 
-export async function saveDiaryNote({ id, note, date }: { id?: string; note: string; date: string }) {
+export async function saveDiaryNote({ id, clientId, note, date, accountId }: { id?: string; clientId?: string; note: string; date: string; accountId: string }) {
   const validation = validateDiaryNote(note, date);
   if (validation) throw new Error(validation);
-  const user_id = await userId();
+  const user_id = await userId(accountId);
   const record = { note: note.trim(), created_at: new Date(`${date}T12:00:00Z`).toISOString() };
-  const query = id
-    ? supabase.from('plant_logs').update(record).eq('id', id).eq('user_id', user_id).is('plant_id', null).eq('log_type', 'note')
-    : supabase.from('plant_logs').insert({ ...record, user_id, plant_id: null, log_type: 'note' });
-  const { data, error } = await query.select('id').single();
-  if (error) throw new Error(error.message);
-  return data;
+  if (id) {
+    const { data, error } = await supabase.from('plant_logs').update(record)
+      .eq('id', id).eq('user_id', user_id).is('plant_id', null).eq('log_type', 'note').select('id').single();
+    if (error) throw new Error(error.message);
+    return data;
+  }
+  if (!clientId) throw new Error('Utkastet saknar ett id.');
+  const { data, error } = await supabase.from('plant_logs').insert({
+    ...record, id: clientId, user_id, plant_id: null, log_type: 'note',
+  }).select('id').single();
+  if (!error) return data;
+  if (error.code !== '23505') throw new Error(error.message);
+
+  // A previous submission may have succeeded while its response was lost.
+  const previous = await supabase.from('plant_logs').select('id,note,created_at')
+    .eq('id', clientId).eq('user_id', user_id).eq('log_type', 'note').is('plant_id', null).maybeSingle();
+  if (previous.error) throw new Error(previous.error.message);
+  if (!previous.data) throw new DiaryNoteConflict('Utkastets tidigare id kan inte användas. Ditt utkast finns kvar.');
+  if (previous.data.note === record.note && Date.parse(previous.data.created_at) === Date.parse(record.created_at)) {
+    return { id: previous.data.id };
+  }
+  throw new DiaryNoteConflict();
 }
 
-export async function deleteDiaryNote(id: string) {
-  const user_id = await userId();
+export async function deleteDiaryNote(id: string, accountId: string) {
+  const user_id = await userId(accountId);
   const { data, error } = await supabase.from('plant_logs').delete().eq('id', id).eq('user_id', user_id).is('plant_id', null).eq('log_type', 'note').select('id').single();
   if (error) throw new Error(error.message);
   return data;

@@ -1,15 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { diaryFollowUpSource, readDiaryFollowUp, reminderDestination } from '@/lib/diaryFollowUp';
+import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Plus, Sprout, Shovel, Droplets, Check, Bell, AlertTriangle, BellRing, Clock3, Sparkles } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { seedRpc } from '@/lib/seedPlans';
 import { toast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/useAuth';
 import { Skeleton } from '@/components/ui/skeleton';
 import ConfirmDeleteButton from '@/components/ConfirmDeleteButton';
 import AppEmptyState from '@/components/AppEmptyState';
@@ -34,6 +38,12 @@ const typeConfig = {
   other: { icon: Bell, label: 'Övrigt', color: 'text-muted-foreground', background: 'bg-muted' },
 };
 
+function DiarySourceLink({ reminder, accountId }: { reminder: Reminder; accountId: string }) {
+  const { actionPath, actionLabel, diaryEventId } = reminderDestination(reminder);
+  if (!diaryEventId) return null;
+  return <Link to={actionPath} state={{ eventId: diaryEventId, sourceAccountId: accountId }} className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline underline-offset-4">{actionLabel}</Link>;
+}
+
 function daysUntil(dateString: string) {
   const [targetYear, targetMonth, targetDay] = dateString.split('-').map(Number);
   const [todayYear, todayMonth, todayDay] = localDateKey().split('-').map(Number);
@@ -41,20 +51,31 @@ function daysUntil(dateString: string) {
 }
 
 export default function Reminders() {
+  const { user } = useAuth();
+  return user ? <AccountReminders key={user.id} accountId={user.id} /> : null;
+}
+
+function AccountReminders({ accountId }: { accountId: string }) {
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newType, setNewType] = useState<Reminder['type']>('sowing');
-  const [newDate, setNewDate] = useState(localDateKey());
+  const location = useLocation();
+  const navigate = useNavigate();
+  const followUp = location.state?.sourceAccountId === accountId ? readDiaryFollowUp(location.state?.followUp) : null;
+  const [open, setOpen] = useState(Boolean(followUp));
+  const [newTitle, setNewTitle] = useState(() => followUp ? ('Följ upp ' + followUp.title).slice(0, 300) : '');
+  const [newType, setNewType] = useState<Reminder['type']>(followUp ? 'other' : 'sowing');
+  const [newDate, setNewDate] = useState(() => addDaysToDateKey(localDateKey(), followUp ? 1 : 0));
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
 
-  const { data: settingsData, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['reminder-settings'], queryFn: api.getReminderSettings });
+  const { data: settingsData, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['reminder-settings', accountId], queryFn: () => api.getReminderSettingsForAccount(accountId) });
   const settings = ((settingsData?.settings as any) || {}) as { reminders?: Reminder[]; notifications_enabled?: boolean; smart_action_state?: Record<string, any> };
   const reminders = useMemo(() => settings.reminders || [], [settings.reminders]);
 
   const saveSettings = useMutation({
-    mutationFn: (change: { action: string; item: Record<string, unknown>; expected?: Reminder }) => seedRpc('change_garden_reminder', { p_action: change.action, p_item: change.item, p_expected: change.expected || null }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reminder-settings'] }),
+    mutationFn: (change: { action: string; item: Record<string, unknown>; expected?: Reminder }) => seedRpc('change_garden_reminder', { p_action: change.action, p_item: change.item, p_expected: change.expected || null }, accountId),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['reminder-settings'] }),
+      queryClient.invalidateQueries({ queryKey: ['cultivations'] }),
+    ]),
     onError: (error: any) => toast({ title: 'Kunde inte spara', description: error?.message || 'Försök igen.', variant: 'destructive' }),
   });
 
@@ -67,7 +88,7 @@ export default function Reminders() {
     if (permission !== 'granted' || !settings.notifications_enabled) return;
     const due = upcoming.filter((reminder) => daysUntil(reminder.date) <= 0);
     if (!due.length) return;
-    const storageKey = `odlingsdagboken_reminder_notice_${localDateKey()}`;
+    const storageKey = `odlingsdagboken_reminder_notice_${accountId}_${localDateKey()}`;
     let shownIds: string[] = [];
     try { shownIds = JSON.parse(localStorage.getItem(storageKey) || '[]'); } catch {}
     const alreadyShown = new Set(shownIds);
@@ -82,7 +103,7 @@ export default function Reminders() {
     } catch {
       // Vissa inbäddade webbläsare tillåter permission men blockerar själva aviseringen.
     }
-  }, [permission, settings.notifications_enabled, upcoming]);
+  }, [accountId, permission, settings.notifications_enabled, upcoming]);
 
   const requestNotifications = async () => {
     if (typeof Notification === 'undefined') return;
@@ -110,10 +131,18 @@ export default function Reminders() {
     if (target) saveSettings.mutate({ action: 'delete', item: { id }, expected: target });
   };
   const [newId, setNewId] = useState(() => crypto.randomUUID());
+  const closeEditor = () => {
+    setOpen(false);
+    setNewId(crypto.randomUUID());
+    setNewTitle('');
+    setNewType('sowing');
+    setNewDate(localDateKey());
+    if (followUp) navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+  };
   const handleAdd = () => {
     if (!newTitle.trim() || !newDate || saveSettings.isPending) return;
-    saveSettings.mutate({ action: 'add', item: { id: newId, title: newTitle.trim(), type: newType, date: newDate, done: false, completed_at: null } }, {
-      onSuccess: () => { setNewId(crypto.randomUUID()); setNewTitle(''); setNewDate(localDateKey()); setOpen(false); toast({ title: 'Påminnelse sparad 🌱' }); },
+    saveSettings.mutate({ action: 'add', item: { id: newId, title: newTitle.trim(), type: newType, date: newDate, done: false, completed_at: null, ...(followUp && { source_action_id: diaryFollowUpSource(followUp.eventId) }) } }, {
+      onSuccess: () => { closeEditor(); toast({ title: 'Påminnelse sparad' }); },
     });
   };
   if (loadError) return <div role="alert">Påminnelserna kunde inte hämtas. <Button onClick={() => void refetch()}>Försök igen</Button></div>;
@@ -135,7 +164,33 @@ export default function Reminders() {
         </div>
       </section>
 
-      <Dialog open={open} onOpenChange={next => { if (!saveSettings.isPending) setOpen(next); }}><DialogContent><DialogHeader><DialogTitle>Ny påminnelse</DialogTitle></DialogHeader><div className="space-y-4"><Input disabled={saveSettings.isPending} maxLength={300} placeholder="Till exempel: Förodla tomater" value={newTitle} onChange={(event) => setNewTitle(event.target.value)} /><Select value={newType} onValueChange={(value) => setNewType(value as Reminder['type'])}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="sowing">Sådd</SelectItem><SelectItem value="transplant">Utplantering</SelectItem><SelectItem value="watering">Vattning</SelectItem><SelectItem value="other">Övrigt</SelectItem></SelectContent></Select><Input type="date" value={newDate} onChange={(event) => setNewDate(event.target.value)} /><Button className="w-full" onClick={handleAdd} disabled={!newTitle.trim() || !newDate || saveSettings.isPending}>Spara påminnelse</Button></div></DialogContent></Dialog>
+      <Dialog open={open} onOpenChange={next => { if (!next && !saveSettings.isPending) closeEditor(); }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{followUp ? 'Följ upp i odlingen' : 'Ny påminnelse'}</DialogTitle>
+            <DialogDescription>{followUp ? 'Välj när du vill titta till odlingen igen. Påminnelsen länkar tillbaka till dagbokshändelsen.' : 'Välj uppgift och datum för din arbetslista.'}</DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={event => { event.preventDefault(); handleAdd(); }}>
+            <div className="space-y-1"><Label htmlFor="reminder-title">Vad vill du göra?</Label>
+              <Input id="reminder-title" required disabled={saveSettings.isPending} maxLength={300} placeholder="Förodla tomater" value={newTitle} onChange={event => setNewTitle(event.target.value)} />
+            </div>
+            <div className="space-y-1"><Label htmlFor="reminder-type">Typ av uppgift</Label>
+              <Select value={newType} disabled={saveSettings.isPending} onValueChange={value => setNewType(value as Reminder['type'])}>
+                <SelectTrigger id="reminder-type"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="sowing">Sådd</SelectItem><SelectItem value="transplant">Utplantering</SelectItem><SelectItem value="watering">Vattning</SelectItem><SelectItem value="other">Övrigt</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2"><Label htmlFor="reminder-date">Datum</Label>
+              <Input id="reminder-date" type="date" required disabled={saveSettings.isPending} value={newDate} onChange={event => setNewDate(event.target.value)} />
+              {followUp && <div className="flex flex-wrap gap-2">{[{ days: 1, label: 'I morgon' }, { days: 3, label: 'Om tre dagar' }, { days: 7, label: 'Om en vecka' }].map(({ days, label }) => {
+                const date = addDaysToDateKey(localDateKey(), days);
+                return <Button key={days} type="button" size="sm" className="min-h-10" variant={newDate === date ? 'secondary' : 'outline'} aria-pressed={newDate === date} disabled={saveSettings.isPending} onClick={() => setNewDate(date)}>{label}</Button>;
+              })}</div>}
+            </div>
+            <Button type="submit" className="w-full" disabled={!newTitle.trim() || !newDate || saveSettings.isPending}>{saveSettings.isPending ? 'Sparar…' : 'Spara påminnelse'}</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {permission !== 'unsupported' && (!settings.notifications_enabled || permission !== 'granted') && <Card className="border-primary/20 bg-primary/5"><CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-3"><BellRing className="h-5 w-5 text-primary mt-0.5" /><div><p className="font-semibold text-sm">Aktivera webbläsaraviseringar</p><p className="text-xs text-muted-foreground mt-1">Aviserar om uppgifter som är idag eller försenade när du öppnar appen.</p></div></div><Button size="sm" variant="outline" disabled={saveSettings.isPending} onClick={requestNotifications}>Aktivera</Button></CardContent></Card>}
 
@@ -144,10 +199,56 @@ export default function Reminders() {
       {upcoming.length === 0 ? (
         <AppEmptyState icon={Bell} eyebrow="Lugn arbetslista" title="Inga öppna påminnelser" description="Dagens smarta rekommendationer visas på översikten. Därifrån kan du skapa en påminnelse med ett tryck, eller lägga in något eget här." actionLabel="Skapa påminnelse" onAction={() => setOpen(true)} />
       ) : (
-        <Card><CardHeader><CardTitle className="text-lg">Kommande</CardTitle></CardHeader><CardContent className="space-y-2">{upcoming.map((reminder) => { const config = typeConfig[reminder.type] || typeConfig.other; const Icon = config.icon; const days = daysUntil(reminder.date); return <div key={reminder.id} className="group flex items-center gap-3 rounded-2xl border border-border/60 bg-card/70 p-3 transition-colors hover:border-primary/20 sm:p-4"><button onClick={() => toggleDone(reminder.id)} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-border hover:border-primary" aria-label={`Markera ${reminder.title} som klar`} /><div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${config.background}`}><Icon className={`h-4.5 w-4.5 ${config.color}`} /></div><div className="min-w-0 flex-1"><p className="font-semibold text-sm truncate">{reminder.title}</p><p className="mt-1 text-xs text-muted-foreground">{reminder.date} · {config.label}</p></div><Badge variant={days <= 0 ? 'destructive' : days <= 3 ? 'default' : 'secondary'} className="hidden sm:inline-flex">{days < 0 ? `${Math.abs(days)} d sen` : days === 0 ? 'Idag' : days === 1 ? 'Imorgon' : `${days} dagar`}</Badge><Button variant="ghost" size="sm" onClick={() => snooze(reminder.id)} disabled={saveSettings.isPending}><Clock3 className="h-3.5 w-3.5" /><span className="hidden lg:inline">Imorgon</span></Button><ConfirmDeleteButton itemName={reminder.title} description="Påminnelsen tas bort permanent." disabled={saveSettings.isPending} onConfirm={() => removeReminder(reminder.id)} /></div>; })}</CardContent></Card>
+        <Card>
+          <CardHeader><CardTitle className="text-lg">Kommande</CardTitle></CardHeader>
+          <CardContent>
+            <ul className="space-y-2">{upcoming.map(reminder => {
+              const config = typeConfig[reminder.type] || typeConfig.other;
+              const Icon = config.icon;
+              const days = daysUntil(reminder.date);
+              const timing = days < 0 ? `${Math.abs(days)} ${days === -1 ? 'dag' : 'dagar'} sen` : days === 0 ? 'Idag' : days === 1 ? 'I morgon' : `Om ${days} dagar`;
+              return (
+                <li key={reminder.id} className="flex items-start gap-2 rounded-2xl border border-border/60 bg-card/70 p-3 sm:gap-3 sm:p-4">
+                  <button type="button" aria-label={`Markera ${reminder.title} som klar`} disabled={saveSettings.isPending}
+                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-muted"
+                    onClick={() => toggleDone(reminder.id)}><span aria-hidden="true" className="size-6 rounded-full border-2 border-border" /></button>
+                  <div className="min-w-0 flex-1 py-1.5">
+                    <p className="break-words text-sm font-semibold">{reminder.title}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                      <Icon className={`size-3.5 ${config.color}`} aria-hidden="true" /><time dateTime={reminder.date}>{reminder.date}</time> · {config.label}
+                    </p>
+                    <DiarySourceLink reminder={reminder} accountId={accountId} />
+                  </div>
+                  <Badge variant={days <= 0 ? 'destructive' : days <= 3 ? 'default' : 'secondary'} className="mt-2 hidden sm:inline-flex">{timing}</Badge>
+                  <Button variant="ghost" size="sm" className="min-h-11 min-w-11 px-2" aria-label={`Skjut upp ${reminder.title} en dag`} disabled={saveSettings.isPending} onClick={() => snooze(reminder.id)}>
+                    <Clock3 aria-hidden="true" className="size-4" /><span className="hidden lg:inline">Skjut upp</span>
+                  </Button>
+                  <ConfirmDeleteButton itemName={reminder.title} description="Påminnelsen tas bort permanent." disabled={saveSettings.isPending} onConfirm={() => removeReminder(reminder.id)} />
+                </li>
+              );
+            })}</ul>
+          </CardContent>
+        </Card>
       )}
 
-      {completed.length > 0 && <Card><CardHeader><CardTitle className="text-lg text-muted-foreground">Avklarade</CardTitle></CardHeader><CardContent className="space-y-2">{completed.slice(0, 12).map((reminder) => { const config = typeConfig[reminder.type] || typeConfig.other; const Icon = config.icon; return <div key={reminder.id} className="flex items-center gap-3 rounded-2xl bg-muted/35 p-3 opacity-70"><button onClick={() => toggleDone(reminder.id)} className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-primary bg-primary/15"><Check className="h-3.5 w-3.5 text-primary" /></button><Icon className={`h-4 w-4 ${config.color}`} /><div className="min-w-0 flex-1"><p className="text-sm font-medium line-through truncate">{reminder.title}</p><p className="text-[10px] text-muted-foreground">Klar {reminder.completed_at ? new Date(reminder.completed_at).toLocaleDateString('sv-SE') : reminder.date}</p></div><ConfirmDeleteButton itemName={reminder.title} description="Påminnelsen tas bort permanent." disabled={saveSettings.isPending} onConfirm={() => removeReminder(reminder.id)} /></div>; })}</CardContent></Card>}
+      {completed.length > 0 && <Card>
+        <CardHeader><CardTitle className="text-lg">Avklarade</CardTitle></CardHeader>
+        <CardContent>
+          <ul className="space-y-2">{completed.slice(0, 12).map(reminder => (
+            <li key={reminder.id} className="flex items-start gap-2 rounded-2xl bg-muted/35 p-3">
+              <button type="button" aria-label={`Öppna ${reminder.title} igen`} disabled={saveSettings.isPending} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-primary hover:bg-muted" onClick={() => toggleDone(reminder.id)}>
+                <Check aria-hidden="true" className="size-6 rounded-full border border-primary p-1" />
+              </button>
+              <div className="min-w-0 flex-1 py-1.5">
+                <p className="break-words text-sm font-medium">{reminder.title}</p>
+                <p className="mt-1 text-xs text-muted-foreground">Klar {reminder.completed_at ? new Date(reminder.completed_at).toLocaleDateString('sv-SE') : reminder.date}</p>
+                <DiarySourceLink reminder={reminder} accountId={accountId} />
+              </div>
+              <ConfirmDeleteButton itemName={reminder.title} description="Påminnelsen tas bort permanent." disabled={saveSettings.isPending} onConfirm={() => removeReminder(reminder.id)} />
+            </li>
+          ))}</ul>
+        </CardContent>
+      </Card>}
     </div>
   );
 }
