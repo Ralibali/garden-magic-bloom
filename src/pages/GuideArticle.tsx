@@ -23,6 +23,7 @@ import PublicLayout from '@/components/PublicLayout';
 import PublicNotFound from '@/components/PublicNotFound';
 import { extractHeadings, injectHeadingIds, sortRelatedPosts, pickContextualCta } from '@/lib/blogArticle';
 import { trackEvent } from '@/lib/analytics';
+import { blogAnnonsForPost, injectBlogAnnons } from '@/lib/blogAnnons';
 
 const categoryLabels: Record<string, string> = {
   guide: 'Guide',
@@ -186,7 +187,10 @@ function PublishedArticle() {
   const seoImage = post?.cover_image_url || '/blog-images/spring-garden.jpg';
 
   const rawHtml = useMemo(
-    () => post ? renderContent(post.content, allPosts.filter(p => p.slug !== slug).map(p => ({ title: p.title, slug: p.slug })), glossary) + post.appendixHtml : '',
+    () => post ? injectBlogAnnons(
+      renderContent(post.content, allPosts.filter(p => p.slug !== slug).map(p => ({ title: p.title, slug: p.slug })), glossary) + post.appendixHtml,
+      blogAnnonsForPost(post),
+    ) : '',
     [post, allPosts, slug, glossary],
   );
   const headings = useMemo(() => extractHeadings(rawHtml), [rawHtml]);

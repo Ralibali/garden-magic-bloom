@@ -798,6 +798,54 @@
   text-decoration: none !important;
 }
 
+/* === Annonsruta i bloggartiklar (Din trädgård) === */
+.prose-custom .blog-annons {
+  margin: 40px 0;
+  padding: 20px 24px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 16px;
+  background: hsl(var(--card));
+}
+
+.prose-custom .blog-annons-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground)) !important;
+  margin: 0 0 4px !important;
+}
+
+.prose-custom .blog-annons-line {
+  font-size: 14px;
+  color: hsl(var(--muted-foreground)) !important;
+  margin: 0 0 12px !important;
+}
+
+.prose-custom .blog-annons-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 8px;
+  text-decoration: none !important;
+  transition: opacity 0.2s ease;
+}
+
+.prose-custom .blog-annons-cta:hover {
+  opacity: 0.9;
+  text-decoration: none !important;
+}
+
+.prose-custom .blog-annons-floor {
+  font-size: 12px;
+  line-height: 1.5;
+  color: hsl(var(--muted-foreground)) !important;
+  margin: 16px 0 0 !important;
+}
+
 .prose-custom .product-card-meta {
   display: flex;
   align-items: center;
