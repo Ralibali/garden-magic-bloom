@@ -17,7 +17,7 @@ export const PUBLIC_NAV = [
 
 const footerGroups = [
   { title: 'Din odlingsdagbok', links: [['Så fungerar det', '/hur-det-fungerar'], ['Alla funktioner', '/funktioner'], ['Gratis & Plus', '/priser'], ['Odlingscoachen Gro', '/gro'], ['Installera webbappen', '/install']] },
-  { title: 'Odla med kunskap', links: [['Såkalender', '/sakalender'], ['Månad för månad', '/odlingskalender'], ['Såtider för dina grödor', '/satider'], ['Hitta din odlingszon', '/odlingszon'], ['Sista frost', '/sista-frost'], ['Växtbibliotek', '/vaxter'], ['Jordkalkylator', '/verktyg/jordkalkylator-pallkrage']] },
+  { title: 'Odla med kunskap', links: [['Såkalender', '/sakalender'], ['Månad för månad', '/odlingskalender'], ['Hitta din odlingszon', '/odlingszon'], ['Sista frost', '/sista-frost'], ['Växtbibliotek', '/vaxter'], ['Jordkalkylator', '/verktyg/jordkalkylator-pallkrage']] },
   { title: 'Lär känna oss', links: [['Odlingsbloggen', '/blogg'], ['Om Odlingsdagboken', '/om-oss'], ['Odlingsakuten', '/odlingsakuten'], ['Villkor', '/terms'], ['Integritet', '/terms#integritet'], ['Radera konto', '/radera-konto']] },
 ];
 
@@ -69,6 +69,7 @@ export default function PublicLayout({ children, bare = false }: { children: Rea
           <nav aria-label="Huvudmeny" className="juice-desktop-nav">{navigation(false)}</nav>
           <div className="juice-header-actions">
             <Link to={isAuthenticated ? '/app' : '/login?mode=login'} className="juice-login">{isAuthenticated ? 'Min odling' : 'Logga in'}<ArrowRight aria-hidden="true" /></Link>
+            {!isAuthenticated && <Link to={startHref} className="juice-button juice-header-signup">{startLabel}</Link>}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild><button type="button" className="juice-menu-trigger" aria-label="Öppna meny"><Menu aria-hidden="true" /></button></SheetTrigger>
               <SheetContent side="right" className="juice-mobile-sheet w-[min(90vw,24rem)] overflow-y-auto">

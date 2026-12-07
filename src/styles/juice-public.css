@@ -106,7 +106,9 @@
 .juice-footer-grid ul { padding:0; list-style:none; }
 .juice-footer-grid li a { display:inline-flex; align-items:center; min-height:36px; font-size:12px; color:hsl(var(--muted-foreground)); }
 .juice-footer-bottom { align-items:center; flex-wrap:wrap; gap:12px 24px; border-top:1px solid hsl(var(--border)); padding-block:28px; margin-top:44px; color:hsl(var(--muted-foreground)); font-size:11px; }
+.juice-button.juice-header-signup { min-height:44px; padding:8px 18px; font-size:14px; }
 @media(max-width:1199px) {
+ .juice-button.juice-header-signup { display:none; }
  .juice-desktop-nav { display:none; } .juice-menu-trigger { display:flex; } .juice-footer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media(max-width:900px) {

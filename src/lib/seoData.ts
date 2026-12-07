@@ -65,7 +65,7 @@ export const ORG_PUBLISHER = {
   '@type': 'Organization',
   name: 'Odlingsdagboken',
   url: 'https://odlingsdagboken.com',
-  logo: { '@type': 'ImageObject', url: 'https://odlingsdagboken.com/favicon.svg' },
+  logo: { '@type': 'ImageObject', url: 'https://odlingsdagboken.com/pwa-512x512.png' },
 };
 
 export const ORG_AUTHOR = {
