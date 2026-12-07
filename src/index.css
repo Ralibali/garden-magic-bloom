@@ -1030,3 +1030,18 @@ body { padding-bottom: calc(var(--cookie-banner-height, 0px) + var(--promo-banne
 html { scroll-padding-top: 7rem; }
 .table-scroll { max-width: 100%; overflow-x: auto; background: linear-gradient(to right, hsl(var(--background)) 30%, transparent), linear-gradient(to left, hsl(var(--background)) 30%, transparent), linear-gradient(to right, rgb(0 0 0 / .15), transparent), linear-gradient(to left, rgb(0 0 0 / .15), transparent); background-position: left center, right center, left center, right center; background-size: 40px 100%, 40px 100%, 12px 100%, 12px 100%; background-repeat: no-repeat; background-attachment: local, local, scroll, scroll; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* Paid placements sit apart from the editorial text, without a new heading. */
+.prose-custom .blog-sponsored-offer {
+  margin-block: 1.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.75rem;
+  background: hsl(var(--card));
+}
+.prose-custom .blog-sponsored-offer > p {
+  margin-block: 0 0.5rem;
+}
+.prose-custom .blog-sponsored-offer > p:last-child {
+  margin-bottom: 0;
+}
