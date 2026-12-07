@@ -91,12 +91,12 @@ export default function StickySignupBar() {
           exit={{ y: reduceMotion ? 0 : 96, opacity: 0 }}
           transition={reduceMotion ? { duration: 0 } : { type: 'spring', damping: 26, stiffness: 320 }}
           className="fixed inset-x-0 bottom-0 p-3 z-40 flex justify-center pointer-events-none"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+          style={{ paddingBottom: 'max(.75rem, env(safe-area-inset-bottom))' }}
         >
           <div
             role="complementary"
             aria-label="Skapa gratis konto"
-            className="pointer-events-auto relative flex items-center gap-3 rounded-2xl border border-primary/20 bg-card/95 backdrop-blur-xl shadow-2xl px-4 py-3 sm:px-5 w-full max-w-xl"
+            className="pointer-events-auto flex items-center gap-2 sm:gap-3 rounded-2xl border border-primary/20 bg-card/95 backdrop-blur-xl shadow-2xl pl-3 pr-1 py-2 sm:px-4 sm:py-3 w-full max-w-xl"
           >
             <span className="botanical-panel w-10 h-10 rounded-xl hidden sm:flex items-center justify-center shrink-0">
               <Sprout className="h-5 w-5 text-white" aria-hidden="true" />
@@ -120,8 +120,8 @@ export default function StickySignupBar() {
             <button
               type="button"
               onClick={dismiss}
-              aria-label="Stäng"
-              className="absolute -top-4 -right-2 min-w-11 min-h-11 rounded-full bg-card border border-border text-muted-foreground hover:text-foreground flex items-center justify-center shadow-sm transition-colors"
+              aria-label="Stäng registreringsförslaget"
+              className="min-w-11 min-h-11 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground flex items-center justify-center transition-colors"
             >
               <X className="h-3 w-3" aria-hidden="true" />
             </button>

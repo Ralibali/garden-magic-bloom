@@ -1,5 +1,11 @@
 .public-site { background:hsl(var(--background)); color:hsl(var(--foreground)); }
 .juice-container { width:min(1216px,calc(100% - 64px)); margin-inline:auto; }
+/* The crawlable calendar remains usable before the interactive page loads. */
+.calendar-table-scroll { max-width:100%; overflow-x:auto; margin-block:1rem; }
+.calendar-table-scroll:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.calendar-table-scroll table { width:100%; border-collapse:collapse; text-align:start; }
+.calendar-table-scroll caption { padding-block:.5rem; text-align:start; }
+.calendar-table-scroll :is(th,td) { padding:.5rem .75rem; border-bottom:1px solid #d6cfc4; text-align:start; vertical-align:top; }
 .juice-site-header { position:sticky; top:0; z-index:40; background:hsl(var(--background)/.97); border-bottom:1px solid hsl(var(--border)/.55); }
 .juice-header-inner,.juice-header-actions,.juice-brand,.juice-desktop-nav,.juice-login { display:flex; align-items:center; }
 .juice-header-inner { min-height:76px; justify-content:space-between; gap:24px; }
@@ -106,7 +112,9 @@
 .juice-footer-grid ul { padding:0; list-style:none; }
 .juice-footer-grid li a { display:inline-flex; align-items:center; min-height:36px; font-size:12px; color:hsl(var(--muted-foreground)); }
 .juice-footer-bottom { align-items:center; flex-wrap:wrap; gap:12px 24px; border-top:1px solid hsl(var(--border)); padding-block:28px; margin-top:44px; color:hsl(var(--muted-foreground)); font-size:11px; }
+.juice-button.juice-header-signup { min-height:44px; padding:8px 18px; font-size:14px; }
 @media(max-width:1199px) {
+ .juice-button.juice-header-signup { display:none; }
  .juice-desktop-nav { display:none; } .juice-menu-trigger { display:flex; } .juice-footer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media(max-width:900px) {
@@ -134,4 +142,31 @@
 }
 @media(max-width:359px) {
  .juice-container { width:calc(100% - 28px); } .juice-brand span { font-size:16px; } .juice-header-actions { gap:5px; } .juice-benefit-grid { grid-template-columns:1fr; }
+}
+
+.od-prices { max-width: 56rem; padding-block: clamp(2rem, 6vw, 5rem); }
+.od-prices-intro { max-width: 36rem; margin: 0 auto 2rem; text-align: center; }
+.od-prices-intro h1 { font-size: clamp(2.3rem, 5vw, 4rem); line-height: 1.1; letter-spacing: -.035em; }
+.od-prices-intro p { margin-top: .9rem; line-height: 1.6; color: hsl(var(--muted-foreground)); }
+.od-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.5rem, 2vw, 1.5rem); }
+.od-plan { display: flex; flex-direction: column; align-items: start; min-width: 0; padding: clamp(.75rem, 3vw, 2.15rem); border: 1px solid hsl(var(--border)); border-radius: 1rem; background: hsl(var(--card)); }
+.od-plan-plus { border-color: hsl(var(--primary) / .65); background: hsl(var(--primary) / .055); }
+.od-plan h2 { font-size: clamp(1.25rem, 3vw, 1.8rem); }
+.od-plan-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem; margin-block: .5rem; font: 500 clamp(1.75rem, 4vw, 3rem)/1.15 var(--font-heading); }
+.od-plan-price span { color: hsl(var(--muted-foreground)); font: normal .875rem var(--font-body); }
+.od-plan-summary { margin-bottom: 1.25rem; color: hsl(var(--muted-foreground)); font-size: clamp(.875rem, 2vw, 1rem); line-height: 1.55; overflow-wrap: break-word; hyphens: auto; }
+.od-plan .juice-button { width: 100%; min-height: 44px; margin-top: auto; padding: .6rem .35rem; font-size: clamp(.875rem, 2vw, 1rem); }
+.od-prices-included, .od-prices-faq { margin-top: clamp(2.75rem, 6vw, 5rem); }
+.od-prices-included h2, .od-prices-faq h2 { margin-bottom: 1.25rem; font-size: clamp(1.65rem, 3vw, 2.15rem); }
+.od-prices-included h3 { margin-bottom: .75rem; font-size: 1.25rem; }
+.od-prices-included li { display: flex; align-items: baseline; gap: .6rem; padding-block: .55rem; font-size: .9375rem; line-height: 1.5; }
+.od-prices-included li svg { flex-shrink: 0; align-self: start; margin-top: .18rem; color: hsl(var(--primary)); }
+.od-prices-faq details { border-bottom: 1px solid hsl(var(--border)); }
+.od-prices-faq summary { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .8rem; cursor: pointer; }
+.od-prices-faq summary::-webkit-details-marker { display: none; }
+.od-prices-faq summary svg { flex-shrink: 0; }
+.od-prices-faq details[open] summary svg { transform: rotate(180deg); }
+.od-prices-faq details p { max-width: 65ch; padding-bottom: 1rem; color: hsl(var(--muted-foreground)); line-height: 1.6; }
+@media (max-width: 38rem) {
+  .od-prices-included .od-plans { grid-template-columns: 1fr; gap: 1.25rem; }
 }

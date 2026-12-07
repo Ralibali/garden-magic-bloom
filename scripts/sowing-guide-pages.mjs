@@ -41,6 +41,10 @@ function subscribeMarkup(lib, zone) {
   return `<section aria-label="Prenumerera på såkalendern"><h2>Såkalendern för zon ${zone} i din mobil</h2><p>Prenumerera gratis – varje vecka där något ska förodlas, sås eller planteras ut dyker upp i din vanliga kalender. Inget konto behövs.</p><p><a href="${esc(links.google)}" rel="noopener">Google Kalender</a> · <a href="${esc(links.webcal)}">Apple Kalender / iPhone</a> · <a href="${esc(links.https)}">Ladda ner .ics</a></p></section>`;
 }
 
+function calendarTable(caption, headers, rows) {
+  return `<table><caption id="calendar-table-caption">${esc(caption)}</caption><thead><tr><th scope="col">Zon</th>${headers}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
 export function cropPageMarkup(lib, guide, { vaxtSlug = null } = {}) {
   const head = guide.steps.map((step) => `<th scope="col">${esc(lib.stepLabel(guide.crop, step))}</th>`).join('');
   const rows = guide.rows.map((row) => {
@@ -60,7 +64,7 @@ export function cropPageMarkup(lib, guide, { vaxtSlug = null } = {}) {
     `<nav aria-label="Brödsmulor"><a href="/">Odlingsdagboken</a> / <a href="${lib.SATIDER_PATH}">Såtider</a> / ${esc(guide.crop)}</nav>`,
     `<p><strong>${esc(guide.quickAnswer)}</strong></p>`,
     `<h2>Såtider för ${esc(guide.query)} i zon 1–8</h2>`,
-    `<table><caption>Veckor och ungefärliga datum för ${guide.year} per odlingszon</caption><thead><tr><th scope="col">Zon</th>${head}</tr></thead><tbody>${rows}</tbody></table>`,
+    calendarTable(`Veckor och ungefärliga datum för ${guide.year} per odlingszon`, head, rows),
     `<p><small>Veckor enligt Odlingsdagbokens såmatris, datum för ${guide.year}. Lokalt läge, sort och väder kan flytta tiderna.</small></p>`,
     `<form data-cta="plan-season" action="/login" method="get"><input type="hidden" name="mode" value="register"><input type="hidden" name="source" value="satider"><input type="hidden" name="return" value="/app/calendar"><input type="hidden" name="crop" value="${esc(guide.crop)}"><label>Din zon <select name="zone">${guide.rows.map(({ zone }) => `<option value="${zone}"${zone === lib.REFERENCE_ZONE ? ' selected' : ''}>Zon ${zone}</option>`).join('')}</select></label> <button type="submit">Planera ${esc(guide.query)} i vald zon</button></form>`,
     guide.slug === 'tomat' ? `${localZoneMarkup(lib)}<p><a href="/sista-frost">Se frostveckan för din zon</a></p>` : '',
@@ -142,7 +146,7 @@ export function frostPageMarkup(lib, guide) {
     localZoneMarkup(lib),
     `<p><a href="${lib.SATIDER_PATH}/tomat">Välj zon och planera dina tomater</a></p>`,
     `<h2>Sista och första frost per odlingszon</h2>`,
-    `<table><caption>Planeringsveckor för vårfrost och höstfrost per zon ${guide.year}</caption><thead><tr><th scope="col">Zon</th><th scope="col">Sista vårfrost</th><th scope="col">Första höstfrost</th><th scope="col">Frostfritt</th><th scope="col">Tomater ut</th></tr></thead><tbody>${rows}</tbody></table>`,
+    calendarTable(`Planeringsveckor för vårfrost och höstfrost per zon ${guide.year}`, '<th scope="col">Sista vårfrost</th><th scope="col">Första höstfrost</th><th scope="col">Frostfritt</th><th scope="col">Tomater ut</th>', rows),
     `<p><small>Riktvärden ur såkalendern, datum för ${guide.year}. Frost kan komma senare i din trädgård.</small></p>`,
     `<aside data-cta="frost-alert"><h2>Få frostvarning innan det är för sent</h2><p>Odlingsdagboken bevakar prognosen för din plats och varnar när en kall natt är på väg.</p><p><a href="${esc(alert)}">Slå på frostvarning</a></p></aside>`,
     `<h2>Sista frost ort för ort</h2><ul>${places}</ul>`,
