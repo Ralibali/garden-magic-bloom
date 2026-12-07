@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { wrapTablesForMobile } from '../src/lib/articleTables.mjs';
+import { DIN_TRADGARD_TRACKING_LINK, insertBlogSponsoredOffer } from '../src/lib/blogSponsoredOffer.mjs';
 import { renderBlogContent } from './blog-content.mjs';
 
 /**
@@ -183,7 +184,7 @@ export function plantAddCtaMarkup(crop) {
 /** Addrevenue Din trädgård — /odlingskalender/maj only. Copy is verbatim READY 2026-09-02. */
 export const DIN_TRADGARD_MAJ_ANNONS = {
   route: '/odlingskalender/maj',
-  href: 'https://addrevenue.io/t?a=985743&c=3467735',
+  href: DIN_TRADGARD_TRACKING_LINK,
   disclosure: 'Annons',
   disclosureLine: 'Affiliatelänkar till Din trädgård.',
   linkText: 'Nät, stöd och redskap i maj',
@@ -211,7 +212,7 @@ export function fallbackMarkup(page) {
   const plantCta = page.plantName ? plantAddCtaMarkup(page.plantName) : '';
   const afterContent = typeof page.afterContentHtml === 'string' ? page.afterContentHtml : '';
   const annonsCta = annonsCtaMarkup(page.route);
-  return `<div id="root"><main id="main-content" style="max-width:900px;margin:56px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.65;color:#173226"><nav aria-label="Huvudnavigation" style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:36px"><a href="/">Odlingsdagboken</a><a href="/funktioner">Funktioner</a><a href="/hur-det-fungerar">Hur det fungerar</a><a href="/sakalender">Såkalender</a><a href="/odlingszon">Odlingszoner</a><a href="/vaxter">Växter</a><a href="/blogg">Blogg</a></nav><article><h1>${escapeHtml(page.heading || page.title)}</h1>${published}${image}${wrapTablesForMobile(articleBody)}${afterContent}${annonsCta}${page.route === '/blogg/vattningsvakt-checklista-tradgard' ? '<p>AI-assisterad originalguide, skriven med ChatGPT. Arbetsmallen är ett redaktionellt förslag.</p>' : ''}${plantCta}</article><p style="margin-top:32px"><a href="/login?mode=register">Skapa gratis konto</a></p></main></div>`;
+  return `<div id="root"><main id="main-content" style="max-width:900px;margin:56px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.65;color:#173226"><nav aria-label="Huvudnavigation" style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:36px"><a href="/">Odlingsdagboken</a><a href="/funktioner">Funktioner</a><a href="/hur-det-fungerar">Hur det fungerar</a><a href="/sakalender">Såkalender</a><a href="/odlingszon">Odlingszoner</a><a href="/vaxter">Växter</a><a href="/blogg">Blogg</a></nav><article><h1>${escapeHtml(page.heading || page.title)}</h1>${published}${image}${wrapTablesForMobile(insertBlogSponsoredOffer(page.route, articleBody))}${afterContent}${annonsCta}${page.route === '/blogg/vattningsvakt-checklista-tradgard' ? '<p>AI-assisterad originalguide, skriven med ChatGPT. Arbetsmallen är ett redaktionellt förslag.</p>' : ''}${plantCta}</article><p style="margin-top:32px"><a href="/login?mode=register">Skapa gratis konto</a></p></main></div>`;
 }
 
 export function pageSchema(page) {

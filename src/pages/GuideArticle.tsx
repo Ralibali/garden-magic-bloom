@@ -22,6 +22,7 @@ import RelatedSowingTimes from '@/components/RelatedSowingTimes';
 import PublicLayout from '@/components/PublicLayout';
 import PublicNotFound from '@/components/PublicNotFound';
 import { extractHeadings, injectHeadingIds, sortRelatedPosts, pickContextualCta } from '@/lib/blogArticle';
+import { insertBlogSponsoredOffer } from '@/lib/blogSponsoredOffer.mjs';
 import { trackEvent } from '@/lib/analytics';
 
 const categoryLabels: Record<string, string> = {
@@ -186,7 +187,10 @@ function PublishedArticle() {
   const seoImage = post?.cover_image_url || '/blog-images/spring-garden.jpg';
 
   const rawHtml = useMemo(
-    () => post ? renderContent(post.content, allPosts.filter(p => p.slug !== slug).map(p => ({ title: p.title, slug: p.slug })), glossary) + post.appendixHtml : '',
+    () => post ? insertBlogSponsoredOffer(
+      `/blogg/${post.slug}`,
+      renderContent(post.content, allPosts.filter(p => p.slug !== slug).map(p => ({ title: p.title, slug: p.slug })), glossary) + post.appendixHtml,
+    ) : '',
     [post, allPosts, slug, glossary],
   );
   const headings = useMemo(() => extractHeadings(rawHtml), [rawHtml]);

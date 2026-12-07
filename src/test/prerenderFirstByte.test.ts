@@ -38,6 +38,28 @@ const TEMPLATE = `<!doctype html>
 </html>`;
 
 describe('prerender first-byte for rebuilt homepage shells', () => {
+  it.each([
+    ['/blogg/odla-gurka-vaxthus-guide', 'Gödsling och vattning', 'Vanliga problem', true],
+    ['/blogg/vattningsvakt-checklista-tradgard', 'Gör ett provbesök före resan', 'Spara en kort logg efter varje besök', true],
+    ['/blogg/annan-guide', 'Gödsling och vattning', 'Vanliga problem', false],
+    ['/blogg/odla-gurka-vaxthus-guide', 'Ändrad rubrik', 'Vanliga problem', false],
+  ])('renders the sponsored box only with matching route and section for %s', (route, after, before, expected) => {
+    const html = renderPage(TEMPLATE, {
+      route, title: 'Guide', heading: 'Guide', description: 'En guide.',
+      articleContent: `## ${after}\n\nAnvänd det du har.\n\n## ${before}\n\nFortsätt läsa.`,
+    });
+    const ad = 'data-cta="sponsored-watering"';
+    expect(html.match(/data-cta="sponsored-watering"/g) ?? []).toHaveLength(expected ? 1 : 0);
+    if (expected) {
+      expect(html).toContain('href="https://addrevenue.io/t?a=985743&amp;c=3467735"');
+      expect(html).toContain('rel="sponsored noopener noreferrer"');
+      expect(html.indexOf(ad)).toBeGreaterThan(html.indexOf('Använd det du har.'));
+      expect(html.indexOf(ad)).toBeLessThan(html.indexOf(`<h2>${before}</h2>`));
+      expect(html).toContain('Odlingsdagboken kan få provision');
+    }
+    expect(html).toContain(`href="https://odlingsdagboken.com${route}"`);
+  });
+
   it('keeps the complete stored HTML article and product link while stripping executable markup', () => {
     const html = renderPage(TEMPLATE, {
       route: '/blogg/overlamning', title: 'Överlämning', heading: 'Överlämning', description: 'Ingress',

@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import GuideArticle from '@/pages/GuideArticle';
+import wateringArticle from '../../content/editorial/articles/vattningsvakt-checklista-tradgard.json';
 import type { loadPublicBlogPost } from '@/lib/publicBlog';
 
 const { readPost } = vi.hoisted(() => ({ readPost: vi.fn() }));
@@ -28,11 +29,11 @@ const article = {
   meta_description: '', meta_title: '', published_at: '', updated_at: '', tags: [],
 } satisfies Awaited<ReturnType<typeof loadPublicBlogPost>>;
 
-function open() {
+function open(slug = article.slug) {
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/blogg/testartikel']}>
+      <MemoryRouter initialEntries={[`/blogg/${slug}`]}>
         <Routes><Route path="/blogg/:slug" element={<GuideArticle />} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -77,4 +78,36 @@ describe('reading a published article', () => {
     expect(await screen.findByRole('img', { name: 'Röda tomater' })).toHaveAttribute('title', 'Vår skörd');
     expect(screen.getByRole('link', { name: 'Basilika' })).toHaveAttribute('href', '/vaxter/basilika');
   });
+  it.each([
+    {
+      slug: wateringArticle.slug,
+      content: wateringArticle.content_html,
+      after: 'Gör ett provbesök före resan',
+      before: 'Spara en kort logg efter varje besök',
+    },
+    {
+      slug: 'odla-gurka-vaxthus-guide',
+      content: '## Gödsling och vattning\n\nVattna vid behov.\n\n## Vanliga problem\n\nKontrollera jorden.',
+      after: 'Gödsling och vattning',
+      before: 'Vanliga problem',
+    },
+  ])('shows one sponsored link after the relevant section of $slug', async ({ slug, content, after, before }) => {
+    readPost.mockResolvedValue({ ...article, slug, content });
+    open(slug);
+    const ad = await screen.findByRole('complementary', { name: 'Annons för Din Trädgård' });
+    expect(screen.getAllByRole('complementary', { name: 'Annons för Din Trädgård' })).toHaveLength(1);
+    expect(ad).toHaveTextContent('Odlingsdagboken kan få provision');
+    expect(ad.querySelector('a')).toHaveAttribute('href', 'https://addrevenue.io/t?a=985743&c=3467735');
+    expect(ad.querySelector('a')).toHaveAttribute('rel', 'sponsored noopener noreferrer');
+    expect(screen.getByRole('heading', { name: after }).compareDocumentPosition(ad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(ad.nextElementSibling).toBe(screen.getByRole('heading', { name: before }));
+  });
+
+  it('leaves an unrelated article ad-free even when it uses the same headings', async () => {
+    readPost.mockResolvedValue({ ...article, content: wateringArticle.content_html });
+    open();
+    expect(await screen.findByRole('heading', { name: 'Gör ett provbesök före resan' })).toBeVisible();
+    expect(screen.queryByRole('complementary', { name: 'Annons för Din Trädgård' })).not.toBeInTheDocument();
+  });
+
 });

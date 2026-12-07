@@ -1,7 +1,9 @@
+import { DIN_TRADGARD_TRACKING_LINK } from './blogSponsoredOffer.mjs';
+
 /** Disclosed Addrevenue offer for Odlingsdagboken /odlingskalender/maj only. Copy is verbatim READY 2026-09-02. */
 export const DIN_TRADGARD_MAJ_ANNONS = {
   route: '/odlingskalender/maj',
-  href: 'https://addrevenue.io/t?a=985743&c=3467735',
+  href: DIN_TRADGARD_TRACKING_LINK,
   disclosure: 'Annons',
   disclosureLine: 'Affiliatelänkar till Din trädgård.',
   linkText: 'Nät, stöd och redskap i maj',
