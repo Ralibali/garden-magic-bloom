@@ -1,5 +1,11 @@
 .public-site { background:hsl(var(--background)); color:hsl(var(--foreground)); }
 .juice-container { width:min(1216px,calc(100% - 64px)); margin-inline:auto; }
+/* The crawlable calendar remains usable before the interactive page loads. */
+.calendar-table-scroll { max-width:100%; overflow-x:auto; margin-block:1rem; }
+.calendar-table-scroll:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.calendar-table-scroll table { width:100%; border-collapse:collapse; text-align:start; }
+.calendar-table-scroll caption { padding-block:.5rem; text-align:start; }
+.calendar-table-scroll :is(th,td) { padding:.5rem .75rem; border-bottom:1px solid #d6cfc4; text-align:start; vertical-align:top; }
 .juice-site-header { position:sticky; top:0; z-index:40; background:hsl(var(--background)/.97); border-bottom:1px solid hsl(var(--border)/.55); }
 .juice-header-inner,.juice-header-actions,.juice-brand,.juice-desktop-nav,.juice-login { display:flex; align-items:center; }
 .juice-header-inner { min-height:76px; justify-content:space-between; gap:24px; }
