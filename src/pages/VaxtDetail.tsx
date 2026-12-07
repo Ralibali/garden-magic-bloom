@@ -21,6 +21,7 @@ import { plantCtaCrop, readPrerenderBoot } from '@/lib/prerenderBoot';
 
 import { GrowingGuideBody, GrowingGuidePhoto } from '@/components/GrowingGuideBody';
 import { growingGuideSchema, growingGuides } from '@/lib/growingGuides';
+import { CHILI_GUIDE_SLUG, CHILI_GUIDE_H1, CHILI_GUIDE_SEO_TITLE } from '@/lib/chiliGuideTitle.mjs';
 
 export default function VaxtDetail() {
   const { slug } = useParams();
@@ -62,6 +63,7 @@ function CmsPlantDetail() {
   });
 
   const cropName = plantCtaCrop(plant, boot, slug);
+  const isChiliGuide = slug === CHILI_GUIDE_SLUG;
 
   if (isLoading) {
     return (
@@ -70,7 +72,7 @@ function CmsPlantDetail() {
           {cropName && (
             <>
               <h1 className="text-4xl sm:text-5xl font-serif text-foreground leading-tight mb-6">
-                Odla {cropName} i Sverige – komplett guide
+                {isChiliGuide ? CHILI_GUIDE_H1 : `Odla ${cropName} i Sverige – komplett guide`}
               </h1>
               <AddPlantCta crop={cropName} slug={slug} className="mb-10" />
             </>
@@ -87,7 +89,7 @@ function CmsPlantDetail() {
         <PublicLayout>
           <article className="max-w-3xl mx-auto px-4 py-10 sm:py-14">
             <h1 className="text-4xl sm:text-5xl font-serif text-foreground leading-tight mb-6">
-              Odla {cropName} i Sverige – komplett guide
+              {isChiliGuide ? CHILI_GUIDE_H1 : `Odla ${cropName} i Sverige – komplett guide`}
             </h1>
             <AddPlantCta crop={cropName} slug={slug} className="mb-10" />
           </article>
@@ -110,7 +112,7 @@ function CmsPlantDetail() {
   const jsonLd: any[] = [
     {
       '@type': 'Article',
-      headline: `Odla ${plant.name} i Sverige – Komplett guide`,
+      headline: isChiliGuide ? CHILI_GUIDE_H1 : `Odla ${plant.name} i Sverige – Komplett guide`,
       description: plant.description_short,
       datePublished: plant.created_at,
       dateModified: plant.updated_at,
@@ -159,7 +161,7 @@ function CmsPlantDetail() {
   return (
     <PublicLayout>
       <Seo
-        title={`Odla ${plant.name} i Sverige – Komplett guide | Odlingsdagboken`}
+        title={isChiliGuide ? CHILI_GUIDE_SEO_TITLE : `Odla ${plant.name} i Sverige – Komplett guide | Odlingsdagboken`}
         description={plant.description_short}
         path={`/vaxter/${plant.slug}`}
         ogType="article"
@@ -185,7 +187,7 @@ function CmsPlantDetail() {
             {plant.difficulty && <Badge variant="outline">Svårighet: {plant.difficulty}</Badge>}
           </div>
           <h1 className="text-4xl sm:text-5xl font-serif text-foreground leading-tight mb-3">
-            Odla {plant.name} i Sverige – Komplett guide
+            {isChiliGuide ? CHILI_GUIDE_H1 : `Odla ${plant.name} i Sverige – Komplett guide`}
           </h1>
           {plant.latin_name && (
             <p className="text-lg italic text-muted-foreground">{plant.latin_name}</p>

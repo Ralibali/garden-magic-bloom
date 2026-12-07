@@ -60,7 +60,8 @@ describe('garden home journeys', () => {
   it('keeps the cultivation identity when opening a home card', async () => {
     mocks.garden.mockResolvedValue({ ...empty, sowings: [{ id: 'tomato', variety: 'Sungold', status: 'sown', sow_date: '2026-09-20', plant_kind: 'edible' }] });
     show();
-    fireEvent.click(await screen.findByRole('link', { name: /Sungold/ }));
+    const cultivations = await screen.findByRole('region', { name: 'Egna odlingar' });
+    fireEvent.click(await within(cultivations).findByRole('link', { name: /Sungold/ }));
     expect(await screen.findByTestId('destination')).toHaveTextContent('"cultivationId":"sowing:tomato"');
   });
   it('lets a failed profile read recover before presenting advice', async () => {

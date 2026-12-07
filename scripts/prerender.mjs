@@ -6,6 +6,7 @@ import { renderPublicHome } from './home-page.mjs';
 import { withPublicIndexes } from './public-index-pages.mjs';
 import { fetchPublicRows } from './public-content-fetch.mjs';
 import { renderBlogContent } from './blog-content.mjs';
+import { CHILI_GUIDE_SLUG, CHILI_GUIDE_H1, CHILI_GUIDE_SEO_TITLE } from '../src/lib/chiliGuideTitle.mjs';
 import { loadSeasonContent, seasonPages } from './season-pages.mjs';
 import { sharedPostHead, writeLegacyRoutes } from './public-redirects.mjs';
 import { renderSitemap } from './sitemap.mjs';
@@ -137,10 +138,11 @@ async function loadDynamicPages(guideLib, season) {
 
     for (const plant of plants || []) {
       if (season.FEATURED_PLANT_SLUGS.includes(plant.slug)) continue;
-      const heading = `Odla ${plant.name} i Sverige – komplett guide`;
+      const isChiliGuide = plant.slug === CHILI_GUIDE_SLUG;
+      const heading = isChiliGuide ? CHILI_GUIDE_H1 : `Odla ${plant.name} i Sverige – komplett guide`;
       pages.push({
         route: `/vaxter/${plant.slug}`,
-        title: `${heading} | Odlingsdagboken`,
+        title: isChiliGuide ? CHILI_GUIDE_SEO_TITLE : `${heading} | Odlingsdagboken`,
         heading,
         description: truncate(plant.description_short || plant.description_long || `Så odlar du ${plant.name} i svenska förhållanden.`),
         contentHtml: renderBlogContent(plant.description_long || plant.description_short) + renderBlogContent(plant.content_html?.trim().replace(/^`{3}(?:html)?\s*|\s*`{3}$/gi, ''))
