@@ -1,9 +1,8 @@
 import { freeFeatures, plusFeatures } from '@/lib/publicPricing';
 import { Seo } from '@/hooks/useSeo';
 import PublicLayout from '@/components/PublicLayout';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Check, Sprout, Crown, Sparkles } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { Check, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const faq = [
@@ -15,6 +14,9 @@ const faq = [
 ];
 
 export default function Priser() {
+  const { isAuthenticated } = useAuth();
+  const signup = '/login?mode=register';
+
   return (
     <PublicLayout>
       <Seo
@@ -36,20 +38,53 @@ export default function Priser() {
         ]}
       />
 
-      <section className="max-w-5xl mx-auto px-4 py-12 sm:py-16">
-        <header className="text-center mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/8 text-primary text-xs font-medium mb-4"><Sparkles className="h-3.5 w-3.5" /> Enkel och tydlig prissättning</div>
-          <h1 className="text-4xl sm:text-5xl font-serif text-foreground mb-4 leading-tight">Börja gratis. Uppgradera när historiken börjar växa.</h1>
-          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">Gratis räcker för att prova hela grundidén. Plus tar bort gränserna och hjälper dig jämföra säsonger på riktigt.</p>
+      <section className="od-prices juice-container" aria-labelledby="plans-heading">
+        <header className="od-prices-intro">
+          <h1 id="plans-heading">Gratis eller Plus?</h1>
+          <p>Prova Plus i 14 dagar när du skapar konto. Inget betalkort behövs.</p>
         </header>
 
-        <div className="grid md:grid-cols-2 gap-6 mb-12">
-          <Card className="border-border/50"><CardContent className="p-8 space-y-5"><div><h2 className="font-serif text-2xl">Gratis</h2><p className="text-sm text-muted-foreground mt-1">För att komma igång och bygga din första historik</p></div><div className="flex items-baseline gap-1"><span className="text-4xl font-serif">0 kr</span><span className="text-sm text-muted-foreground">/år</span></div><ul className="space-y-2.5 text-sm">{freeFeatures.map((feature) => <li key={feature} className="flex gap-2"><Check className="h-4 w-4 text-primary shrink-0 mt-0.5" /><span>{feature}</span></li>)}</ul><Button asChild variant="outline" className="w-full rounded-xl"><Link to="/login?mode=register">Skapa gratis konto</Link></Button></CardContent></Card>
-
-          <Card className="border-primary/40 shadow-md relative overflow-hidden"><div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold uppercase tracking-wider">14 dagar gratis</div><CardContent className="p-8 space-y-5"><div><h2 className="font-serif text-2xl flex items-center gap-2"><Crown className="h-5 w-5 text-primary" /> Plus</h2><p className="text-sm text-muted-foreground mt-1">För dig som vill följa hela odlingen över tid</p></div><div className="flex items-baseline gap-1"><span className="text-4xl font-serif">99 kr</span><span className="text-sm text-muted-foreground">/år</span></div><p className="text-xs text-muted-foreground -mt-3">Cirka åtta kronor per månad</p><ul className="space-y-2.5 text-sm">{plusFeatures.map((feature) => <li key={feature} className="flex gap-2"><Check className="h-4 w-4 text-primary shrink-0 mt-0.5" /><span>{feature}</span></li>)}</ul><Button asChild className="w-full rounded-xl gap-2"><Link to="/login?mode=register"><Sprout className="h-4 w-4" /> Starta provperiod</Link></Button></CardContent></Card>
+        <div className="od-plans">
+          <article className="od-plan">
+            <h2>Gratis</h2>
+            <p className="od-plan-price">0 kr <span>/ år</span></p>
+            <p className="od-plan-summary">Tre bäddar, tio sådder och obegränsad skördelogg.</p>
+            <Link to={isAuthenticated ? '/app' : signup} className="juice-button juice-button-secondary">
+              {isAuthenticated ? 'Till min odling' : 'Börja gratis'}
+            </Link>
+          </article>
+          <article className="od-plan od-plan-plus">
+            <h2>Plus</h2>
+            <p className="od-plan-price">99 kr <span>/ år</span></p>
+            <p className="od-plan-summary">Obegränsat med bäddar och sådder. Jämför dina säsonger.</p>
+            <Link to={isAuthenticated ? '/app/premium' : signup} className="juice-button">
+              {isAuthenticated ? 'Till Plus' : 'Prova Plus'}
+            </Link>
+          </article>
         </div>
 
-        <section className="max-w-2xl mx-auto space-y-6"><h2 className="font-serif text-2xl text-center">Vanliga frågor om priser</h2>{faq.map(({ q, a }) => <details key={q} className="group border border-border/50 rounded-xl p-4 [&_summary::-webkit-details-marker]:hidden"><summary className="cursor-pointer font-medium flex items-center justify-between gap-2">{q}<span className="text-muted-foreground group-open:rotate-45 transition-transform text-lg leading-none">+</span></summary><p className="text-sm text-muted-foreground mt-3 leading-relaxed">{a}</p></details>)}</section>
+        <section aria-labelledby="included-heading" className="od-prices-included">
+          <h2 id="included-heading">Vad ingår?</h2>
+          <div className="od-plans">
+            {[{ title: 'I Gratis', features: freeFeatures }, { title: 'Med Plus får du även', features: plusFeatures }].map(({ title, features }) => (
+              <div key={title}>
+                <h3>{title}</h3>
+                <ul>
+                  {features.map(feature => <li key={feature}><Check size={17} aria-hidden="true" />{feature}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section aria-labelledby="price-faq-heading" className="od-prices-faq">
+          <h2 id="price-faq-heading">Vanliga frågor om priser</h2>
+          {faq.map(({ q, a }) => (
+            <details key={q}>
+              <summary>{q}<ChevronDown size={18} aria-hidden="true" /></summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </section>
       </section>
     </PublicLayout>
   );
