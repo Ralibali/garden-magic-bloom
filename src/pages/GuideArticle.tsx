@@ -1,3 +1,4 @@
+import { wrapTablesForMobile } from '@/lib/articleTables.mjs';
 import { readPrerenderBoot } from '@/lib/prerenderBoot';
 import { Navigate, useLocation } from 'react-router-dom';
 import { blogDestination } from '../../supabase/functions/_shared/publicSeoRoutes';
@@ -75,11 +76,6 @@ function renderMarkdown(md: string): string {
     .replace(/\n/g, '<br />')
     .replace(/\uE000od-image-(\d+)\uE001/g, (original, index) => images[Number(index)] ?? original);
   return `<p>${html}</p>`;
-}
-
-/** Wrap raw <table> in a horizontally scrollable container for mobile. */
-function wrapTablesForMobile(html: string): string {
-  return html.replace(/<table(\s[^>]*)?>([\s\S]*?)<\/table>/gi, (m) => `<div class="table-wrapper table-scroll" tabindex="0" role="region" aria-label="Tabell – scrolla i sidled">${m}</div>`);
 }
 
 function renderContent(
