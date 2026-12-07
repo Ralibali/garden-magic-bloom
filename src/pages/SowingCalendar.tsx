@@ -469,6 +469,7 @@ export default function SowingCalendar() {
           initialYear={entryIntent.season}
           existingKeys={existingPlanKeys}
           onCreate={createSeasonPlan}
+          onLogSowing={actions.logSowing}
         />
       )}
     </div>

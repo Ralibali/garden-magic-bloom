@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mocks = vi.hoisted(() => ({
@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getHarvests: vi.fn(),
   getReminderSettings: vi.fn(),
   updateSowing: vi.fn(),
+  createSowing: vi.fn(),
   updateProfile: vi.fn(),
   addReminder: vi.fn(),
   seedRpc: vi.fn(),
@@ -25,9 +26,16 @@ vi.mock('@/lib/api', () => ({
     getHarvests: mocks.getHarvests,
     getReminderSettings: mocks.getReminderSettings,
     updateSowing: mocks.updateSowing,
+    createSowing: mocks.createSowing,
+    getBeds: async () => [],
     updateProfile: mocks.updateProfile,
   },
 }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'gardener', is_premium: false } }) }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({
+  select: () => ({ order: async () => ({ data: [] }), not: async () => ({ data: [] }) }),
+}) } }));
+vi.mock('@/lib/analytics', () => ({ recordProductActivity: vi.fn() }));
 vi.mock('@/lib/reminders', () => ({ addReminder: mocks.addReminder }));
 vi.mock('@/lib/seedPlans', () => ({ seedRpc: mocks.seedRpc }));
 vi.mock('@/lib/native', () => ({ isNativeApp: () => false }));
@@ -38,6 +46,7 @@ vi.mock('@/lib/gardenToday', async (importOriginal) => ({
 }));
 
 import { buildSeasonPlan } from '@/lib/gardenCalendar';
+import Sowings from '@/pages/Sowings';
 import SowingCalendar from '@/pages/SowingCalendar';
 
 const tomato = {
@@ -58,7 +67,10 @@ function show(state?: Record<string, unknown>, search = '') {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[{ pathname: '/app/calendar', state, search }]}>
-        <SowingCalendar />
+        <Routes>
+          <Route path="/app/calendar" element={<SowingCalendar />} />
+          <Route path="/app/sowings" element={<Sowings />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -242,6 +254,24 @@ describe('Odlingskalender', () => {
     expect(await within(dialog).findByText(/Din länk är aktiv sedan 1 maj/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Senast hämtad 11 maj/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Skapa ny länk' })).toBeInTheDocument();
+  });
+
+  it('öppnar såloggen med tomat och dagens datum när odlaren väljer att logga', async () => {
+    show({ planCrops: ['Tomat'], zone: 5 });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/enligt zon 5/)).toBeInTheDocument();
+    mocks.getSowings.mockResolvedValue([]);
+    mocks.createSowing.mockResolvedValue({ id: 'new-tomato' });
+    const log = within(dialog).getByRole('button', { name: 'Logga sådd av tomat' });
+    fireEvent.click(log);
+    const form = await screen.findByRole('dialog');
+    expect(within(form).getByDisplayValue('Tomat')).toBeInTheDocument();
+    expect(mocks.createSowing).not.toHaveBeenCalled();
+    fireEvent.click(within(form).getByRole('button', { name: 'Spara sådd' }));
+    await waitFor(() => expect(mocks.createSowing).toHaveBeenCalledWith(
+      expect.objectContaining({ variety: 'Tomat', sow_date: '2026-05-12', type: 'indoor' }),
+    ));
+    expect(mocks.addReminder).not.toHaveBeenCalled();
   });
 
   it('öppnar säsongsplaneraren med grödan och zonen från en såtidssida', async () => {
