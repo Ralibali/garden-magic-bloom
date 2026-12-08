@@ -40,9 +40,8 @@ export default function GrowthHome() {
       <div className="juice-home">
         <section className="juice-hero" aria-labelledby="hero-heading">
           <div className="juice-container">
-            <p className="juice-eyebrow">En digital odlingsdagbok för livet som växer</p>
             <h1 id="hero-heading" className="juice-hero-title">Din odling, från första<br className="hidden sm:block" /> fröet till nästa säsong.</h1>
-            <p className="juice-hero-copy">Så, skörda och kom ihåg. Samla planerna, bilderna och de små lärdomarna i en dagbok som växer med dig.</p>
+            <p className="juice-hero-copy">Odlingsdagboken är en digital odlingsdagbok för svenska hobbyodlare. Planera sådden efter din odlingszon och spara foton och skördar från varje bädd.</p>
             <div className="juice-hero-actions">
               <Link to={startHref} className="juice-button" onClick={() => trackCta('hero_primary')}>{startLabel}<ArrowRight aria-hidden="true" /></Link>
               <Link to="/sakalender?via=startsidan" className="juice-text-link" onClick={() => trackCta('hero_calendar')}>Prova såkalendern <ArrowRight aria-hidden="true" /></Link>
@@ -89,7 +88,12 @@ export default function GrowthHome() {
         </section>
         <section className="juice-faq juice-container" aria-labelledby="faq-heading">
           <div className="juice-section-intro"><p className="juice-eyebrow">Bra att veta innan du börjar</p><h2 id="faq-heading">Vanliga frågor</h2></div>
-          <div className="juice-faq-list">{HOME_FAQS.map(({ q, a }) => <details key={q}><summary>{q}<span aria-hidden="true">+</span></summary><p>{a}</p></details>)}</div>
+          <div className="juice-faq-list">{HOME_FAQS.map(({ q, a, link }) => (
+            <details key={q}>
+              <summary>{q}<span aria-hidden="true">+</span></summary>
+              <p>{a}{link && <> <Link className="underline" to={link.href}>{link.label}</Link>.</>}</p>
+            </details>
+          ))}</div>
         </section>
         <section className="juice-final juice-container" aria-labelledby="signup-heading">
           <div><p className="juice-eyebrow">Lite mer koll. Mycket mer odlingsglädje.</p><h2 id="signup-heading">Nästa kapitel börjar<br />i din egen odling.</h2><p>Samla det du vill komma ihåg. En sådd, en bild och en liten upptäckt i taget.</p></div>
