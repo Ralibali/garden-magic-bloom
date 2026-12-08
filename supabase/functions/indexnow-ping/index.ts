@@ -2,15 +2,13 @@
 // Triggas från Postgres-trigger (pg_net) eller manuellt från admin-panelen.
 import { z } from "https://esm.sh/zod@3.23.8";
 
+import { submitIndexNow } from "../_shared/indexNow.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Content-Type": "application/json",
 };
-
-const HOST = "odlingsdagboken.com";
-const KEY = "cf82dd06e2cee2bb8a1101be1c96df38";
-const KEY_LOCATION = `https://${HOST}/${KEY}.txt`;
 
 const Body = z.object({
   paths: z.array(z.string().min(1).max(500)).min(1).max(10000),
@@ -35,31 +33,11 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ error: parsed.error.flatten() }), { status: 400, headers: corsHeaders });
   }
 
-  const urlList = parsed.data.paths.map(p => `https://${HOST}${p.startsWith("/") ? p : "/" + p}`);
-
-  const payload = {
-    host: HOST,
-    key: KEY,
-    keyLocation: KEY_LOCATION,
-    urlList,
-  };
-
-  const results: Array<{ endpoint: string; status: number; ok: boolean }> = [];
-  for (const endpoint of ["https://api.indexnow.org/indexnow", "https://www.bing.com/indexnow"]) {
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-        body: JSON.stringify(payload),
-      });
-      // Consume body to avoid leaks
-      await res.text();
-      results.push({ endpoint, status: res.status, ok: res.ok });
-    } catch (e) {
-      results.push({ endpoint, status: 0, ok: false });
-      console.error("IndexNow error:", endpoint, e);
-    }
+  const { accepted, urlList, results } = await submitIndexNow(parsed.data.paths);
+  if (!accepted) {
+    return new Response(JSON.stringify({ error: "IndexNow tog inte emot några adresser", pinged: [], results }), {
+      status: 502, headers: corsHeaders,
+    });
   }
-
   return new Response(JSON.stringify({ pinged: urlList, results }), { headers: corsHeaders });
 });
