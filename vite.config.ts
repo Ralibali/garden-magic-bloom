@@ -133,8 +133,7 @@ export default defineConfig(({ mode }) => ({
         ],
       },
     }),
-    // The visualizer uses its own Rollup types; Vite runs the same plugin hooks.
-    mode !== "native" && (visualizer({ filename: "bundle-stats.html", gzipSize: true, brotliSize: true, open: false }) as unknown as Plugin),
+    mode !== "native" && visualizer({ filename: "bundle-stats.html", gzipSize: true, brotliSize: true, open: false }),
     stampPublishId(),
     mode !== "native" && prerenderOnBuild(),
   ].filter(Boolean),
