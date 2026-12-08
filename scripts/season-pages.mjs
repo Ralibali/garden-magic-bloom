@@ -16,6 +16,8 @@ export async function loadSeasonContent() {
       "export * from './src/lib/growingGuides';",
       "export * from './src/components/SoilExplanation';",
       "export * from './src/lib/soilCalculator';",
+      "export * from './src/components/RotationExplanation';",
+      "export * from './src/lib/rotationCheck';",
       "export * from './src/lib/seasonArticles';",
       "export * from './supabase/functions/_shared/publicSeoRoutes';",
     ].join('\n'), resolveDir: root },
@@ -30,6 +32,8 @@ export function seasonPages(lib) {
   const pages = [
     { route: lib.SOIL_PATH, title: lib.SOIL_TITLE + ' – liter, säckar och vikt', heading: lib.SOIL_TITLE, description: lib.SOIL_DESCRIPTION,
       modifiedTime: '2026-12-05T00:00:00.000Z', contentHtml: render(lib.SoilExplanation) },
+    { route: lib.ROTATION_PATH, title: lib.ROTATION_TITLE, heading: lib.ROTATION_TITLE, description: lib.ROTATION_DESCRIPTION,
+      modifiedTime: '2026-12-08T00:00:00.000Z', contentHtml: render(lib.RotationExplanation) },
     { route: lib.ZONE_PATH, title: lib.ZONE_HEADING + ' Sveriges odlingszoner 1–8', heading: lib.ZONE_HEADING,
       description: lib.ZONE_DESCRIPTION, contentHtml: render(lib.ZoneOverviewBody), schemaType: 'CollectionPage' },
     ...lib.zoneProfiles.map(profile => {

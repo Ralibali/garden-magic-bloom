@@ -46,6 +46,7 @@ Deno.serve(async (req) => {
     "",
     `- [Alla såtider](${BASE}${SATIDER_PATH}): När ska man så, förodla, plantera ut och skörda – vecka för vecka i zon 1–8`,
     `- [Jordkalkylator för pallkrage](${BASE}/verktyg/jordkalkylator-pallkrage)`,
+    `- [Kolla växtföljden i dina bäddar](${BASE}/verktyg/vaxtfoljd)`,
     `- [Sista frost](${BASE}${FROST_PATH}): Normal sista vårfrost och första höstfrost per ort och odlingszon`,
   );
   for (const crop of SATIDER_CROPS) {

@@ -17,7 +17,7 @@ export const PUBLIC_NAV = [
 
 const footerGroups = [
   { title: 'Din odlingsdagbok', links: [['Så fungerar det', '/hur-det-fungerar'], ['Alla funktioner', '/funktioner'], ['Gratis & Plus', '/priser'], ['Odlingscoachen Gro', '/gro'], ['Installera webbappen', '/install']] },
-  { title: 'Odla med kunskap', links: [['Såkalender', '/sakalender'], ['Månad för månad', '/odlingskalender'], ['Hitta din odlingszon', '/odlingszon'], ['Sista frost', '/sista-frost'], ['Växtbibliotek', '/vaxter'], ['Jordkalkylator', '/verktyg/jordkalkylator-pallkrage']] },
+  { title: 'Odla med kunskap', links: [['Såkalender', '/sakalender'], ['Månad för månad', '/odlingskalender'], ['Hitta din odlingszon', '/odlingszon'], ['Sista frost', '/sista-frost'], ['Växtbibliotek', '/vaxter'], ['Jordkalkylator', '/verktyg/jordkalkylator-pallkrage'], ['Kolla växtföljden', '/verktyg/vaxtfoljd']] },
   { title: 'Lär känna oss', links: [['Odlingsbloggen', '/blogg'], ['Om Odlingsdagboken', '/om-oss'], ['Odlingsakuten', '/odlingsakuten'], ['Villkor', '/terms'], ['Integritet', '/terms#integritet'], ['Radera konto', '/radera-konto']] },
 ];
 
