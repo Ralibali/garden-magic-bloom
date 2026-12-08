@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Check, Loader2, Wand2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { sowingMatrix } from '@/data/sowingMatrix';
+import { getCropTiming, sowingMatrix } from '@/data/sowingMatrix';
 import { buildSeasonPlan, formatLongDate, MONTHS_SV, type SeasonPlanItem } from '@/lib/gardenCalendar';
 import { GUIDE_STYLE } from './calendarStyles';
 
@@ -16,6 +16,7 @@ type Props = {
   suggestedCrops: string[];
   /** Planer som redan finns som påminnelser (source_action_id). */
   existingKeys: Set<string>;
+  onLogSowing: (crop: string, date: string, type: 'indoor' | 'direct') => void;
   onCreate: (items: SeasonPlanItem[], onProgress: (done: number) => void) => Promise<number>;
 };
 
@@ -29,7 +30,7 @@ const CATEGORY_ORDER: { key: string; label: string }[] = [
   { key: 'flerårigt', label: 'Fleråriga' },
 ];
 
-export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today, initialYear, suggestedCrops, existingKeys, onCreate }: Props) {
+export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today, initialYear, suggestedCrops, existingKeys, onCreate, onLogSowing }: Props) {
   const thisYear = Number(today.slice(0, 4));
   // Från september planerar de flesta nästa säsong.
   const [year, setYear] = useState(() => initialYear === thisYear || initialYear === thisYear + 1 ? initialYear : (Number(today.slice(5, 7)) >= 9 ? thisYear + 1 : thisYear));
@@ -37,6 +38,7 @@ export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today,
   const [progress, setProgress] = useState<number | null>(null);
 
   const plan = useMemo(() => buildSeasonPlan([...selected], zone, year, today), [selected, zone, year, today]);
+  const singleCrop = selected.size === 1 ? [...selected][0] : undefined;
   const fresh = useMemo(() => plan.filter((item) => !existingKeys.has(item.key)), [plan, existingKeys]);
   const byMonth = useMemo(() => {
     const groups = new Map<number, SeasonPlanItem[]>();
@@ -144,6 +146,14 @@ export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today,
         </div>
 
         <DialogFooter className="gap-2 sm:gap-0">
+          {singleCrop && (
+            <Button variant="outline" disabled={progress !== null} onClick={() => {
+              const timing = getCropTiming(singleCrop, zone);
+              onLogSowing(singleCrop, today, timing?.preStart && !timing.directSowStart ? 'indoor' : 'direct');
+            }}>
+              Logga sådd av {singleCrop.toLocaleLowerCase('sv')}
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={progress !== null}>Avbryt</Button>
           <Button onClick={() => void create()} disabled={!fresh.length || progress !== null} className="gap-2">
             {progress !== null ? <><Loader2 className="h-4 w-4 animate-spin" /> Sparar {progress}/{fresh.length}</> : <>{fresh.length === 1 ? 'Lägg in 1 påminnelse' : `Lägg in ${fresh.length || ''} påminnelser`}</>}
