@@ -8,7 +8,7 @@ describe('public home before JavaScript', () => {
     expect(home.rootHtml.match(/<h1(?:\s|>)/g)).toHaveLength(1);
     expect(home.rootHtml.match(/<main(?:\s|>)/g)).toHaveLength(1);
     expect(home.rootHtml).toContain('/images/juice/garden-community.webp');
-    for (const href of ['/sakalender','/blogg','/login?mode=register','/priser','/hur-det-fungerar']) {
+    for (const href of ['/sakalender','/blogg','/login?mode=register','/priser','/hur-det-fungerar','/blogg/pallkrage-storlek-guide']) {
       expect(home.rootHtml).toContain('href="' + href + '"');
     }
     const faq = home.schema.find((item: { '@type': string }) => item['@type'] === 'FAQPage');
