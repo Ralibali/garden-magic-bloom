@@ -1,10 +1,16 @@
+import planningApps from '@/data/season-articles/basta-appar-for-odlingsplanering.json';
 import frame from '@/data/season-articles/pallkrage-storlek-guide.json';
 import seedlings from '@/data/season-articles/forodla-inomhus-guide.json';
 import journal from '../../supabase/functions/_shared/journal-consolidation.json' with { type: 'json' };
 import { blogDestination } from '../../supabase/functions/_shared/publicSeoRoutes';
 import { legacyBlogTarget } from './legacyBlog';
 
-const seasonArticles = [frame, seedlings];
+const revision = '2026-11-30T00:00:00.000Z';
+const seasonArticles = [
+  { ...frame, revision },
+  { ...seedlings, revision },
+  { ...planningApps, revision: '2026-12-08T00:00:00.000Z' },
+];
 export const isSeasonArticle = (slug: string) => seasonArticles.some(article => article.slug === slug);
 
 function canonicalArticleLink(href: string) {
@@ -33,20 +39,19 @@ function updateContentLinks(content: string) {
       : start + canonicalArticleLink(mdHref) + end);
 }
 
-const revision = '2026-11-30T00:00:00.000Z';
-
 export function publicArticleSummary<T extends { slug: string; title: string; excerpt: string | null; cover_image_url: string | null; updated_at?: string }>(post: T) {
   const article = seasonArticles.find(item => item.slug === post.slug);
-  if (!article || (post.updated_at && Date.parse(post.updated_at) > Date.parse(revision))) return post;
-  return { ...post, title: article.heading, excerpt: article.intro, cover_image_url: article.image, updated_at: revision };
+  if (!article || (post.updated_at && Date.parse(post.updated_at) > Date.parse(article.revision))) return post;
+  return { ...post, title: article.heading, excerpt: article.intro, cover_image_url: article.image, updated_at: article.revision };
 }
 
 export function publicArticle<T extends { slug: string; title: string; content: string; updated_at?: string }>(post: T) {
   const article = seasonArticles.find(item => item.slug === post.slug);
   const appendix = journal.find(item => item.target === post.slug);
-  const newerCmsRevision = post.updated_at && Date.parse(post.updated_at) > Date.parse(revision);
+  const publishedRevision = article?.revision ?? revision;
+  const newerCmsRevision = post.updated_at && Date.parse(post.updated_at) > Date.parse(publishedRevision);
   const result = article && !newerCmsRevision ? { ...post, title: article.heading, meta_title: article.title, excerpt: article.intro,
     meta_description: article.description, cover_image_url: article.image, content: article.contentHtml } : post;
   // Original journal articles use Markdown as well as HTML. Append the HTML after rendering.
-  return { ...result, updated_at: (article || appendix) && !newerCmsRevision ? revision : post.updated_at, content: updateContentLinks(result.content || ''), appendixHtml: appendix?.contentHtml ?? '' };
+  return { ...result, updated_at: (article || appendix) && !newerCmsRevision ? publishedRevision : post.updated_at, content: updateContentLinks(result.content || ''), appendixHtml: appendix?.contentHtml ?? '' };
 }

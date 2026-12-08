@@ -8,7 +8,7 @@ import { renderPage } from '../../scripts/prerender-lib.mjs';
 import { renderSitemap } from '../../scripts/sitemap.mjs';
 import { sharedPostHead } from '../../scripts/public-redirects.mjs';
 import { legacyBlogTarget } from '@/lib/legacyBlog';
-import { publicArticle } from '@/lib/seasonArticles';
+import { publicArticle, publicArticleSummary } from '@/lib/seasonArticles';
 import blogMiddleware from '../../middleware';
 import { BLOG_DESTINATIONS } from '../../supabase/functions/_shared/publicSeoRoutes';
 
@@ -29,6 +29,25 @@ describe('public SEO destinations', async () => {
       const faq = page.schema.find(item => item['@type'] === 'FAQPage');
       expect([...document.querySelectorAll('summary')].map(el => el.textContent)).toEqual(faq.mainEntity.map(item => item.name));
     }
+  });
+
+  it('shows the same app comparison in the archive and article until a newer CMS edit', () => {
+    const post = {
+      slug: 'basta-appar-for-odlingsplanering', title: '7 bästa appar för odlingsplanering',
+      excerpt: 'Tidigare ingress', content: '<p>Tidigare text</p>', cover_image_url: null,
+      updated_at: '2026-12-01T00:00:00Z',
+    };
+    const summary = publicArticleSummary(post);
+    const article = publicArticle(post);
+    const doc = new JSDOM(article.content).window.document;
+    expect(article.title).toContain('Sju typer');
+    expect(summary.title).toBe(article.title);
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(7);
+    expect(doc.body.textContent).toContain('Artikeln är skriven av Odlingsdagboken');
+    expect(article.appendixHtml).toContain('Prova appen med en av dina egna sådder');
+    const edited = { ...post, updated_at: '2026-12-09T00:00:00Z' };
+    expect(publicArticle(edited).content).toBe(edited.content);
+    expect(publicArticleSummary(edited)).toEqual(edited);
   });
 
   it('lists all eight zones and uses fresh canonical links and field data', () => {
