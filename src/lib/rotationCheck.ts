@@ -8,13 +8,18 @@ export const ROTATION_DESCRIPTION = 'Skriv vad som växte i varje bädd i fjol o
 export const FAMILY_EXAMPLES: Record<string, string> = {
   brassica: 'kål, broccoli, blomkål, grönkål, rädisa, ruccola',
   nightshade: 'potatis, tomat, chili',
-  legume: 'ärtor, sockerärtor, bönor, bondbönor',
+  legume: 'ärtor, bönor, sockerärtor, bondbönor',
   allium: 'lök, vitlök, purjolök, gräslök',
-  apiaceae: 'morot, palsternacka, selleri, dill, persilja',
+  apiaceae: 'morot, dill, palsternacka, selleri, persilja',
   cucurbit: 'gurka, squash, pumpa',
 };
 
-export const ROTATION_FAMILIES = CROP_FAMILIES.map(f => ({ ...f, examples: FAMILY_EXAMPLES[f.family] ?? '' }));
+export const ROTATION_FAMILIES = CROP_FAMILIES.map(f => {
+  const examples = FAMILY_EXAMPLES[f.family] ?? '';
+  // Short enough to show in full in a closed select on a phone.
+  const option = examples ? `${f.label}: ${examples.split(', ').slice(0, 2).join(', ')}` : f.label;
+  return { ...f, examples, option };
+});
 
 export interface BedInput { name: string; lastYear: string; thisYear: string }
 

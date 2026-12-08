@@ -16,7 +16,7 @@ function FamilySelect({ label, value, onChange }: { label: string; value: string
   return <label className="block text-sm font-medium">{label}
     <select className={fieldClass} value={value} onChange={e => onChange(e.target.value)}>
       <option value="">Vet inte / tom</option>
-      {ROTATION_FAMILIES.map(f => <option key={f.family} value={f.family}>{f.label} ({f.examples})</option>)}
+      {ROTATION_FAMILIES.map(f => <option key={f.family} value={f.family}>{f.option}</option>)}
     </select>
   </label>;
 }
@@ -41,6 +41,7 @@ export default function RotationChecker() {
       <Link className="text-sm text-primary underline" to="/blogg/vaxtfoljd-i-kokstradgard">Växtföljd i köksträdgården</Link>
       <h1 className="mt-5 font-serif text-4xl sm:text-5xl">{ROTATION_TITLE}</h1>
       <p className="mt-3 max-w-2xl text-lg text-muted-foreground">Skriv vad som växte i varje bädd i fjol och vad du vill odla i år.</p>
+      <a className="mt-2 inline-block text-sm text-primary underline" href="#vaxtfamiljerna">Vilken familj hör grödan till?</a>
       <div className="my-8 space-y-4">
         {beds.map((bed, i) => (
           <section key={i} className="grid gap-4 rounded-2xl border bg-card p-5 sm:p-6 md:grid-cols-3" aria-label={bed.name || `Bädd ${i + 1}`}>

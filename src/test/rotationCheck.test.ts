@@ -7,6 +7,10 @@ describe('rotation check', () => {
     for (const f of ROTATION_FAMILIES) expect(f.examples, f.family).not.toBe('');
   });
 
+  it('keeps select options short enough for a phone', () => {
+    for (const f of ROTATION_FAMILIES) expect(f.option.length, f.option).toBeLessThanOrEqual(30);
+  });
+
   it('warns when a bed gets the same family two years in a row', () => {
     const r = checkBed({ name: 'A', lastYear: 'brassica', thisYear: 'brassica' });
     expect(r.status).toBe('same');
