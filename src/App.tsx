@@ -73,6 +73,7 @@ const OdlingskalenderManad = React.lazy(() => import("./pages/OdlingskalenderMan
 const ZonerIndex = React.lazy(() => import("./pages/ZonerIndex"));
 const ZonDetail = React.lazy(() => import("./pages/ZonDetail"));
 const SoilCalculator = React.lazy(() => import("./pages/SoilCalculator"));
+const RotationChecker = React.lazy(() => import("./pages/RotationChecker"));
 const SatiderCrop = React.lazy(() => import("./pages/SatiderCrop"));
 const SistaFrost = React.lazy(() => import("./pages/SistaFrost"));
 
@@ -233,6 +234,7 @@ const AppRoutes = () => (
           <Route path="/satider" element={<LegacyPath to="/sakalender" />} />
           <Route path="/satider/:slug" element={<LegacyPath to="/sakalender" />} />
           <Route path="/verktyg/jordkalkylator-pallkrage" element={<SoilCalculator />} />
+          <Route path="/verktyg/vaxtfoljd" element={<RotationChecker />} />
           <Route path="/sakalender/:slug" element={<SatiderCrop />} />
           <Route path="/sista-frost" element={<SistaFrost />} />
           <Route path="/app" element={<ProtectedRoute fallback={<LoadingFallback />}><AppLayout /></ProtectedRoute>}>
