@@ -1,3 +1,4 @@
+import QueryErrorState from '@/components/QueryErrorState';
 import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -36,10 +37,10 @@ const PlantProfilePage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  const { data: plant, isLoading } = useQuery({
+  const { data: plant, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['plant', id],
     queryFn: async () => {
-      const { data, error } = await supabase.from('plants').select('*').eq('id', id!).single();
+      const { data, error } = await supabase.from('plants').select('*').eq('id', id!).maybeSingle();
       if (error) throw error;
       return data;
     },
@@ -55,6 +56,8 @@ const PlantProfilePage = () => {
       </div>
     );
   }
+
+  if (isError) return <QueryErrorState title="Växten kunde inte hämtas" onRetry={() => void refetch()} retrying={isFetching} />;
 
   if (!plant) {
     return (

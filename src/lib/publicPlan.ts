@@ -36,9 +36,9 @@ export function parsePublicPlan(value: unknown): ImportedPublicPlan | null {
   if (type !== 'sakalender' && type !== 'odlingsplan' && type !== 'odlingsakuten') return null;
 
   const crops = normalizeStringArray(
-    raw.crops ?? raw.selectedCrops ?? raw.plants ?? (typeof raw.crop === 'string' ? [raw.crop] : []),
+    raw.crops ?? raw.recommendedCrops ?? raw.selectedCrops ?? raw.plants ?? (typeof raw.crop === 'string' ? [raw.crop] : []),
   );
-  const method = String(raw.method ?? raw.growingMethod ?? raw.place ?? '').trim();
+  const method = String(raw.method ?? normalizeStringArray(raw.methods)[0] ?? raw.growingMethod ?? raw.place ?? '').trim();
 
   return {
     type,
@@ -80,7 +80,7 @@ export function claimPendingCalendar(storage: Pick<Storage, 'getItem' | 'setItem
   let plan: Record<string, unknown>;
   try { plan = JSON.parse(raw); } catch { storage.removeItem(PENDING_CALENDAR_KEY); return null; }
   const created = typeof plan?.createdAt === 'string' ? Date.parse(plan.createdAt) : NaN;
-  if (!plan || plan.type !== 'sakalender' || !Number.isFinite(created) || now - created > 172800000 || created > now + 300000) {
+  if (!plan || !['sakalender', 'odlingsplan'].includes(String(plan.type)) || !Number.isFinite(created) || now - created > 172800000 || created > now + 300000) {
     storage.removeItem(PENDING_CALENDAR_KEY); return null;
   }
   if (plan.saveForAccountId && plan.saveForAccountId !== accountId) return null;

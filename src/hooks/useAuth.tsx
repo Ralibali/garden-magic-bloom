@@ -2,7 +2,7 @@ import { profileAccess, type AccessType, type AccessSummary } from '@/lib/subscr
 import { sendAnalyticsEvent } from '@/lib/ga4Runtime';
 import { useQueryClient } from '@tanstack/react-query';
 import { authWebOrigin, isNativeApp } from '@/lib/native';
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { markLeadConverted, trackEvent } from '@/lib/analytics';
@@ -27,6 +27,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<any>;
   logout: () => Promise<void>;
+  refreshProfile: () => Promise<UserProfile>;
   isAuthenticated: boolean;
 }
 
@@ -56,13 +57,14 @@ function toBasicProfile(supaUser: SupabaseUser): UserProfile {
   };
 }
 
-async function buildProfile(supaUser: SupabaseUser): Promise<UserProfile> {
+async function buildProfile(supaUser: SupabaseUser, requireVerifiedAccess = false): Promise<UserProfile> {
   let checked: AccessSummary | null = null;
   try {
     const { data, error } = await supabase.functions.invoke('check-subscription');
     // Legacy responses cannot distinguish a grant from a paid subscription.
     if (!error && typeof data?.subscribed === 'boolean' && data?.access_type) checked = data;
   } catch {}
+  if (requireVerifiedAccess && !checked) throw new Error('Abonnemanget kunde inte kontrolleras. Försök igen.');
 
   const { data: profile } = await supabase
     .from('profiles')
@@ -93,6 +95,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const activeUserId = useRef<string | null>(null);
+  const profileVersion = useRef(0);
+
+  const refreshProfile = useCallback(async () => {
+    const accountId = activeUserId.current;
+    const version = ++profileVersion.current;
+    const { data: { user: supaUser }, error } = await supabase.auth.getUser();
+    if (error || !accountId || supaUser?.id !== accountId || activeUserId.current !== accountId) throw new Error('Logga in igen för att hämta ditt abonnemang.');
+    const profile = await buildProfile(supaUser, true);
+    if (activeUserId.current !== accountId || version !== profileVersion.current) throw new Error('Kontot har ändrats.');
+    setUser(profile);
+    return profile;
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -103,6 +117,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (activeUserId.current !== (supaUser?.id ?? null)) queryClient.clear();
       activeUserId.current = supaUser?.id ?? null;
       if (!supaUser) {
+        profileVersion.current += 1;
         if (isMounted) setUser(null);
         return;
       }
@@ -115,9 +130,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (supaUser.email) void markLeadConverted(supaUser.email, supaUser.id);
 
       if (hydrateProfile) {
+        const version = ++profileVersion.current;
         void new Promise<void>(resolve => setTimeout(resolve, 0)).then(() => buildProfile(supaUser))
           .then((profile) => {
-            if (isMounted && activeUserId.current === supaUser.id) setUser(profile);
+            if (isMounted && activeUserId.current === supaUser.id && profileVersion.current === version) setUser(profile);
           })
           .catch(() => {});
       }
@@ -144,6 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (event === 'SIGNED_OUT') {
         queryClient.clear();
         activeUserId.current = null;
+        profileVersion.current += 1;
         setUser(null);
         setLoading(false);
         return;
@@ -156,6 +173,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       isMounted = false;
+      activeUserId.current = null;
+      profileVersion.current += 1;
       subscription.unsubscribe();
     };
   }, [queryClient]);
@@ -174,7 +193,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       activeUserId.current = data.user.id;
       setUser(toBasicProfile(data.user));
       if (data.user.email) void markLeadConverted(data.user.email, data.user.id);
-      void buildProfile(data.user).then(profile => { if (activeUserId.current === profile.id) setUser(profile); }).catch(() => undefined);
+      const version = ++profileVersion.current;
+      void buildProfile(data.user).then(profile => { if (activeUserId.current === profile.id && profileVersion.current === version) setUser(profile); }).catch(() => undefined);
       // SIGNED_IN also fires on session recovery and tab focus. Count only this
       // explicit password login after Supabase has returned a valid session.
       if (data.session) {
@@ -243,7 +263,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshProfile, isAuthenticated: !!user }}>
       {children}
     </AuthContext.Provider>
   );

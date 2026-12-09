@@ -302,9 +302,23 @@ export async function updateProfileForAccount(profileData: any, expectedAccountI
   return data;
 }
 
+/** Read the latest preferences before changing settings, and reject concurrent writes. */
+export async function saveProfileSettingsForAccount(input: { display_name: string; climate_zone: number; garden_categories: string[] }, accountId: string) {
+  const profile = await getProfileForAccount(accountId);
+  if (!accountId || profile.user_id !== accountId) throw new Error('Kontot har ändrats. Öppna sidan på nytt.');
+  const preferences = profile.preferences && typeof profile.preferences === 'object' && !Array.isArray(profile.preferences) ? profile.preferences : {};
+  let query = supabase.from('profiles').update({
+    display_name: input.display_name.trim(), climate_zone: input.climate_zone,
+    preferences: { ...preferences, garden_categories: input.garden_categories },
+  }).eq('user_id', accountId);
+  query = profile.preferences == null ? query.is('preferences', null) : query.eq('preferences', JSON.stringify(profile.preferences));
+  const { data, error } = await query.select('user_id').single();
+  if (error || !data) throw new Error('Inställningarna ändrades eller kunde inte sparas. Försök igen.');
+}
+
 /** Preserve other preferences, reject a concurrent update, and keep the original account in the WHERE clause. */
 export async function saveSowingCalendarForAccount(plan: Record<string, unknown>, accountId: string) {
-  if (!accountId || plan.type !== 'sakalender' || !Array.isArray(plan.crops) || new TextEncoder().encode(JSON.stringify(plan)).length > 10000) throw new Error('Såkalendern kunde inte sparas. Kontrollera planen.');
+  if (!accountId || !['sakalender', 'odlingsplan'].includes(String(plan.type)) || !Array.isArray(plan.crops) || new TextEncoder().encode(JSON.stringify(plan)).length > 10000) throw new Error('Såkalendern kunde inte sparas. Kontrollera planen.');
   const profile = await getProfileForAccount(accountId);
   if (profile.user_id !== accountId) throw new Error('Kontot har ändrats. Öppna sidan på nytt.');
   const preferences = profile.preferences && typeof profile.preferences === 'object' && !Array.isArray(profile.preferences) ? profile.preferences : {};
@@ -357,6 +371,7 @@ export const api = {
   getProfileForAccount,
   updateProfile,
   updateProfileForAccount,
+  saveProfileSettingsForAccount,
   saveSowingCalendarForAccount,
   exportUserData,
 };

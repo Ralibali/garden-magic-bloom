@@ -132,7 +132,7 @@ export function AppSidebar() {
     ));
 
   const visibleAdvanced = advancedItems
-    .filter(item => !(item as any).adminOnly || isAdmin)
+    .filter(item => !(item as any).adminOnly || (isAdmin && !isNativeApp()))
     .filter(item => isVisible(item.url));
 
   return (

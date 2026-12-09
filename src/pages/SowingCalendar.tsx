@@ -1,3 +1,4 @@
+import QueryErrorState from '@/components/QueryErrorState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -112,10 +113,14 @@ export default function SowingCalendar() {
   const [plannerOpen, setPlannerOpen] = useState(entryIntent.crops.length > 0);
   const [syncOpen, setSyncOpen] = useState(false);
 
-  const { data: profile } = useQuery({ queryKey: ['profile'], queryFn: api.getProfile });
-  const { data: sowingsRaw, isLoading: loadingSowings } = useQuery({ queryKey: ['sowings'], queryFn: api.getSowings });
-  const { data: harvestsRaw } = useQuery({ queryKey: ['harvests'], queryFn: api.getHarvests });
-  const { data: reminderData } = useQuery({ queryKey: ['reminder-settings'], queryFn: api.getReminderSettings });
+  const profileQuery = useQuery({ queryKey: ['profile'], queryFn: api.getProfile });
+  const { data: profile } = profileQuery;
+  const sowingsQuery = useQuery({ queryKey: ['sowings'], queryFn: api.getSowings });
+  const { data: sowingsRaw, isLoading: loadingSowings } = sowingsQuery;
+  const harvestsQuery = useQuery({ queryKey: ['harvests'], queryFn: api.getHarvests });
+  const { data: harvestsRaw } = harvestsQuery;
+  const remindersQuery = useQuery({ queryKey: ['reminder-settings'], queryFn: api.getReminderSettings });
+  const { data: reminderData } = remindersQuery;
 
   const profileZone = profile?.climate_zone ?? null;
   const zone = zoneOverride ?? profileZone ?? 3;
@@ -308,6 +313,10 @@ export default function SowingCalendar() {
   const selectedEvents = selectedDay ? eventsByDate.get(selectedDay) ?? [] : [];
   const selectedGuide = selectedDay ? getWeekGuide(zone, isoWeekOfKey(selectedDay)) : null;
   const periodLabel = view === 'year' ? String(cursor.year) : `${MONTHS_SV[cursor.month - 1]} ${cursor.year}`;
+
+  const sources = [profileQuery, sowingsQuery, harvestsQuery, remindersQuery];
+  if (sources.some(query => query.isError)) return <div className="mx-auto max-w-6xl space-y-6"><h1 className="page-title">Odlingskalender</h1><QueryErrorState title="Kalendern kunde inte hämtas" description="Dina sparade sådder, skördar och påminnelser behöver hämtas innan kalendern kan visas." onRetry={() => { sources.forEach(query => { if (query.isError) void query.refetch(); }); }} retrying={sources.some(query => query.isFetching)} /></div>;
+  if (sources.some(query => query.isPending)) return <section className="mx-auto max-w-6xl space-y-4" aria-busy="true"><h1 className="page-title">Odlingskalender</h1><p role="status" className="text-sm text-muted-foreground">Hämtar din kalender…</p><Skeleton className="h-96 rounded-2xl" /></section>;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 animate-fade-in">

@@ -1,3 +1,4 @@
+import { authErrorMessage } from '@/lib/authError';
 import PublicLayout from '@/components/PublicLayout';
 import { pendingAccountLink } from '@/lib/linkedApps';
 import { authWebOrigin, isNativeApp } from '@/lib/native';
@@ -67,15 +68,6 @@ function AuthDivider({ label }: { label: string }) {
   );
 }
 
-function authError(message?: string) {
-  const value = (message || '').toLowerCase();
-  if (value.includes('invalid login credentials')) return 'Fel e-postadress eller lösenord.';
-  if (value.includes('email not confirmed')) return 'Bekräfta e-postadressen innan du loggar in. Du kan skicka länken igen nedan.';
-  if (value.includes('already registered')) return 'Det finns redan ett konto med den e-postadressen. Logga in eller återställ lösenordet.';
-  if (value.includes('rate') || value.includes('too many')) return 'För många försök på kort tid. Vänta en stund och försök igen.';
-  if (value.includes('password')) return 'Lösenordet behöver vara minst åtta tecken.';
-  return message || 'Något gick fel. Försök igen.';
-}
 
 export default function Login() {
   const navigate = useNavigate();
@@ -184,8 +176,8 @@ export default function Login() {
     } catch (error: any) {
       plausibleEvent('Signup Error', { reason: 'google_unavailable' });
       toast({
-        title: 'Google-inloggning är inte aktiverad ännu',
-        description: 'Skapa konto med e-post istället – det tar under en minut.',
+        title: 'Google-inloggningen kunde inte starta',
+        description: 'Försök igen eller fortsätt med e-post.',
         variant: 'destructive',
       });
       setGoogleLoading(false);
@@ -214,8 +206,8 @@ export default function Login() {
     } catch (error: any) {
       plausibleEvent('Signup Error', { reason: 'apple_unavailable' });
       toast({
-        title: 'Apple-inloggning är inte aktiverad ännu',
-        description: 'Skapa konto med e-post istället – det tar under en minut.',
+        title: 'Apple-inloggningen kunde inte starta',
+        description: 'Försök igen eller fortsätt med e-post.',
         variant: 'destructive',
       });
       setAppleLoading(false);
@@ -240,7 +232,7 @@ export default function Login() {
       await login(email.trim(), password);
       goAfterAuth();
     } catch (error: any) {
-      setErrorMessage(authError(error.message));
+      setErrorMessage(authErrorMessage(error.message));
       if (String(error.message).toLowerCase().includes('email not confirmed')) {
         setVerificationEmail(email.trim().toLowerCase());
       }
@@ -276,7 +268,7 @@ export default function Login() {
         plausibleEvent('Signup Confirmation Required', { source });
       }
     } catch (error: any) {
-      setErrorMessage(authError(error.message));
+      setErrorMessage(authErrorMessage(error.message));
     } finally {
       setLoading(false);
     }
@@ -293,7 +285,7 @@ export default function Login() {
       if (error) throw error;
       setStatusMessage('Om e-postadressen är registrerad skickas en återställningslänk. Kontrollera även skräpposten.');
     } catch (error: any) {
-      setErrorMessage(authError(error.message));
+      setErrorMessage(authErrorMessage(error.message));
     } finally {
       setLoading(false);
     }
@@ -314,7 +306,7 @@ export default function Login() {
       plausibleEvent('Signup Confirmation Resent', { source });
       setStatusMessage('Ny bekräftelselänk skickad. Kontrollera inkorgen och skräpposten.');
     } catch (error: any) {
-      setErrorMessage(authError(error.message));
+      setErrorMessage(authErrorMessage(error.message));
     } finally {
       setResending(false);
     }

@@ -68,7 +68,7 @@ export function MobileNav() {
   const primaryItems = usesGardenLogs ? kitchenPrimary : plantPrimary;
   const primaryUrls = useMemo(() => new Set(primaryItems.map(item => item.url)), [primaryItems]);
   const visibleMore = moreItems.filter(item => !primaryUrls.has(item.url) && isVisible(item.url) && (!isNativeApp() || item.url !== '/app/premium'));
-  const allMore = isAdmin ? [...visibleMore, { title: 'Admin', url: '/app/admin', icon: Shield }] : visibleMore;
+  const allMore = isAdmin && !isNativeApp() ? [...visibleMore, { title: 'Admin', url: '/app/admin', icon: Shield }] : visibleMore;
   const moreActive = allMore.some(item => pathname === item.url || pathname.startsWith(item.url + '/'));
 
   return (

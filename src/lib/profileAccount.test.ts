@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getProfileForAccount, saveSowingCalendarForAccount, updateProfileForAccount } from './api';
+import { getProfileForAccount, saveProfileSettingsForAccount, saveSowingCalendarForAccount, updateProfileForAccount } from './api';
 
 const db = vi.hoisted(() => ({ getUser: vi.fn(), from: vi.fn(), select: vi.fn(), update: vi.fn(), eq: vi.fn(), single: vi.fn() }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getUser: db.getUser }, from: db.from } }));
@@ -27,5 +27,26 @@ describe('account-bound onboarding saves', () => {
     db.getUser.mockResolvedValue({ data: { user: { id: 'alice' } } });
     db.single.mockResolvedValueOnce({ data: { user_id: 'alice', preferences: {} }, error: null }).mockResolvedValueOnce({ data: null, error: { code: 'PGRST116' } });
     await expect(saveSowingCalendarForAccount({ type: 'sakalender', crops: ['Tomat'] }, 'alice')).rejects.toThrow('Profilen ändrades');
+  });
+  it('saves a public growing plan to a returning account without fabricating sowings', async () => {
+    db.getUser.mockResolvedValue({ data: { user: { id: 'alice' } } });
+    db.single.mockResolvedValueOnce({ data: { user_id: 'alice', preferences: { old: true } }, error: null }).mockResolvedValueOnce({ data: { user_id: 'alice' }, error: null });
+    const plan = { type: 'odlingsplan', crops: ['Basilika'], zone: 3 };
+    await saveSowingCalendarForAccount(plan, 'alice');
+    expect(db.update).toHaveBeenCalledWith({ preferences: { old: true, sowing_calendar: plan } });
+    expect(db.from.mock.calls.every(([table]) => table === 'profiles')).toBe(true);
+  });
+  it('preserves the latest plan and consent preferences when saving the gardening settings', async () => {
+    db.getUser.mockResolvedValue({ data: { user: { id: 'alice' } } });
+    const preferences = { starter_plan: { crops: ['Tomat'] }, ai: false };
+    db.single.mockResolvedValueOnce({ data: { user_id: 'alice', preferences }, error: null }).mockResolvedValueOnce({ data: { user_id: 'alice' }, error: null });
+    await saveProfileSettingsForAccount({ display_name: ' Alice ', climate_zone: 4, garden_categories: ['krukvaxter'] }, 'alice');
+    expect(db.update).toHaveBeenCalledWith({ display_name: 'Alice', climate_zone: 4, preferences: { ...preferences, garden_categories: ['krukvaxter'] } });
+    expect(db.eq).toHaveBeenCalledWith('preferences', JSON.stringify(preferences));
+  });
+  it('rejects a settings update after an account switch before writing anything', async () => {
+    db.getUser.mockResolvedValue({ data: { user: { id: 'bob' } } });
+    await expect(saveProfileSettingsForAccount({ display_name: 'Alice', climate_zone: 4, garden_categories: [] }, 'alice')).rejects.toThrow('Kontot har ändrats');
+    expect(db.update).not.toHaveBeenCalled();
   });
 });

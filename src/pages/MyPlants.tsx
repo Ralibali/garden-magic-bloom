@@ -1,3 +1,4 @@
+import QueryErrorState from '@/components/QueryErrorState';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, Brain, ChevronRight, Droplets, Filter, Flame, Flower2, HeartPulse, MapPin, Minus, Plus, Search, Sparkles, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -68,7 +69,7 @@ const MyPlants = () => {
   const [filterLocation, setFilterLocation] = useState('');
   const [showFilters, setShowFilters] = useState(false);
 
-  const { data: myPlants = [], isLoading } = useQuery({
+  const { data: myPlants = [], isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['my-plants'],
     queryFn: async () => {
       const { data, error } = await supabase.from('my_plants').select('*, plants(name_sv, water, light, watering_interval_days)').order('created_at', { ascending: false });
@@ -93,20 +94,20 @@ const MyPlants = () => {
     navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, isLoading, myPlants, navigate]);
 
-  const { data: careEvents = [] } = useQuery({
+  const { data: careEvents = [], isPending: carePending, isError: careError, isFetching: careFetching, refetch: retryCare } = useQuery({
     queryKey: ['plant-care-events'],
     queryFn: async () => {
       const { data, error } = await supabase.from('plant_care_events' as any).select('*').order('occurred_at', { ascending: false }).limit(1000);
-      if (error) { console.warn('[plant_care_events]', error); return []; }
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
 
-  const { data: wateringLogs = [] } = useQuery({
+  const { data: wateringLogs = [], isPending: wateringPending, isError: wateringError, isFetching: wateringFetching, refetch: retryWatering } = useQuery({
     queryKey: ['watering-log'],
     queryFn: async () => {
       const { data, error } = await supabase.from('watering_log').select('*').order('watered_at', { ascending: false }).limit(1000);
-      if (error) return [];
+      if (error) throw error;
       return data || [];
     },
   });
@@ -210,6 +211,7 @@ const MyPlants = () => {
       queryClient.invalidateQueries({ queryKey: ['garden-diary'] });
       toast({ title: 'Växt borttagen' });
     },
+    onError: () => toast({ title: 'Växten kunde inte tas bort', description: 'Försök igen.', variant: 'destructive' }),
   });
 
   const handleSpecies = (value: string) => {
@@ -221,6 +223,9 @@ const MyPlants = () => {
 
   const clearFilters = () => { setSearchQuery(''); setFilterMode('alla'); setFilterLocation(''); };
 
+  if (isError || careError || wateringError) return <div className="space-y-6"><h1 className="page-title">Mina växter</h1><QueryErrorState title="Växterna och omsorgshistoriken kunde inte hämtas" onRetry={() => { if (isError) void refetch(); if (careError) void retryCare(); if (wateringError) void retryWatering(); }} retrying={isFetching || careFetching || wateringFetching} /></div>;
+  if (isLoading || carePending || wateringPending) return <section className="space-y-4" aria-busy="true"><h1 className="page-title">Mina växter</h1><p role="status" className="text-sm text-muted-foreground">Hämtar växter och omsorgshistorik…</p><Skeleton className="h-72 rounded-2xl" /></section>;
+
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <section className="relative overflow-hidden rounded-[2.25rem] border border-white/10 bg-[radial-gradient(circle_at_18%_15%,rgba(190,242,100,.18),transparent_28%),radial-gradient(circle_at_84%_20%,rgba(52,211,153,.2),transparent_34%),linear-gradient(135deg,#0f3d2c_0%,#123f32_52%,#1d5c46_100%)] p-5 shadow-[0_28px_80px_-34px_rgba(15,61,44,.72)] sm:p-8">
@@ -229,7 +234,7 @@ const MyPlants = () => {
         <div className="relative grid gap-8 lg:grid-cols-[1.08fr_.92fr] lg:items-center">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.07] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/75"><HeartPulse className="h-3.5 w-3.5 text-lime-200" /> Din levande växtsamling</span>
-            <h1 className="mt-5 max-w-2xl font-serif text-4xl leading-[1.02] tracking-[-0.04em] text-white sm:text-5xl">{attentionCount ? `${attentionCount} ${attentionCount === 1 ? 'växt vill ha' : 'växter vill ha'} din uppmärksamhet` : myPlants.length ? 'Dina växter är i fin rytm' : 'Lär känna varje växt på riktigt'}</h1>
+            <h1 className="mt-5 max-w-2xl font-serif text-4xl leading-[1.02] tracking-[-0.04em] text-white sm:text-5xl">{attentionCount ? `${attentionCount} ${attentionCount === 1 ? 'växt vill ha' : 'växter vill ha'} din uppmärksamhet` : myPlants.length ? 'Dina växter, i din takt' : 'Lär känna varje växt på riktigt'}</h1>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/68 sm:text-base">Varje kontroll bygger ett personligt minne. Appen lär sig hur jorden, ljuset och din omsorg påverkar just varje exemplar hemma hos dig.</p>
             <div className="mt-6 flex flex-col gap-2 sm:flex-row">
               {attentionCount > 0 && <Button className="bg-white text-emerald-950 shadow-xl hover:bg-white/92" onClick={() => setFilterMode('behover-vatten')}><Droplets className="h-4 w-4" /> Visa dagens växter</Button>}
@@ -238,13 +243,13 @@ const MyPlants = () => {
                 <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-[1.8rem]">
                   <DialogHeader><DialogTitle>Lägg till en växt</DialogTitle><p className="text-sm text-muted-foreground">Välj art när du kan. Då får appen ett bättre startvärde och lär sig sedan just ditt exemplar.</p></DialogHeader>
                   <div className="space-y-4">
-                    <div><label className="text-xs font-medium text-muted-foreground">Art eller grundprofil</label><Select value={plantId || 'custom'} onValueChange={handleSpecies}><SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="custom">Egen eller okänd växt</SelectItem>{plantLibrary.map((plant: any) => <SelectItem key={plant.id} value={plant.id}>{plant.name_sv}</SelectItem>)}</SelectContent></Select></div>
-                    <Input placeholder={selectedSpecies ? `Smeknamn, till exempel Min ${selectedSpecies.name_sv}` : 'Namn, till exempel Monstera eller Bosse'} value={customName} onChange={event => setCustomName(event.target.value)} />
-                    <div><label className="text-xs font-medium text-muted-foreground">Placering</label><Input className="mt-1.5" list="plant-locations" placeholder="Till exempel vardagsrum eller balkong" value={loc} onChange={event => setLoc(event.target.value)} /><datalist id="plant-locations">{LOCATION_SUGGESTIONS.map(location => <option key={location} value={location} />)}</datalist></div>
+                    <div><label className="text-xs font-medium text-muted-foreground">Art eller grundprofil</label><Select value={plantId || 'custom'} onValueChange={handleSpecies}><SelectTrigger aria-label="Art eller grundprofil" className="mt-1.5"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="custom">Egen eller okänd växt</SelectItem>{plantLibrary.map((plant: any) => <SelectItem key={plant.id} value={plant.id}>{plant.name_sv}</SelectItem>)}</SelectContent></Select></div>
+                    <Input aria-label="Växtens namn" placeholder={selectedSpecies ? `Smeknamn, till exempel Min ${selectedSpecies.name_sv}` : 'Namn, till exempel Monstera eller Bosse'} value={customName} onChange={event => setCustomName(event.target.value)} />
+                    <div><label className="text-xs font-medium text-muted-foreground">Placering</label><Input aria-label="Placering" className="mt-1.5" list="plant-locations" placeholder="Till exempel vardagsrum eller balkong" value={loc} onChange={event => setLoc(event.target.value)} /><datalist id="plant-locations">{LOCATION_SUGGESTIONS.map(location => <option key={location} value={location} />)}</datalist></div>
                     {selectedSpecies && <div className="rounded-2xl border border-primary/15 bg-primary/5 p-3 text-xs"><p className="font-semibold text-primary">Artens startprofil</p><p className="mt-1 text-muted-foreground">{selectedSpecies.water || 'Kontrollera jorden före vattning.'} {selectedSpecies.light ? `Ljus: ${selectedSpecies.light}.` : ''}</p></div>}
-                    <div className="grid grid-cols-2 gap-3"><div><label className="text-xs text-muted-foreground">Startintervall</label><Input type="number" value={interval} onChange={event => setInterval(event.target.value)} min="2" max="30" /></div><div><label className="text-xs text-muted-foreground">Gödsling, dagar</label><Input type="number" value={fertInterval} onChange={event => setFertInterval(event.target.value)} placeholder="Valfritt" /></div></div>
+                    <div className="grid grid-cols-2 gap-3"><div><label className="text-xs text-muted-foreground">Startintervall</label><Input aria-label="Startintervall i dagar" type="number" value={interval} onChange={event => setInterval(event.target.value)} min="2" max="30" /></div><div><label className="text-xs text-muted-foreground">Gödsling, dagar</label><Input aria-label="Gödsling, dagar" type="number" value={fertInterval} onChange={event => setFertInterval(event.target.value)} placeholder="Valfritt" /></div></div>
                     <p className="-mt-2 text-[11px] text-muted-foreground">Startintervallet är bara en hypotes. Det justeras efter dina kontroller.</p>
-                    <Textarea placeholder="Anteckningar, till exempel krukstorlek eller när den köptes (valfritt)" value={notes} onChange={event => setNotes(event.target.value)} />
+                    <Textarea aria-label="Anteckningar (valfritt)" placeholder="Anteckningar, till exempel krukstorlek eller när den köptes (valfritt)" value={notes} onChange={event => setNotes(event.target.value)} />
                     <Button onClick={() => createMutation.mutate()} disabled={(!customName.trim() && !plantId) || createMutation.isPending} className="w-full">{createMutation.isPending ? 'Skapar växtprofil…' : 'Skapa växtprofil'}</Button>
                   </div>
                 </DialogContent>
@@ -267,17 +272,17 @@ const MyPlants = () => {
       {myPlants.length > 0 && (
         <div className="space-y-3 rounded-[1.5rem] border border-border/60 bg-card/72 p-3 shadow-sm backdrop-blur-xl sm:p-4">
           <div className="flex gap-2">
-            <div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input placeholder="Sök växt eller plats…" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} className="h-11 rounded-xl border-border/60 bg-background/70 pl-9 pr-9" />{searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2"><X className="h-4 w-4 text-muted-foreground" /></button>}</div>
-            <Button variant={showFilters ? 'default' : 'outline'} size="icon" onClick={() => setShowFilters(current => !current)} className="relative h-11 w-11 rounded-xl"><Filter className="h-4 w-4" />{activeFilterCount > 0 && <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] text-destructive-foreground">{activeFilterCount}</span>}</Button>
+            <div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label="Sök växt eller plats" placeholder="Sök växt eller plats…" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} className="h-11 rounded-xl border-border/60 bg-background/70 pl-9 pr-9" />{searchQuery && <button aria-label="Rensa sökningen" onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2"><X className="h-4 w-4 text-muted-foreground" /></button>}</div>
+            <Button aria-label="Visa filter" aria-expanded={showFilters} variant={showFilters ? 'default' : 'outline'} size="icon" onClick={() => setShowFilters(current => !current)} className="relative h-11 w-11 rounded-xl"><Filter className="h-4 w-4" />{activeFilterCount > 0 && <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] text-destructive-foreground">{activeFilterCount}</span>}</Button>
           </div>
           <div className="flex flex-wrap gap-2">
-            {[['alla', 'Alla'], ['behover-vatten', `Behöver dig${attentionCount ? ` · ${attentionCount}` : ''}`], ['snart-vatten', 'Snart'], ['ok', 'I bra rytm']].map(([value, label]) => <button key={value} onClick={() => setFilterMode(value as FilterMode)} className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${filterMode === value ? 'border-primary/30 bg-primary/10 text-primary shadow-sm' : 'border-border/70 bg-background/60 text-muted-foreground hover:border-primary/25 hover:text-foreground'}`}>{label}</button>)}
+            {[['alla', 'Alla'], ['behover-vatten', `Behöver dig${attentionCount ? ` · ${attentionCount}` : ''}`], ['snart-vatten', 'Snart'], ['ok', 'I bra rytm']].map(([value, label]) => <button key={value} aria-pressed={filterMode === value} onClick={() => setFilterMode(value as FilterMode)} className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${filterMode === value ? 'border-primary/30 bg-primary/10 text-primary shadow-sm' : 'border-border/70 bg-background/60 text-muted-foreground hover:border-primary/25 hover:text-foreground'}`}>{label}</button>)}
           </div>
-          {showFilters && <div className="flex flex-wrap items-end gap-3 rounded-2xl border bg-muted/25 p-3"><div><label className="mb-1 block text-xs text-muted-foreground">Placering</label><Select value={filterLocation || 'all'} onValueChange={value => setFilterLocation(value === 'all' ? '' : value)}><SelectTrigger className="w-[210px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Alla placeringar</SelectItem>{uniqueLocations.map(location => <SelectItem key={location} value={location}>{location}</SelectItem>)}</SelectContent></Select></div>{activeFilterCount > 0 && <Button variant="ghost" size="sm" onClick={clearFilters}><X className="h-3.5 w-3.5" /> Rensa</Button>}</div>}
+          {showFilters && <div className="flex flex-wrap items-end gap-3 rounded-2xl border bg-muted/25 p-3"><div><label className="mb-1 block text-xs text-muted-foreground">Placering</label><Select value={filterLocation || 'all'} onValueChange={value => setFilterLocation(value === 'all' ? '' : value)}><SelectTrigger aria-label="Filtrera efter placering" className="w-[210px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Alla placeringar</SelectItem>{uniqueLocations.map(location => <SelectItem key={location} value={location}>{location}</SelectItem>)}</SelectContent></Select></div>{activeFilterCount > 0 && <Button variant="ghost" size="sm" onClick={clearFilters}><X className="h-3.5 w-3.5" /> Rensa</Button>}</div>}
         </div>
       )}
 
-      {isLoading ? (
+      {isError ? <QueryErrorState title="Växterna kunde inte hämtas" onRetry={() => void refetch()} retrying={isFetching} /> : isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{[1, 2, 3].map(item => <Skeleton key={item} className="h-[390px] rounded-[1.8rem]" />)}</div>
       ) : !myPlants.length ? (
         <AppEmptyState icon={Flower2} title="Lägg till din första växt" description="Skapa en profil, gör en snabb jord- och hälsokontroll och låt appen börja lära sig när just din växt behöver vatten." actionLabel="Lägg till växt" onAction={() => setOpen(true)} secondaryLabel="Öppna växtbiblioteket" onSecondary={() => navigate('/app/plants')} />

@@ -21,7 +21,7 @@ const CHECKOUT_URL = 'https://checkout.stripe.com/session';
 const originalLocation = Object.getOwnPropertyDescriptor(window, 'location')!;
 
 function show() {
-  render(<MemoryRouter initialEntries={['/app/premium']}><Premium /></MemoryRouter>);
+  return render(<MemoryRouter initialEntries={['/app/premium']}><Premium /></MemoryRouter>);
 }
 
 function consentAndCheckout() {
@@ -50,6 +50,17 @@ afterEach(() => {
 });
 
 describe('Plus checkout customer flow', () => {
+  it('does not redirect to a late checkout URL after leaving the page', async () => {
+    let resolve!: (value: unknown) => void;
+    mocks.invoke.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+    const page = show();
+    consentAndCheckout();
+    page.unmount();
+    resolve({ data: { url: CHECKOUT_URL }, error: null });
+    await Promise.resolve(); await Promise.resolve();
+    expect(window.location.href).toBe('http://localhost/app/premium');
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
   it('keeps payment disabled until the customer accepts the existing consent', async () => {
     show();
     const button = screen.getByRole('button', { name: 'Beställ med betalningsskyldighet' });

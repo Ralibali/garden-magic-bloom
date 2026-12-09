@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
+import QueryErrorState from '@/components/QueryErrorState';
 import {
   Search, Sprout, Carrot, Camera, Bug, LayoutGrid, UserPlus, MessageSquare,
   Leaf, Droplets, Package, NotebookPen, RefreshCw, Activity,
@@ -68,7 +69,7 @@ export default function UserActivityFeed() {
   const [limit, setLimit] = useState(200);
   const [search, setSearch] = useState('');
   const [type, setType] = useState('all');
-  const { data, isLoading, isFetching, refetch } = useUserActivity(limit);
+  const { data, isLoading, isError, isFetching, refetch } = useUserActivity(limit);
 
   const rows = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -87,7 +88,8 @@ export default function UserActivityFeed() {
 
   const activeUsers = useMemo(() => new Set((data || []).map((r) => r.user_id)).size, [data]);
 
-  if (isLoading) return <Skeleton className="h-64" />;
+  if (isLoading) return <div role="status" aria-label="Hämtar aktivitet"><Skeleton className="h-64" /></div>;
+  if (isError) return <QueryErrorState title="Aktiviteten kunde inte hämtas" onRetry={() => void refetch()} retrying={isFetching} />;
 
   return (
     <div className="space-y-3">
@@ -100,7 +102,7 @@ export default function UserActivityFeed() {
         </Card>
         <Card className="border-border/50">
           <CardContent className="p-3">
-            <p className="text-[11px] text-muted-foreground">Aktiva användare</p>
+            <p className="text-[11px] text-muted-foreground">Användare i urvalet</p>
             <p className="text-xl font-serif text-foreground">{activeUsers}</p>
           </CardContent>
         </Card>
@@ -116,6 +118,7 @@ export default function UserActivityFeed() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            aria-label="Sök aktivitet"
             placeholder="Sök användare, sort eller händelse..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -143,7 +146,7 @@ export default function UserActivityFeed() {
             <SelectItem value="500">500 senaste</SelectItem>
           </SelectContent>
         </Select>
-        <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl shrink-0" onClick={() => refetch()} disabled={isFetching}>
+        <Button variant="outline" size="icon" aria-label="Uppdatera aktivitet" className="h-10 w-10 rounded-xl shrink-0" onClick={() => refetch()} disabled={isFetching}>
           <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
         </Button>
       </div>

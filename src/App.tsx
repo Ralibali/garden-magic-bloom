@@ -140,8 +140,8 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
             </h1>
             <p className="text-sm text-muted-foreground">
               {chunk
-                ? 'Vi behöver ladda om appen för att hämta de senaste ändringarna. Din data är säker.'
-                : this.state.error?.message}
+                ? 'Ladda om appen för att hämta den senaste versionen.'
+                : 'Sidan kunde inte visas just nu. Ladda om appen för att försöka igen.'}
             </p>
             <button
               onClick={this.handleHardReload}

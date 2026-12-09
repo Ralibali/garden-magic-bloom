@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { claimPendingCalendar, parsePublicPlan, PENDING_CALENDAR_KEY } from '@/lib/publicPlan';
+import { suggestedPlanCrops } from '@/lib/publicGrowingPlan';
 
 describe('public plan import', () => {
   it('preserves a public sowing calendar through signup', () => {
@@ -46,6 +47,14 @@ describe('public plan import', () => {
 });
 
 describe('pending calendar account handoff', () => {
+  it('carries a public growing plan through login for an existing account too', () => {
+    const now = Date.parse('2026-12-09T12:00:00Z');
+    const draft = { type: 'odlingsplan', zone: 3, crops: ['Basilika'], createdAt: new Date(now).toISOString() };
+    localStorage.setItem(PENDING_CALENDAR_KEY, JSON.stringify(draft));
+    expect(claimPendingCalendar(localStorage, 'A', now)?.plan).toEqual(draft);
+    expect(claimPendingCalendar(localStorage, 'B', now)).toBeNull();
+    localStorage.clear();
+  });
   it('binds the transfer before A starts saving so a switch to B cannot import A’s draft', () => {
     const now = Date.parse('2026-12-09T12:00:00Z');
     const draft = { type: 'sakalender', zone: 3, crops: ['Tomat'], createdAt: new Date(now).toISOString() };
@@ -68,5 +77,16 @@ describe('pending calendar account handoff', () => {
       expect(claimPendingCalendar(localStorage, 'A', now)).toBeNull();
       expect(localStorage.getItem(PENDING_CALENDAR_KEY)).toBeNull();
     }
+  });
+});
+
+describe('public plan choices', () => {
+  it('offers only herbs when the gardener selects herbs', () => {
+    expect(suggestedPlanCrops(['Örter'], ['Balkong'])).toEqual(['Basilika', 'Gräslök']);
+  });
+  it('keeps berry and flower choices instead of substituting vegetables', () => {
+    expect(suggestedPlanCrops(['Bär'], ['Krukor'])).toEqual(['Jordgubbar']);
+    expect(suggestedPlanCrops(['Blommor'], ['Friland'])).toEqual(['Ringblomma', 'Rosenskära', 'Solros']);
+    expect(suggestedPlanCrops([], ['Växthus'])).toEqual([]);
   });
 });

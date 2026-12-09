@@ -13,6 +13,7 @@ import {
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend,
 } from 'recharts';
 import { summarizePublicWebInterest } from '@/lib/adminWebInterest';
+import QueryErrorState from '@/components/QueryErrorState';
 
 const COLORS = [
   'hsl(var(--primary))',
@@ -24,54 +25,68 @@ const COLORS = [
 
 export default function PlatformOverview() {
   // Fetch all platform data in parallel
-  const { data: profiles = [], isLoading: pLoading } = useQuery({
+  const profilesQuery = useQuery({
     queryKey: ['admin-all-profiles'],
     queryFn: async () => {
-      const { data } = await supabase.from('profiles').select('created_at, subscription_status, premium_expires_at, climate_zone, onboarding_completed');
+      const { data, error } = await supabase.from('profiles').select('created_at, subscription_status, premium_expires_at, climate_zone, onboarding_completed');
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
 
-  const { data: pageViews = [] } = useQuery({
+  const pageViewsQuery = useQuery({
     queryKey: ['admin-pv-30d-overview'],
     queryFn: async () => {
       const since = new Date(Date.now() - 30 * 86400000).toISOString();
-      const { data } = await supabase.from('page_views').select('created_at, session_id').gte('created_at', since);
+      const { data, error } = await supabase.from('page_views').select('created_at, session_id').gte('created_at', since);
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
 
-  const { data: sowings = [] } = useQuery({
+  const sowingsQuery = useQuery({
     queryKey: ['admin-all-sowings'],
     queryFn: async () => {
-      const { data } = await supabase.from('sowings').select('created_at, variety').order('created_at', { ascending: false }).limit(1000);
+      const { data, error } = await supabase.from('sowings').select('created_at, variety').order('created_at', { ascending: false }).limit(1000);
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
 
-  const { data: harvests = [] } = useQuery({
+  const harvestsQuery = useQuery({
     queryKey: ['admin-all-harvests'],
     queryFn: async () => {
-      const { data } = await supabase.from('harvests').select('created_at, weight_grams, variety').order('created_at', { ascending: false }).limit(1000);
+      const { data, error } = await supabase.from('harvests').select('created_at, weight_grams, variety').order('created_at', { ascending: false }).limit(1000);
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
 
-  const { data: blogPosts = [] } = useQuery({
+  const blogPostsQuery = useQuery({
     queryKey: ['admin-all-blogposts'],
     queryFn: async () => {
-      const { data } = await supabase.from('blog_posts').select('id, title, is_published, published_at, slug').order('created_at', { ascending: false });
+      const { data, error } = await supabase.from('blog_posts').select('id, title, is_published, published_at, slug').order('created_at', { ascending: false });
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
 
-  const { data: feedback = [] } = useQuery({
+  const feedbackQuery = useQuery({
     queryKey: ['admin-feedback-count'],
     queryFn: async () => {
-      const { data } = await supabase.from('feedback').select('id, status, created_at').order('created_at', { ascending: false }).limit(100);
+      const { data, error } = await supabase.from('feedback').select('id, status, created_at').order('created_at', { ascending: false }).limit(100);
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
+
+  const { data: profiles = [] } = profilesQuery;
+  const { data: pageViews = [] } = pageViewsQuery;
+  const { data: sowings = [] } = sowingsQuery;
+  const { data: harvests = [] } = harvestsQuery;
+  const { data: blogPosts = [] } = blogPostsQuery;
+  const { data: feedback = [] } = feedbackQuery;
+  const sources = [profilesQuery, pageViewsQuery, sowingsQuery, harvestsQuery, blogPostsQuery, feedbackQuery];
 
   // KPI calculations
   const kpis = useMemo(() => {
@@ -143,15 +158,21 @@ export default function PlatformOverview() {
     ];
   }, [profiles, kpis.premiumUsers]);
 
-  if (pLoading) {
+  if (sources.some(source => source.isPending)) {
     return (
-      <div className="space-y-4">
+      <div role="status" aria-label="Hämtar plattformsöversikt" className="space-y-4">
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
           {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-24" />)}
         </div>
         <Skeleton className="h-64" />
       </div>
     );
+  }
+
+  if (sources.some(source => source.isError)) {
+    return <QueryErrorState title="Plattformsöversikten kunde inte hämtas" onRetry={() => {
+      for (const source of sources) if (source.isError) void source.refetch();
+    }} retrying={sources.some(source => source.isFetching)} />;
   }
 
   return (

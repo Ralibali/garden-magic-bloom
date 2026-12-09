@@ -6,6 +6,7 @@ import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 const mocks = vi.hoisted(() => ({
   listener: undefined as ((event: AuthChangeEvent, session: Session | null) => void) | undefined,
   getSession: vi.fn(),
+  getUser: vi.fn(),
   getAccess: vi.fn(),
   signInWithPassword: vi.fn(),
   clear: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     auth: {
       getSession: mocks.getSession,
+      getUser: mocks.getUser,
       signInWithPassword: mocks.signInWithPassword,
       onAuthStateChange: (listener: typeof mocks.listener) => {
         mocks.listener = listener;
@@ -55,6 +57,7 @@ beforeEach(() => {
   mocks.isNativeApp.mockReturnValue(false);
   mocks.getAccess.mockReset().mockResolvedValue({ data: null });
   mocks.getSession.mockResolvedValue({ data: { session: null } });
+  mocks.getUser.mockResolvedValue({ data: { user }, error: null });
   mocks.trackEvent.mockResolvedValue(undefined);
   mocks.signInWithPassword.mockResolvedValue({ data: { user, session }, error: null });
 });
@@ -130,6 +133,41 @@ describe('login completion telemetry', () => {
 });
 
 describe('kontoåterställning och abonnemang', () => {
+  it('behåller känd Plus-tillgång om en uttrycklig statuskontroll misslyckas', async () => {
+    mocks.getAccess.mockResolvedValue({ data: { subscribed: true, access_type: 'stripe', can_manage_subscription: true } });
+    mocks.getSession.mockResolvedValue({ data: { session } });
+    const hook = await mountAuth();
+    await waitFor(() => expect(hook.result.current.user?.is_premium).toBe(true));
+    mocks.getAccess.mockResolvedValue({ data: null, error: new Error('offline') });
+    await act(async () => { await expect(hook.result.current.refreshProfile()).rejects.toThrow('Abonnemanget kunde inte kontrolleras'); });
+    expect(hook.result.current.user?.access_type).toBe('stripe');
+    expect(hook.result.current.user?.is_premium).toBe(true);
+  });
+
+  it('låter en bekräftad uppdatering vinna över äldre profilhämtning', async () => {
+    let resolveOld!: (value: unknown) => void;
+    mocks.getAccess.mockReturnValueOnce(new Promise(done => { resolveOld = done; }));
+    mocks.getSession.mockResolvedValue({ data: { session } });
+    const hook = await mountAuth();
+    await waitFor(() => expect(mocks.getAccess).toHaveBeenCalledOnce());
+    mocks.getAccess.mockResolvedValue({ data: { subscribed: true, access_type: 'stripe', can_manage_subscription: true } });
+    await act(async () => { await hook.result.current.refreshProfile(); });
+    await act(async () => { resolveOld({ data: { subscribed: false, access_type: 'free', can_manage_subscription: false } }); });
+    expect(hook.result.current.user?.is_premium).toBe(true);
+    expect(hook.result.current.user?.access_type).toBe('stripe');
+  });
+
+  it('låter en bekräftad uppdatering vinna över äldre lösenordsinloggning', async () => {
+    let resolveOld!: (value: unknown) => void;
+    mocks.getAccess.mockReturnValueOnce(new Promise(done => { resolveOld = done; }));
+    const hook = await mountAuth();
+    await act(async () => { await hook.result.current.login(user.email, 'password'); });
+    mocks.getAccess.mockResolvedValue({ data: { subscribed: true, access_type: 'stripe', can_manage_subscription: true } });
+    await act(async () => { await hook.result.current.refreshProfile(); });
+    await act(async () => { resolveOld({ data: { subscribed: false, access_type: 'free', can_manage_subscription: false } }); });
+    expect(hook.result.current.user?.is_premium).toBe(true);
+    expect(hook.result.current.user?.access_type).toBe('stripe');
+  });
   it('ignorerar ett försenat lagringssvar efter inloggning', async () => {
     let resolveInitial!: (value: unknown) => void;
     mocks.getSession.mockReturnValue(new Promise(resolve => { resolveInitial = resolve; }));

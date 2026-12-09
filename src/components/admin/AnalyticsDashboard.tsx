@@ -8,6 +8,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Eye, Users, MousePointerClick, BarChart3, TrendingUp, TrendingDown, Monitor, Smartphone, Tablet, ArrowDownRight, Crown } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, FunnelChart, Funnel, LabelList, Cell } from 'recharts';
 import { summarizePublicWebInterest } from '@/lib/adminWebInterest';
+import QueryErrorState from '@/components/QueryErrorState';
+import { useAuth } from '@/hooks/useAuth';
 
 type Period = '24h' | '7d' | '30d' | '90d';
 
@@ -20,35 +22,48 @@ function fromDate(p: Period): string {
 }
 
 export default function AnalyticsDashboard() {
+  const { user } = useAuth();
+  const accountId = user?.id;
   const [period, setPeriod] = useState<Period>('7d');
   const [tab, setTab] = useState('pages');
 
   const since = fromDate(period);
   const prevSince = new Date(Date.now() - periodToHours(period) * 2 * 3600_000).toISOString();
 
-  const { data: pageViews = [], isLoading: pvLoading } = useQuery({
-    queryKey: ['admin-pv', period],
+  const pageViewsQuery = useQuery({
+    queryKey: ['admin-pv', accountId, period],
+    enabled: !!accountId,
     queryFn: async () => {
-      const { data } = await supabase.from('page_views').select('*').gte('created_at', since).order('created_at', { ascending: true });
+      const { data, error } = await supabase.from('page_views').select('*').gte('created_at', since).order('created_at', { ascending: true });
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
 
-  const { data: prevPageViews = [] } = useQuery({
-    queryKey: ['admin-pv-prev', period],
+  const previousViewsQuery = useQuery({
+    queryKey: ['admin-pv-prev', accountId, period],
+    enabled: !!accountId,
     queryFn: async () => {
-      const { data } = await supabase.from('page_views').select('session_id').gte('created_at', prevSince).lt('created_at', since);
+      const { data, error } = await supabase.from('page_views').select('session_id').gte('created_at', prevSince).lt('created_at', since);
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
 
-  const { data: clickEvents = [], isLoading: ceLoading } = useQuery({
-    queryKey: ['admin-ce', period],
+  const clickEventsQuery = useQuery({
+    queryKey: ['admin-ce', accountId, period],
+    enabled: !!accountId,
     queryFn: async () => {
-      const { data } = await supabase.from('click_events').select('*').gte('created_at', since).order('created_at', { ascending: true });
+      const { data, error } = await supabase.from('click_events').select('*').gte('created_at', since).order('created_at', { ascending: true });
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
+
+  const { data: pageViews = [] } = pageViewsQuery;
+  const { data: prevPageViews = [] } = previousViewsQuery;
+  const { data: clickEvents = [] } = clickEventsQuery;
+  const sources = [pageViewsQuery, previousViewsQuery, clickEventsQuery];
 
   const kpis = useMemo(() => {
     const observed = summarizePublicWebInterest(pageViews, clickEvents);
@@ -152,7 +167,14 @@ export default function AnalyticsDashboard() {
       .slice(0, 10);
   }, [pageViews]);
 
-  const isLoading = pvLoading || ceLoading;
+  if (sources.some(source => source.isPending)) return (
+    <div role="status" aria-label="Hämtar webbtrafik" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-24" />)}
+    </div>
+  );
+  if (sources.some(source => source.isError)) return <QueryErrorState title="Webbtrafiken kunde inte hämtas" onRetry={() => {
+    for (const source of sources) if (source.isError) void source.refetch();
+  }} retrying={sources.some(source => source.isFetching)} />;
 
   const DeviceIcon = ({ type }: { type: string }) => {
     if (type === 'mobile') return <Smartphone className="h-4 w-4" />;
@@ -169,18 +191,13 @@ export default function AnalyticsDashboard() {
       {/* Period selector */}
       <div className="flex gap-1.5 flex-wrap">
         {(['24h', '7d', '30d', '90d'] as Period[]).map(p => (
-          <Button key={p} size="sm" variant={period === p ? 'default' : 'outline'} className="rounded-lg text-xs h-8" onClick={() => setPeriod(p)}>
+          <Button key={p} size="sm" variant={period === p ? 'default' : 'outline'} aria-pressed={period === p} className="rounded-lg text-xs h-8" onClick={() => setPeriod(p)}>
             {p === '24h' ? '24 tim' : p === '7d' ? '7 dagar' : p === '30d' ? '30 dagar' : '90 dagar'}
           </Button>
         ))}
       </div>
 
       {/* KPI cards */}
-      {isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-24" />)}
-        </div>
-      ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           <KpiCard icon={<Eye className="h-4 w-4" />} label="Sidvisningar" value={kpis.totalViews} />
           <KpiCard icon={<Users className="h-4 w-4" />} label="Uppmätta sessioner" value={kpis.uniqueSessions} delta={kpis.uniqueDelta} />
@@ -189,7 +206,6 @@ export default function AnalyticsDashboard() {
           <KpiCard icon={<MousePointerClick className="h-4 w-4" />} label="CTA-klick/sidvisning" value={`${kpis.ctaRate}%`} />
           <KpiCard icon={<TrendingDown className="h-4 w-4" />} label="Sessioner med en sidvisning" value={`${kpis.bounceRate}%`} />
         </div>
-      )}
 
       {/* 24h chart */}
       {hourlyData && (
@@ -211,7 +227,7 @@ export default function AnalyticsDashboard() {
 
       {/* Deep-dive tabs */}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="flex-wrap">
+        <TabsList className="flex h-auto w-full max-w-full flex-wrap justify-start gap-1">
           <TabsTrigger value="pages">Sidor</TabsTrigger>
           <TabsTrigger value="blog">Blogg</TabsTrigger>
           <TabsTrigger value="clicks">Klick</TabsTrigger>

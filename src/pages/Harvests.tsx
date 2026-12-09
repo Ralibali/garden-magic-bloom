@@ -1,3 +1,5 @@
+import LabeledField from '@/components/LabeledField';
+import QueryErrorState from '@/components/QueryErrorState';
 import { formatKg } from '@/lib/formatNumber';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -50,7 +52,7 @@ const Harvests = () => {
 
   useEffect(() => { if (prefill) window.history.replaceState({}, document.title); }, [prefill]);
 
-  const { data: harvests, isLoading } = useQuery({ queryKey: ['harvests'], queryFn: api.getHarvests });
+  const { data: harvests, isLoading, isError, isFetching, refetch } = useQuery({ queryKey: ['harvests'], queryFn: api.getHarvests });
   const firstHarvest = firstHarvestForSharing(harvests, user?.id ?? '');
   const { data: beds } = useQuery({ queryKey: ['beds'], queryFn: api.getBeds });
   const { data: sowingsRaw } = useQuery({ queryKey: ['sowings'], queryFn: api.getSowings });
@@ -151,19 +153,19 @@ const Harvests = () => {
 
   const harvestForm = (
     <div className="space-y-4">
-      <Input placeholder="Sort, till exempel Tomat – Sungold" value={variety} onChange={(event) => setVariety(event.target.value)} />
+      <LabeledField label="Sort"><Input placeholder="Sort, till exempel Tomat – Sungold" value={variety} onChange={(event) => setVariety(event.target.value)} /></LabeledField>
       {harvestableSowings.length > 0 && (
         <Select value={sowingId} onValueChange={(v) => pickSowing(v, 'create')}>
-          <SelectTrigger><SelectValue placeholder="Koppla till en sådd (valfritt)" /></SelectTrigger>
+          <LabeledField label="Sådd (valfritt)"><SelectTrigger><SelectValue placeholder="Koppla till en sådd (valfritt)" /></SelectTrigger></LabeledField>
           <SelectContent>
             {harvestableSowings.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.variety} · {s.sow_date}</SelectItem>)}
           </SelectContent>
         </Select>
       )}
-      <Select value={bedId} onValueChange={setBedId}><SelectTrigger><SelectValue placeholder="Välj bädd (valfritt)" /></SelectTrigger><SelectContent>{(beds || []).map((bed) => <SelectItem key={bed.id} value={bed.id}>{bed.name}</SelectItem>)}</SelectContent></Select>
-      <Input type="date" value={harvestDate} onChange={(event) => setHarvestDate(event.target.value)} />
-      <Input type="number" min="0" placeholder="Vikt i gram" value={weightGrams} onChange={(event) => setWeightGrams(event.target.value)} />
-      <Textarea placeholder="Anteckningar (valfritt)" value={notes} onChange={(event) => setNotes(event.target.value)} />
+      <Select value={bedId} onValueChange={setBedId}><LabeledField label="Odlingsplats (valfritt)"><SelectTrigger><SelectValue placeholder="Välj bädd (valfritt)" /></SelectTrigger></LabeledField><SelectContent>{(beds || []).map((bed) => <SelectItem key={bed.id} value={bed.id}>{bed.name}</SelectItem>)}</SelectContent></Select>
+      <LabeledField label="Skördedatum"><Input type="date" value={harvestDate} onChange={(event) => setHarvestDate(event.target.value)} /></LabeledField>
+      <LabeledField label="Vikt i gram"><Input type="number" min="0" placeholder="Vikt i gram" value={weightGrams} onChange={(event) => setWeightGrams(event.target.value)} /></LabeledField>
+      <LabeledField label="Anteckningar (valfritt)"><Textarea placeholder="Anteckningar (valfritt)" value={notes} onChange={(event) => setNotes(event.target.value)} /></LabeledField>
       <Button onClick={() => createMutation.mutate()} disabled={!variety.trim() || createMutation.isPending} className="w-full">{createMutation.isPending ? 'Sparar…' : 'Spara skörd'}</Button>
     </div>
   );
@@ -176,11 +178,11 @@ const Harvests = () => {
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div><span className="section-kicker mb-3"><Sparkles className="h-3.5 w-3.5" /> Resultatet av säsongen</span><h1 className="page-title">Skördelogg</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Registrera skörden direkt — koppla den till sådden och se hur din odling växer till riktig statistik.</p></div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="relative"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Sök sort eller bädd…" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-10 w-full sm:w-56" /></div>
+              <div className="relative"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input aria-label="Sök sort eller bädd" placeholder="Sök sort eller bädd…" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-10 w-full sm:w-56" /></div>
               <Button className="gap-2" onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> Registrera skörd</Button>
             </div>
           </div>
-          <SeasonHarvestTicker harvests={harvests || []} />
+          {!isLoading && !isError && <SeasonHarvestTicker harvests={harvests || []} />}
         </section>
       </FadeIn>
 
@@ -189,7 +191,7 @@ const Harvests = () => {
         <SeasonShareDialog key={user?.id} season={firstHarvest.season} milestoneDate={firstHarvest.date} />
       </section>}
 
-      {!isLoading && (harvests?.length ?? 0) > 0 && (
+      {!isLoading && !isError && (harvests?.length ?? 0) > 0 && (
         <FadeIn delay={0.05}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Card className="border-accent/15"><CardContent className="flex items-center gap-3 p-4"><div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent/10 text-accent"><Scale className="h-5 w-5" /></div><div><p className="text-xl font-bold tabular-nums">{formatWeight(yearSummary.totalGrams)}</p><p className="text-xs text-muted-foreground">Skördat i år</p></div></CardContent></Card>
@@ -207,27 +209,27 @@ const Harvests = () => {
           <DialogHeader><DialogTitle>Redigera skörd</DialogTitle></DialogHeader>
           {editing && (
             <div className="space-y-4">
-              <Input placeholder="Sort" value={editing.variety} onChange={(e) => setEditing({ ...editing, variety: e.target.value })} />
+              <LabeledField label="Sort"><Input placeholder="Sort" value={editing.variety} onChange={(e) => setEditing({ ...editing, variety: e.target.value })} /></LabeledField>
               {(sowings?.length ?? 0) > 0 && (
                 <Select value={editing.sowing_id || ''} onValueChange={(v) => pickSowing(v, 'edit')}>
-                  <SelectTrigger><SelectValue placeholder="Koppla till en sådd (valfritt)" /></SelectTrigger>
+                  <LabeledField label="Sådd (valfritt)"><SelectTrigger><SelectValue placeholder="Koppla till en sådd (valfritt)" /></SelectTrigger></LabeledField>
                   <SelectContent>{(sowings || []).map((s: any) => <SelectItem key={s.id} value={s.id}>{s.variety} · {s.sow_date}</SelectItem>)}</SelectContent>
                 </Select>
               )}
               <Select value={editing.bed_id || ''} onValueChange={(v) => setEditing({ ...editing, bed_id: v })}>
-                <SelectTrigger><SelectValue placeholder="Välj bädd (valfritt)" /></SelectTrigger>
+                <LabeledField label="Odlingsplats (valfritt)"><SelectTrigger><SelectValue placeholder="Välj bädd (valfritt)" /></SelectTrigger></LabeledField>
                 <SelectContent>{(beds || []).map((bed) => <SelectItem key={bed.id} value={bed.id}>{bed.name}</SelectItem>)}</SelectContent>
               </Select>
-              <Input type="date" value={editing.harvest_date} onChange={(e) => setEditing({ ...editing, harvest_date: e.target.value })} />
-              <Input type="number" min="0" placeholder="Vikt i gram" value={String(editing.weight_grams ?? '')} onChange={(e) => setEditing({ ...editing, weight_grams: e.target.value })} />
-              <Textarea placeholder="Anteckningar (valfritt)" value={editing.notes || ''} onChange={(e) => setEditing({ ...editing, notes: e.target.value })} />
+              <LabeledField label="Skördedatum"><Input type="date" value={editing.harvest_date} onChange={(e) => setEditing({ ...editing, harvest_date: e.target.value })} /></LabeledField>
+              <LabeledField label="Vikt i gram"><Input type="number" min="0" placeholder="Vikt i gram" value={String(editing.weight_grams ?? '')} onChange={(e) => setEditing({ ...editing, weight_grams: e.target.value })} /></LabeledField>
+              <LabeledField label="Anteckningar (valfritt)"><Textarea placeholder="Anteckningar (valfritt)" value={editing.notes || ''} onChange={(e) => setEditing({ ...editing, notes: e.target.value })} /></LabeledField>
               <Button onClick={() => editMutation.mutate()} disabled={!editing.variety?.trim() || editMutation.isPending} className="w-full">{editMutation.isPending ? 'Sparar…' : 'Spara ändringar'}</Button>
             </div>
           )}
         </DialogContent>
       </Dialog>
 
-      {isLoading ? (
+      {isError ? <QueryErrorState title="Skördarna kunde inte hämtas" onRetry={() => void refetch()} retrying={isFetching} /> : isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((item) => <Skeleton key={item} className="h-20 rounded-[1.35rem]" />)}</div>
       ) : !filtered?.length ? (
         <AppEmptyState

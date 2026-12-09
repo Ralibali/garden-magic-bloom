@@ -1,3 +1,4 @@
+import QueryErrorState from '@/components/QueryErrorState';
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 const LIGHT_ICONS: Record<string, React.ReactNode> = {
   sol: <Sun className="h-3.5 w-3.5 text-amber-500" />, 
@@ -30,7 +31,7 @@ const PlantLibrary = () => {
   const [selected, setSelected] = useState<any>(null);
   const navigate = useNavigate();
 
-  const { data: plants, isLoading } = useQuery({
+  const { data: plants, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['plants'],
     queryFn: async () => {
       const { data, error } = await supabase.from('plants').select('*').order('name_sv');
@@ -77,11 +78,11 @@ const PlantLibrary = () => {
         </Tabs>
         <div className="relative flex-1">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Sök växt…" value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+          <Input aria-label="Sök växt" placeholder="Sök växt…" value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
         </div>
       </div>
 
-      {isLoading ? (
+      {isError ? <QueryErrorState title="Växtbiblioteket kunde inte hämtas" onRetry={() => void refetch()} retrying={isFetching} /> : isLoading ? (
         <div className="space-y-3">{[1,2,3].map(i => <Skeleton key={i} className="h-16" />)}</div>
       ) : !filtered?.length ? (
         <Card><CardContent className="py-12 text-center text-muted-foreground">Inga växter hittades. Prova ett annat sökord! 🌱</CardContent></Card>
@@ -91,7 +92,7 @@ const PlantLibrary = () => {
             <h2 className="text-sm font-semibold text-muted-foreground mb-2">{SUBCATEGORY_LABELS[sub] || sub}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {items.map((p: any) => (
-                <Card key={p.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(`/app/plants/${p.id}`)}>
+                <Link key={p.id} to={`/app/plants/${p.id}`} className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Card className="h-full hover:shadow-md transition-shadow">
                   <CardContent className="py-3">
                     <div className="flex items-center justify-between">
                       <p className="font-medium text-foreground">{p.name_sv}</p>
@@ -108,7 +109,7 @@ const PlantLibrary = () => {
                       </p>
                     )}
                   </CardContent>
-                </Card>
+                </Card></Link>
               ))}
             </div>
           </div>

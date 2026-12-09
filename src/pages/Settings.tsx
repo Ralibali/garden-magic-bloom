@@ -1,3 +1,5 @@
+import QueryErrorState from '@/components/QueryErrorState';
+import { Skeleton } from '@/components/ui/skeleton';
 import { gardenExpansionEnabled } from '@/lib/gardenFeatures';
 import LinkedApps from '@/components/LinkedApps';
 import GardenSharing from '@/components/garden/GardenSharing';
@@ -6,7 +8,7 @@ import { downloadAccountData } from '@/lib/accountExport';
 import { hasAiConsent, setAiConsent } from '@/lib/aiConsent';
 import { isNativeApp } from '@/lib/native';
 import NativeStartSetting from '@/components/NativeStartSetting';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,10 +36,12 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 
-const SettingsPage = () => {
+const SettingsContent = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const active = useRef(true);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const [displayName, setDisplayName] = useState('');
   const [climateZone, setClimateZone] = useState('3');
   const [selectedCategories, setSelectedCategories] = useState<GardenCategory[]>([]);
@@ -51,7 +55,8 @@ const SettingsPage = () => {
     return () => { window.removeEventListener('storage', refresh); window.removeEventListener('ai-consent-change', refresh); };
   }, [user?.id]);
 
-  const { data: profile } = useQuery({ queryKey: ['profile'], queryFn: api.getProfile });
+  const profileQuery = useQuery({ queryKey: ['profile', user?.id], queryFn: () => api.getProfileForAccount(user!.id), enabled: !!user?.id });
+  const profile = profileQuery.data;
 
   useEffect(() => {
     if (profile) {
@@ -69,17 +74,17 @@ const SettingsPage = () => {
 
   const updateMutation = useMutation({
     mutationFn: () => {
-      const currentPrefs = (profile?.preferences as any) || {};
-      return api.updateProfile({
-        display_name: displayName,
-        climate_zone: parseInt(climateZone),
-        preferences: { ...currentPrefs, garden_categories: selectedCategories },
-      });
+      if (!user?.id || !profile || profileQuery.isError) throw new Error('Hämta profilen innan du sparar.');
+      return api.saveProfileSettingsForAccount({
+        display_name: displayName, climate_zone: parseInt(climateZone), garden_categories: selectedCategories,
+      }, user.id);
     },
     onSuccess: () => {
+      if (!active.current) return;
       queryClient.invalidateQueries({ queryKey: ['profile'] });
       toast({ title: 'Inställningar sparade! ✅' });
     },
+    onError: () => { if (active.current) toast({ title: 'Inställningarna kunde inte sparas', description: 'Dina ändringar finns kvar i formuläret. Försök igen.', variant: 'destructive' }); },
   });
 
   const [exporting, setExporting] = useState(false);
@@ -159,6 +164,9 @@ const SettingsPage = () => {
     }
   };
 
+  if (profileQuery.isPending) return <section aria-busy="true"><h1 className="page-title">Inställningar</h1><p role="status" className="my-4 text-sm text-muted-foreground">Hämtar din profil…</p><Skeleton className="h-72 rounded-2xl" /></section>;
+  if (profileQuery.isError || !profile) return <QueryErrorState title="Inställningarna kunde inte hämtas" onRetry={() => void profileQuery.refetch()} retrying={profileQuery.isFetching} />;
+
   return (
     <div className="space-y-6"><LinkedApps />{gardenExpansionEnabled && <GardenSharing />}
       <Card><CardHeader><CardTitle>AI och dina uppgifter</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">{aiAllowed ? 'Du har valt att dela odlingsuppgifter och valda bilder med Gemini via Lovable när du använder AI.' : 'Du har inte godkänt AI-delning på den här enheten.'}</p>{aiAllowed && <Button variant="outline" onClick={() => { if (user?.id) { setAiConsent(user.id, false); setAiAllowed(false); } }}>Återkalla AI-samtycke</Button>}</CardContent></Card>
@@ -168,12 +176,12 @@ const SettingsPage = () => {
       <Card>
         <CardHeader><CardTitle>Profil</CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          <div><label className="text-sm font-medium">Namn</label><Input value={displayName} onChange={e => setDisplayName(e.target.value)} /></div>
-          <div><label className="text-sm font-medium">E-post</label><Input value={user?.email || ''} disabled /></div>
+          <div><label htmlFor="settings-name" className="text-sm font-medium">Namn</label><Input id="settings-name" value={displayName} onChange={e => setDisplayName(e.target.value)} /></div>
+          <div><label htmlFor="settings-email" className="text-sm font-medium">E-post</label><Input id="settings-email" value={user?.email || ''} disabled /></div>
           <div>
-            <label className="text-sm font-medium">Klimatzon</label>
+            <label htmlFor="settings-zone" className="text-sm font-medium">Klimatzon</label>
             <Select value={climateZone} onValueChange={setClimateZone}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="settings-zone"><SelectValue /></SelectTrigger>
               <SelectContent>{[1,2,3,4,5,6,7,8].map(z => <SelectItem key={z} value={String(z)}>Zon {z}</SelectItem>)}</SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground mt-1">Zon 1–3 = Syd, Zon 4–5 = Mitt, Zon 6–8 = Nord</p>
@@ -195,6 +203,7 @@ const SettingsPage = () => {
               return (
                 <button
                   key={cat.id}
+                  aria-pressed={isSelected}
                   onClick={() => toggleCategory(cat.id)}
                   className={`text-left p-4 rounded-xl border-2 transition-all duration-200 ${
                     isSelected
@@ -288,4 +297,7 @@ const SettingsPage = () => {
   );
 };
 
-export default SettingsPage;
+export default function SettingsPage() {
+  const { user } = useAuth();
+  return <SettingsContent key={user?.id} />;
+}

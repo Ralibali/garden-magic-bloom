@@ -1,3 +1,5 @@
+import LabeledField from '@/components/LabeledField';
+import QueryErrorState from '@/components/QueryErrorState';
 import { isNativeApp } from '@/lib/native';
 import { localDateKey } from '@/lib/gardenToday';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -104,7 +106,7 @@ const Sowings = () => {
   useEffect(() => { if (prefill || presetFilter) navigate(location.pathname, { replace: true, state: null }); }, [prefill, presetFilter, navigate, location.pathname]);
   useEffect(() => { const handler = (event: MouseEvent) => { if (brandRef.current && !brandRef.current.contains(event.target as Node)) setShowBrandSuggestions(false); }; document.addEventListener('mousedown', handler); return () => document.removeEventListener('mousedown', handler); }, []);
 
-  const { data: sowingsRaw, isLoading } = useQuery({ queryKey: ['sowings'], queryFn: api.getSowings });
+  const { data: sowingsRaw, isLoading, isError, isFetching, refetch } = useQuery({ queryKey: ['sowings'], queryFn: api.getSowings });
   const ownSowingCount=(sowingsRaw??[]).filter(row=>row.user_id===user?.id).length;
   useEffect(() => {
     if (!locationState.sowingId || !sowingsRaw) return;
@@ -295,7 +297,7 @@ const Sowings = () => {
           <div className="absolute right-0 top-0 h-32 w-32 rounded-full bg-primary/8 blur-3xl" />
           <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div><span className="section-kicker mb-3"><Sparkles className="h-3.5 w-3.5" /> Din odlingshistorik</span><h1 className="page-title">Sålogg</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Följ varje sådd från frö till skörd. Flytta den vidare i livscykeln med ett tryck — tidslinjen och statistiken hänger med automatiskt.</p></div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center"><FreeLimitBadge current={ownSowingCount} limit={FREE_SOWING_LIMIT} label="sådder" /><div className="relative"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Sök sort eller märke…" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-10 w-full sm:w-60" /></div><Button className="gap-2" onClick={openCreate}><Plus className="h-4 w-4" /> Ny sådd</Button></div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">{!isLoading && !isError && <FreeLimitBadge current={ownSowingCount} limit={FREE_SOWING_LIMIT} label="sådder" />}<div className="relative"><Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input aria-label="Sök sort eller märke" placeholder="Sök sort eller märke…" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-10 w-full sm:w-60" /></div><Button className="gap-2" onClick={openCreate}><Plus className="h-4 w-4" /> Ny sådd</Button></div>
           </div>
         </section>
       </FadeIn>
@@ -309,6 +311,7 @@ const Sowings = () => {
               return (
                 <button
                   key={filter.key}
+                  aria-pressed={active}
                   onClick={() => setStatusFilter(filter.key)}
                   className={cn(
                     'flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all',
@@ -326,7 +329,7 @@ const Sowings = () => {
         </FadeIn>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}><DialogContent><DialogHeader><DialogTitle>Lägg till sådd</DialogTitle></DialogHeader><div className="space-y-4"><Input placeholder="Sort, till exempel Tomat – Sungold" value={variety} onChange={(event) => { setVariety(event.target.value); if (!plantKindTouched) setPlantKind(guessPlantKind(event.target.value)); }} /><div className="relative" ref={brandRef}><Input placeholder="Frömärke eller leverantör" value={seedBrand} onChange={(event) => { setSeedBrand(event.target.value); setShowBrandSuggestions(true); }} onFocus={() => setShowBrandSuggestions(true)} />{showBrandSuggestions && filteredBrands.length > 0 && <div className="absolute z-50 top-full left-0 right-0 mt-2 rounded-2xl border border-border/70 bg-popover/98 p-1.5 shadow-xl">{filteredBrands.map((brand) => <button key={brand} type="button" className="w-full rounded-xl px-3 py-2.5 text-left text-sm hover:bg-primary/8" onClick={() => { setSeedBrand(brand); setShowBrandSuggestions(false); }}>{brand}</button>)}</div>}</div>{seeds.length > 0 && <Select value={seedInventoryId || 'none'} onValueChange={(value) => { const next = value === 'none' ? '' : value; setSeedInventoryId(next); const seed = seeds.find((item: any) => item.id === next); if (seed && !variety.trim()) { setVariety(seed.variety || ''); if (!plantKindTouched) setPlantKind(guessPlantKind(seed.variety || '')); } }}><SelectTrigger aria-label="Fröparti (valfritt)"><SelectValue placeholder="Koppla till fröparti (valfritt)" /></SelectTrigger><SelectContent><SelectItem value="none">Inget fröparti</SelectItem>{seeds.map((seed: any) => <SelectItem key={seed.id} value={seed.id}>{seed.variety}{seed.brand ? ` · ${seed.brand}` : ''}</SelectItem>)}</SelectContent></Select>}<Select value={plantKind} onValueChange={(v) => { setPlantKind(v); setPlantKindTouched(true); }}><SelectTrigger aria-label="Typ av växt"><SelectValue placeholder="Typ av växt" /></SelectTrigger><SelectContent><SelectItem value="edible">{PLANT_KIND_LABELS.edible}</SelectItem><SelectItem value="ornamental">{PLANT_KIND_LABELS.ornamental}</SelectItem></SelectContent></Select><Select value={bedId} onValueChange={setBedId}><SelectTrigger><SelectValue placeholder="Välj bädd (valfritt)" /></SelectTrigger><SelectContent>{(beds || []).map((bed) => <SelectItem key={bed.id} value={bed.id}>{bed.name}</SelectItem>)}</SelectContent></Select><Input type="date" value={sowDate} onChange={(event) => setSowDate(event.target.value)} /><Select value={type} onValueChange={setType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="direct">Direktsådd</SelectItem><SelectItem value="indoor">Förodling</SelectItem></SelectContent></Select><div className="space-y-2"><label className="text-sm font-medium" htmlFor="new-sowing-status">Utvecklingsstadium</label><Select value={normalizeSowingStatus(initialStatus, plantKind)} onValueChange={(value) => setInitialStatus(value as SowingStatus)}><SelectTrigger id="new-sowing-status" aria-label="Utvecklingsstadium"><SelectValue /></SelectTrigger><SelectContent>{getSowingStatusOrder(plantKind).map(status => <SelectItem key={status} value={status}>{SOWING_STATUS_META[status].label}</SelectItem>)}</SelectContent></Select></div><Textarea placeholder="Anteckningar (valfritt)" value={notes} onChange={(event) => setNotes(event.target.value)} /><Button onClick={() => createMutation.mutate()} disabled={!variety.trim() || createMutation.isPending} className="w-full">{createMutation.isPending ? 'Sparar…' : 'Spara sådd'}</Button></div></DialogContent></Dialog>
+      <Dialog open={open} onOpenChange={setOpen}><DialogContent><DialogHeader><DialogTitle>Lägg till sådd</DialogTitle></DialogHeader><div className="space-y-4"><LabeledField label="Sort"><Input placeholder="Sort, till exempel Tomat – Sungold" value={variety} onChange={(event) => { setVariety(event.target.value); if (!plantKindTouched) setPlantKind(guessPlantKind(event.target.value)); }} /></LabeledField><div className="relative" ref={brandRef}><LabeledField label="Frömärke eller leverantör (valfritt)"><Input placeholder="Frömärke eller leverantör" value={seedBrand} onChange={(event) => { setSeedBrand(event.target.value); setShowBrandSuggestions(true); }} onFocus={() => setShowBrandSuggestions(true)} /></LabeledField>{showBrandSuggestions && filteredBrands.length > 0 && <div className="absolute z-50 top-full left-0 right-0 mt-2 rounded-2xl border border-border/70 bg-popover p-1.5 shadow-xl">{filteredBrands.map((brand) => <button key={brand} type="button" className="w-full rounded-xl px-3 py-2.5 text-left text-sm hover:bg-primary/8" onClick={() => { setSeedBrand(brand); setShowBrandSuggestions(false); }}>{brand}</button>)}</div>}</div>{seeds.length > 0 && <Select value={seedInventoryId || 'none'} onValueChange={(value) => { const next = value === 'none' ? '' : value; setSeedInventoryId(next); const seed = seeds.find((item: any) => item.id === next); if (seed && !variety.trim()) { setVariety(seed.variety || ''); if (!plantKindTouched) setPlantKind(guessPlantKind(seed.variety || '')); } }}><LabeledField label="Fröparti (valfritt)"><SelectTrigger aria-label="Fröparti (valfritt)"><SelectValue placeholder="Koppla till fröparti (valfritt)" /></SelectTrigger></LabeledField><SelectContent><SelectItem value="none">Inget fröparti</SelectItem>{seeds.map((seed: any) => <SelectItem key={seed.id} value={seed.id}>{seed.variety}{seed.brand ? ` · ${seed.brand}` : ''}</SelectItem>)}</SelectContent></Select>}<Select value={plantKind} onValueChange={(v) => { setPlantKind(v); setPlantKindTouched(true); }}><LabeledField label="Typ av växt"><SelectTrigger aria-label="Typ av växt"><SelectValue placeholder="Typ av växt" /></SelectTrigger></LabeledField><SelectContent><SelectItem value="edible">{PLANT_KIND_LABELS.edible}</SelectItem><SelectItem value="ornamental">{PLANT_KIND_LABELS.ornamental}</SelectItem></SelectContent></Select><Select value={bedId} onValueChange={setBedId}><LabeledField label="Odlingsplats (valfritt)"><SelectTrigger><SelectValue placeholder="Välj bädd (valfritt)" /></SelectTrigger></LabeledField><SelectContent>{(beds || []).map((bed) => <SelectItem key={bed.id} value={bed.id}>{bed.name}</SelectItem>)}</SelectContent></Select><LabeledField label="Sådatum"><Input type="date" value={sowDate} onChange={(event) => setSowDate(event.target.value)} /></LabeledField><Select value={type} onValueChange={setType}><LabeledField label="Såsätt"><SelectTrigger><SelectValue /></SelectTrigger></LabeledField><SelectContent><SelectItem value="direct">Direktsådd</SelectItem><SelectItem value="indoor">Förodling</SelectItem></SelectContent></Select><div className="space-y-2"><label className="text-sm font-medium" htmlFor="new-sowing-status">Utvecklingsstadium</label><Select value={normalizeSowingStatus(initialStatus, plantKind)} onValueChange={(value) => setInitialStatus(value as SowingStatus)}><SelectTrigger id="new-sowing-status" aria-label="Utvecklingsstadium"><SelectValue /></SelectTrigger><SelectContent>{getSowingStatusOrder(plantKind).map(status => <SelectItem key={status} value={status}>{SOWING_STATUS_META[status].label}</SelectItem>)}</SelectContent></Select></div><LabeledField label="Anteckningar (valfritt)"><Textarea placeholder="Anteckningar (valfritt)" value={notes} onChange={(event) => setNotes(event.target.value)} /></LabeledField><Button onClick={() => createMutation.mutate()} disabled={!variety.trim() || createMutation.isPending} className="w-full">{createMutation.isPending ? 'Sparar…' : 'Spara sådd'}</Button></div></DialogContent></Dialog>
 
       {/* Redigeringsdialog */}
       <Dialog open={!!editing} onOpenChange={(isOpen) => !isOpen && setEditing(null)}>
@@ -334,31 +337,31 @@ const Sowings = () => {
           <DialogHeader><DialogTitle>Redigera sådd</DialogTitle></DialogHeader>
           {editing && (
             <div className="space-y-4">
-              <Input placeholder="Sort" value={editing.variety} onChange={(e) => setEditing({ ...editing, variety: e.target.value })} />
-              <Input placeholder="Frömärke eller leverantör" value={editing.seed_brand || ''} onChange={(e) => setEditing({ ...editing, seed_brand: e.target.value })} />
+              <LabeledField label="Sort"><Input placeholder="Sort" value={editing.variety} onChange={(e) => setEditing({ ...editing, variety: e.target.value })} /></LabeledField>
+              <LabeledField label="Frömärke eller leverantör (valfritt)"><Input placeholder="Frömärke eller leverantör" value={editing.seed_brand || ''} onChange={(e) => setEditing({ ...editing, seed_brand: e.target.value })} /></LabeledField>
               <Select value={editing.bed_id || ''} onValueChange={(v) => setEditing({ ...editing, bed_id: v })}>
-                <SelectTrigger><SelectValue placeholder="Välj bädd (valfritt)" /></SelectTrigger>
+                <LabeledField label="Odlingsplats (valfritt)"><SelectTrigger><SelectValue placeholder="Välj bädd (valfritt)" /></SelectTrigger></LabeledField>
                 <SelectContent>{(beds || []).map((bed) => <SelectItem key={bed.id} value={bed.id}>{bed.name}</SelectItem>)}</SelectContent>
               </Select>
-              <Input type="date" value={editing.sow_date} onChange={(e) => setEditing({ ...editing, sow_date: e.target.value })} />
+              <LabeledField label="Sådatum"><Input type="date" value={editing.sow_date} onChange={(e) => setEditing({ ...editing, sow_date: e.target.value })} /></LabeledField>
               <Select value={normalizePlantKind(editing.plant_kind)} onValueChange={(v) => setEditing({ ...editing, plant_kind: v })}>
-                <SelectTrigger aria-label="Typ av växt"><SelectValue placeholder="Typ av växt" /></SelectTrigger>
+                <LabeledField label="Typ av växt"><SelectTrigger aria-label="Typ av växt"><SelectValue placeholder="Typ av växt" /></SelectTrigger></LabeledField>
                 <SelectContent><SelectItem value="edible">{PLANT_KIND_LABELS.edible}</SelectItem><SelectItem value="ornamental">{PLANT_KIND_LABELS.ornamental}</SelectItem></SelectContent>
               </Select>
               <Select value={editing.type} onValueChange={(v) => setEditing({ ...editing, type: v })}>
 
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <LabeledField label="Såsätt"><SelectTrigger><SelectValue /></SelectTrigger></LabeledField>
                 <SelectContent><SelectItem value="direct">Direktsådd</SelectItem><SelectItem value="indoor">Förodling</SelectItem></SelectContent>
               </Select>
               <Select disabled={editMutation.isPending} value={normalizeSowingStatus(editing.status, editing.plant_kind)} onValueChange={status => setEditing({ ...editing, status })}><SelectTrigger aria-label="Utvecklingsstadium"><SelectValue /></SelectTrigger><SelectContent>{getSowingStatusOrder(editing.plant_kind).map(status => <SelectItem key={status} value={status}>{SOWING_STATUS_META[status].label}</SelectItem>)}</SelectContent></Select>
-              <Textarea placeholder="Anteckningar (valfritt)" value={editing.notes || ''} onChange={(e) => setEditing({ ...editing, notes: e.target.value })} />
+              <LabeledField label="Anteckningar (valfritt)"><Textarea placeholder="Anteckningar (valfritt)" value={editing.notes || ''} onChange={(e) => setEditing({ ...editing, notes: e.target.value })} /></LabeledField>
               <Button onClick={() => editMutation.mutate()} disabled={!editing.variety?.trim() || editMutation.isPending} className="w-full">{editMutation.isPending ? 'Sparar…' : 'Spara ändringar'}</Button>
             </div>
           )}
         </DialogContent>
       </Dialog>
 
-      {isLoading ? (
+      {isError ? <QueryErrorState title="Sådderna kunde inte hämtas" onRetry={() => void refetch()} retrying={isFetching} /> : isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((item) => <Skeleton key={item} className="h-24 rounded-[1.35rem]" />)}</div>
       ) : !sowings?.length ? (
         <AppEmptyState

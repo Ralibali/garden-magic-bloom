@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Shield, Loader2, Users, MessageSquare, FileText, BarChart3, Search, Link2, Crown, MinusCircle, LayoutDashboard, Trash2, CheckCircle2, XCircle, Clock, CalendarDays, Sprout, Carrot, Camera, Bug, Sparkles, ShoppingBag } from 'lucide-react';
+import { Shield, Loader2, Users, MessageSquare, FileText, BarChart3, Search, Link2, Crown, MinusCircle, LayoutDashboard, CheckCircle2, XCircle, Clock, CalendarDays, Sprout, Carrot, Camera, Bug, Sparkles, ShoppingBag } from 'lucide-react';
 import { LayoutGrid } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,11 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel,
-  AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
-  AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger
-} from '@/components/ui/alert-dialog';
+import QueryErrorState from '@/components/QueryErrorState';
 import BlogEditor from '@/components/admin/BlogEditor';
 import GlossaryManager from '@/components/admin/GlossaryManager';
 import { useUserActivity } from '@/components/admin/UserActivityFeed';
@@ -31,8 +27,8 @@ const UserActivityFeed = React.lazy(() => import('@/components/admin/UserActivit
 export default function Admin() {
   const { user } = useAuth();
 
-  const { data: roleCheck, isLoading } = useQuery({
-    queryKey: ['admin-check'],
+  const { data: roleCheck, isLoading, isError, isFetching, refetch } = useQuery({
+    queryKey: ['admin-check', user?.id],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('has_role', { _user_id: user!.id, _role: 'admin' });
       if (error) throw error;
@@ -42,7 +38,11 @@ export default function Admin() {
   });
 
   if (isLoading) {
-    return <div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+    return <div role="status" className="flex items-center justify-center gap-3 py-20"><Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /><span>Kontrollerar behörighet…</span></div>;
+  }
+
+  if (isError) {
+    return <QueryErrorState title="Behörigheten kunde inte kontrolleras" onRetry={() => void refetch()} retrying={isFetching} />;
   }
 
   if (!roleCheck?.is_admin) {
@@ -68,7 +68,7 @@ export default function Admin() {
       </div>
 
       <Tabs defaultValue="overview" className="space-y-4">
-        <TabsList className="flex-wrap">
+        <TabsList className="flex h-auto w-full max-w-full flex-wrap justify-start gap-1">
           <TabsTrigger value="overview" className="gap-1.5"><LayoutDashboard className="h-4 w-4" /> Översikt</TabsTrigger>
           <TabsTrigger value="analytics" className="gap-1.5"><BarChart3 className="h-4 w-4" /> Trafik</TabsTrigger>
           <TabsTrigger value="users" className="gap-1.5"><Users className="h-4 w-4" /> Användare</TabsTrigger>
@@ -126,7 +126,7 @@ function AdminUsers() {
   const [premiumDurations, setPremiumDurations] = useState<Record<string, string>>({});
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
 
-  const { data: users, isLoading } = useQuery({
+  const { data: users, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['admin-users'],
     queryFn: async () => {
       const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: false }).limit(200);
@@ -135,7 +135,7 @@ function AdminUsers() {
     },
   });
 
-  const { data: activityStats } = useQuery({
+  const { data: activityStats, isError: activityError, isFetching: activityFetching, refetch: refetchActivity } = useQuery({
     queryKey: ['admin-user-activity-stats'],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_user_activity_stats');
@@ -182,19 +182,8 @@ function AdminUsers() {
     onError: (e: any) => toast.error(e.message),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: async (userId: string) => {
-      const { error } = await supabase.from('profiles').delete().eq('user_id', userId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
-      toast.success('Användare raderad.');
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
-
-  if (isLoading) return <Skeleton className="h-64" />;
+  if (isLoading) return <div role="status" aria-label="Hämtar användare"><Skeleton className="h-64" /></div>;
+  if (isError) return <QueryErrorState title="Användarna kunde inte hämtas" onRetry={() => void refetch()} retrying={isFetching} />;
 
   const filteredUsers = userSearch
     ? (users || []).filter((u: any) =>
@@ -208,6 +197,7 @@ function AdminUsers() {
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
+          aria-label="Sök användare"
           placeholder="Sök användare..."
           value={userSearch}
           onChange={(e) => setUserSearch(e.target.value)}
@@ -216,6 +206,8 @@ function AdminUsers() {
       </div>
 
       <p className="text-xs text-muted-foreground">{filteredUsers.length} användare</p>
+      <p className="text-xs text-muted-foreground">Kontoägaren kan radera sitt konto i Inställningar.</p>
+      {activityError && <QueryErrorState title="Aktivitetsöversikten kunde inte hämtas" onRetry={() => void refetchActivity()} retrying={activityFetching} />}
 
       {!filteredUsers.length ? (
         <p className="text-sm text-muted-foreground text-center py-8">Inga användare hittades.</p>
@@ -235,6 +227,8 @@ function AdminUsers() {
                   <div className="flex items-center gap-3">
                     <button
                       onClick={() => setExpandedUser(isExpanded ? null : user.user_id)}
+                      aria-label={`${isExpanded ? 'Dölj' : 'Visa'} aktivitet för ${user.display_name || user.email || 'användaren'}`}
+                      aria-expanded={isExpanded}
                       className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0 hover:bg-primary/20 transition-colors"
                     >
                       <span className="text-sm font-bold text-primary">
@@ -242,7 +236,7 @@ function AdminUsers() {
                       </span>
                     </button>
                     <div className="flex-1 min-w-0">
-                      <button onClick={() => setExpandedUser(isExpanded ? null : user.user_id)} className="text-left w-full">
+                      <button onClick={() => setExpandedUser(isExpanded ? null : user.user_id)} aria-expanded={isExpanded} className="text-left w-full">
                         <p className="text-sm font-medium text-foreground truncate">{user.display_name || 'Namnlös'}</p>
                         <p className="text-[11px] text-muted-foreground truncate">{user.email || '–'}</p>
                       </button>
@@ -325,30 +319,6 @@ function AdminUsers() {
                         </>
                       )}
 
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive/50 hover:text-destructive shrink-0">
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent className="rounded-2xl">
-                          <AlertDialogHeader>
-                            <AlertDialogTitle className="font-serif">Radera användare?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              Detta raderar <strong>{user.email || user.display_name}</strong> och all deras data permanent.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel className="rounded-xl">Avbryt</AlertDialogCancel>
-                            <AlertDialogAction
-                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-xl"
-                              onClick={() => deleteMutation.mutate(user.user_id)}
-                            >
-                              Radera
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
                     </div>
                   </div>
 
@@ -379,8 +349,9 @@ function AdminUsers() {
 }
 
 function UserActivityTimeline({ userId }: { userId: string }) {
-  const { data, isLoading } = useUserActivity(50, userId);
-  if (isLoading) return <Skeleton className="h-16 mt-3" />;
+  const { data, isLoading, isError, isFetching, refetch } = useUserActivity(50, userId);
+  if (isLoading) return <div role="status" aria-label="Hämtar användarens aktivitet"><Skeleton className="h-16 mt-3" /></div>;
+  if (isError) return <QueryErrorState title="Aktiviteten kunde inte hämtas" onRetry={() => void refetch()} retrying={isFetching} className="mt-3" />;
   if (!data?.length) return <p className="mt-3 text-[11px] text-muted-foreground">Inga händelser loggade.</p>;
   return (
     <div className="mt-3 pt-3 border-t border-border/50 space-y-1.5 animate-fade-in">
@@ -410,7 +381,7 @@ function UsageStat({ icon: Icon, label, value }: { icon: any; label: string; val
 function AdminFeedback() {
   const queryClient = useQueryClient();
 
-  const { data: feedback, isLoading } = useQuery({
+  const { data: feedback, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['admin-feedback'],
     queryFn: async () => {
       const { data, error } = await supabase.from('feedback').select('*').order('created_at', { ascending: false }).limit(50);
@@ -431,7 +402,8 @@ function AdminFeedback() {
     onError: (e: any) => toast.error(e.message),
   });
 
-  if (isLoading) return <Skeleton className="h-64" />;
+  if (isLoading) return <div role="status" aria-label="Hämtar feedback"><Skeleton className="h-64" /></div>;
+  if (isError) return <QueryErrorState title="Feedback kunde inte hämtas" onRetry={() => void refetch()} retrying={isFetching} />;
 
   return (
     <div className="space-y-2">

@@ -1,5 +1,5 @@
 import PublicLayout from '@/components/PublicLayout';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Seo } from '@/hooks/useSeo';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ import { zoneForPlace, ZONE_PLACES } from '@/lib/swedishZones';
 import { hasTelemetryConsent } from '@/lib/privacyTelemetry';
 import { trackEvent } from '@/lib/analytics';
 import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
+import { api } from '@/lib/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/hooks/use-toast';
 import { cropSlug, SATIDER_PATH } from '@/lib/guideRoutes';
@@ -105,7 +105,11 @@ function CalendarBuilder({ params, hash }: { params: URLSearchParams; hash: stri
   const [showLink, setShowLink] = useState(false);
   const [saving, setSaving] = useState(false);
   const [place, setPlace] = useState('');
-  const { isAuthenticated, loading } = useAuth();
+  const { user, isAuthenticated, loading } = useAuth();
+  const saveVersion = useRef(0);
+  const currentAccount = useRef(user?.id);
+  currentAccount.current = user?.id;
+  useEffect(() => { currentAccount.current = user?.id; setSaving(false); saveVersion.current += 1; return () => { currentAccount.current = undefined; saveVersion.current += 1; }; }, [user?.id]);
   const navigate = useNavigate();
   const client = useQueryClient();
   const channel = calendarChannel(params.get('via')) ?? 'direkt';
@@ -148,22 +152,29 @@ function CalendarBuilder({ params, hash }: { params: URLSearchParams; hash: stri
   };
 
   async function saveToAccount() {
+    if (saving || loading) return;
     keepDraft();
     if (!isAuthenticated) {
       // Resume the explicit save after authentication, including an existing account.
-      try { localStorage.setItem('odlingsdagboken_calendar_to_save', JSON.stringify(currentDraft())); } catch { /* onboarding can use the local draft */ }
+      try { localStorage.setItem('odlingsdagboken_calendar_to_save', JSON.stringify(currentDraft())); } catch { toast({ title: 'Planen kan inte sparas på enheten', description: 'Tillåt lagring i webbläsaren eller kopiera planlänken nedan.', variant: 'destructive' }); return; }
       navigate('/login?mode=register&return=/app&source=sakalender');
       return;
     }
+    const accountId = user?.id;
+    if (!accountId) return;
+    const version = ++saveVersion.current;
+    const active = () => currentAccount.current === accountId && saveVersion.current === version;
     setSaving(true);
-    const { error } = await supabase.rpc('save_sowing_calendar', { p_plan: currentDraft() });
-    setSaving(false);
-    if (error) {
+    try {
+      await api.saveSowingCalendarForAccount(currentDraft(), accountId);
+      if (!active()) return;
+      await client.invalidateQueries({ queryKey: ['profile'] });
+      if (!active()) return;
+      navigate('/app');
+    } catch {
+      if (!active()) return;
       toast({ title: 'Planen kunde inte sparas', description: 'Försök igen eller kopiera länken nedan.', variant: 'destructive' });
-      return;
-    }
-    await client.invalidateQueries({ queryKey: ['profile'] });
-    navigate('/app');
+    } finally { if (active()) setSaving(false); }
   }
 
   async function copyPlan() {

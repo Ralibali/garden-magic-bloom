@@ -1,3 +1,4 @@
+import { authErrorMessage } from '@/lib/authError';
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Seo } from '@/hooks/useSeo';
@@ -86,7 +87,7 @@ export default function ResetPassword() {
       setSuccess(true);
 
     } catch (err: any) {
-      setErrorMessage(err.message || 'Lösenordet kunde inte uppdateras. Försök igen.');
+      setErrorMessage(authErrorMessage(err.message, 'Lösenordet kunde inte uppdateras. Försök igen.'));
     } finally {
       setLoading(false);
     }
