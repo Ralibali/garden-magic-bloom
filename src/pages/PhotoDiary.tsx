@@ -16,7 +16,7 @@ import { recordProductActivity } from '@/lib/analytics';
 import { getPhotoAlbum, invalidatePhotoAlbum, photoDate, photoSubject, type PhotoAlbumEntry } from '@/lib/photoAlbum';
 import '@/styles/photo-album.css';
 
-interface EntryState { filterPlant?: string; filterSowing?: string; prefill?: PhotoContext; openUpload?: boolean }
+interface EntryState { sourceAccountId?: string; filterPlant?: string; filterSowing?: string; prefill?: PhotoContext; openUpload?: boolean }
 
 export default function PhotoDiary() {
   const { user } = useAuth();
@@ -35,11 +35,15 @@ function AccountPhotoDiary({ accountId }: { accountId: string }) {
   useEffect(() => {
     const state: EntryState | null = location.state;
     if (!state) return;
+    if (state.sourceAccountId && state.sourceAccountId !== accountId) {
+      navigate(location.pathname + location.search, { replace: true, state: null });
+      return;
+    }
     if (state.filterSowing) setSubject(`sowing:${state.filterSowing}`);
     else if (state.filterPlant) setSubject(`plant:${state.filterPlant}`);
     if (state.openUpload) setUploadContext(state.prefill || { sowing_id: state.filterSowing, my_plant_id: state.filterPlant });
     navigate(location.pathname + location.search, { replace: true, state: null });
-  }, [location.state, location.pathname, location.search, navigate]);
+  }, [accountId, location.state, location.pathname, location.search, navigate]);
 
   const album = useQuery({ queryKey: ['plant-photos', 'album', accountId], queryFn: () => getPhotoAlbum(accountId), staleTime: 5 * 60_000, refetchInterval: 45 * 60_000 });
   const { data: beds = [] } = useQuery({ queryKey: ['beds', accountId], queryFn: api.getBeds });
@@ -101,7 +105,7 @@ function AccountPhotoDiary({ accountId }: { accountId: string }) {
     {album.isPending ? <div role="status" className="album-state">Hämtar dina foton…</div>
       : album.isError && !album.data ? <div role="alert" className="album-state"><h2>Fotodagboken kunde inte hämtas</h2><Button variant="outline" onClick={() => void album.refetch()}>Försök igen</Button></div>
       : <>{album.isError && <div role="alert" className="album-state">Det gick inte att uppdatera bilderna. <Button variant="outline" onClick={() => void album.refetch()}>Försök igen</Button></div>}
-        <PhotoGallery photos={photos} sowings={sowings} plants={plants} subject={subject} onSubject={setSubject} bed={bedFilter} onBed={setBedFilter} onUpload={openUpload} onOpen={photo => setOpenPhotoId(photo.id)} onRetry={() => void album.refetch()} /></>}
+        <PhotoGallery accountId={accountId} photos={photos} sowings={sowings} plants={plants} subject={subject} onSubject={setSubject} bed={bedFilter} onBed={setBedFilter} onUpload={openUpload} onOpen={photo => setOpenPhotoId(photo.id)} onRetry={() => void album.refetch()} /></>}
     {uploadContext && <PhotoUploadDialog accountId={accountId} initial={uploadContext} beds={beds} sowings={sowings} plants={plants} onClose={() => setUploadContext(null)} />}
     <Dialog open={!!openPhoto} onOpenChange={open => { if (!open) setOpenPhotoId(''); }}>
       {openPhoto && <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader>

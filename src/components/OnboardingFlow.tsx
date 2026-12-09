@@ -1,7 +1,7 @@
 import { OnboardingFrame } from '../../packages/app-foundation/src/OnboardingFrame';
 import { subscriptionDescription } from '@/lib/subscriptionStatus';
 import { useAuth } from '@/hooks/useAuth';
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { GARDEN_CATEGORIES, GardenCategory } from '@/lib/gardenModules';
@@ -13,6 +13,8 @@ import { clearPublicPlan, loadPublicPlan } from '@/lib/publicPlan';
 import { ZONE_PLACES } from '@/lib/swedishZones';
 import { toast } from '@/hooks/use-toast';
 import { api } from '@/lib/api';
+import { buildStarterPlan } from '@/lib/starterPlan';
+import { localDateKey } from '@/lib/gardenToday';
 
 const ZONE_CITIES = ZONE_PLACES.map(({ zone, places }) => ({ zone, cities: places }));
 
@@ -41,6 +43,9 @@ function ToggleButton({ active, children, onClick }: { active: boolean; children
 
 export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const { user } = useAuth();
+  const currentAccount = useRef(user?.id);
+  currentAccount.current = user?.id;
+  useEffect(() => { currentAccount.current = user?.id; return () => { currentAccount.current = undefined; }; }, [user?.id]);
   const [publicContext] = useState(loadPublicPlan);
   const importedPlan = publicContext?.type !== 'odlingsakuten' ? publicContext : null;
   const [step, setStep] = useState(importedPlan?.zone && importedPlan.method ? 4 : 0);
@@ -50,6 +55,11 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   const [crops, setCrops] = useState<string[]>(importedPlan?.crops ?? []);
   const [experience, setExperience] = useState('intermediate');
   const [saving, setSaving] = useState(false);
+  const today = localDateKey();
+  const plantOnly = selectedCategories.length > 0 && selectedCategories.every(category => category === 'krukvaxter');
+  const starterPlan = useMemo(() => plantOnly || climateZone === null ? null : buildStarterPlan({
+    crops, zone: climateZone, today, season: importedPlan?.raw.season,
+  }), [crops, climateZone, today, plantOnly, importedPlan?.raw.season]);
 
   const toggleCategory = (category: GardenCategory) => {
     setSelectedCategories(current => current.includes(category) ? current.filter(item => item !== category) : [...current, category]);
@@ -60,18 +70,24 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   };
 
   const skip = async () => {
+    const accountId = user?.id;
+    if (!accountId) return;
     setSaving(true);
     try {
-      await api.updateProfile({ onboarding_completed: true });
+      await api.updateProfileForAccount({ onboarding_completed: true }, accountId);
+      if (currentAccount.current !== accountId) return;
       clearPublicPlan();
       await onComplete();
     } catch {
+      if (currentAccount.current !== accountId) return;
       toast({ title: 'Kunde inte hoppa över introduktionen', description: 'Försök igen.', variant: 'destructive' });
       setSaving(false);
     }
   };
 
   const finish = async () => {
+    const accountId = user?.id;
+    if (!accountId) return;
     if (climateZone === null) { setStep(3); return; }
     if (!selectedCategories.length) {
       toast({ title: 'Välj minst ett odlingsområde', description: 'Det gör att vi kan visa rätt verktyg för dig.', variant: 'destructive' });
@@ -92,30 +108,34 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
     };
 
     try {
-      const profile = await api.getProfile();
+      const profile = await api.getProfileForAccount(accountId);
+      if (currentAccount.current !== accountId || profile.user_id !== accountId) throw new Error('Kontot har ändrats. Öppna introduktionen på nytt.');
       const currentPreferences = profile?.preferences && typeof profile.preferences === 'object' && !Array.isArray(profile.preferences)
         ? profile.preferences as Record<string, unknown>
         : {};
-      await api.updateProfile({
+      await api.updateProfileForAccount({
         climate_zone: climateZone,
         onboarding_completed: true,
         preferences: {
           ...currentPreferences,
           garden_categories: selectedCategories,
           onboarding_plan: plan,
+          starter_plan: starterPlan,
           growing_methods: methods,
           preferred_crops: crops,
           experience_level: experience,
           last_active_at: new Date().toISOString(),
           last_activity: 'onboarding_completed',
         },
-      });
+      }, accountId);
+      if (currentAccount.current !== accountId) return;
       clearPublicPlan();
       await onComplete();
       void trackEvent('onboarding_completed', { categories: selectedCategories, methods, crops, climate_zone: climateZone, experience, imported_from: importedPlan?.type });
       plausibleEvent('Onboarding Completed', { imported_plan: Boolean(importedPlan), plan_type: importedPlan?.type ?? 'manual' });
 
     } catch (error: any) {
+      if (currentAccount.current !== accountId) return;
       toast({ title: 'Kunde inte spara dina val', description: error?.message || 'Försök igen.', variant: 'destructive' });
       setSaving(false);
     }
@@ -143,7 +163,7 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
 
               {step === 3 && <div className="space-y-6"><div><p className="text-xs uppercase tracking-[0.18em] text-primary font-semibold mb-2">Lokala råd</p><h1 className="font-serif text-3xl mb-2">Vilken odlingszon ligger närmast?</h1><p className="text-sm text-muted-foreground">Zonen används för frost, såtider och utplantering. Exemplen är ungefärliga.</p></div><div className="grid sm:grid-cols-2 gap-2 max-h-[48vh] overflow-y-auto pr-1">{ZONE_CITIES.map(({ zone, cities }) => <button key={zone} type="button" onClick={() => setClimateZone(zone)} className={`text-left p-3.5 rounded-2xl border transition-all ${climateZone === zone ? 'border-primary bg-primary/8 shadow-sm' : 'border-border hover:border-primary/30'}`}><div className="flex items-center justify-between"><span className="font-medium text-sm flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" /> Zon {zone}</span>{climateZone === zone && <span className="text-[10px] bg-primary text-primary-foreground px-2 py-0.5 rounded-full">Vald</span>}</div><p className="text-xs text-muted-foreground mt-1 ml-6">{cities.join(', ')}</p></button>)}</div><div className="flex items-center justify-between"><Button variant="ghost" onClick={() => setStep(2)}>Tillbaka</Button><Button className="gap-2" disabled={climateZone === null} onClick={() => setStep(4)}>Nästa <ArrowRight className="h-4 w-4" /></Button></div></div>}
 
-              {step === 4 && <div className="space-y-6"><div>{importedPlan && <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 text-primary border border-primary/20 px-3 py-1 text-xs font-medium mb-4"><Check className="h-3.5 w-3.5" /> Din {importedPlan.type === 'sakalender' ? 'såkalender' : 'plan'} är hämtad</div>}<p className="text-xs uppercase tracking-[0.18em] text-primary font-semibold mb-2">Nivå och sammanfattning</p><h1 className="font-serif text-3xl mb-2">{importedPlan ? 'Spara planen i din odlingsdagbok' : 'Hur mycket guidning passar dig?'}</h1><p className="text-sm text-muted-foreground">{importedPlan ? 'Du har en sparad plan från ett publikt verktyg. Kontrollera valen nedan innan du sparar din odlingsprofil.' : 'Det påverkar hur detaljerade rekommendationerna blir.'}</p></div><div className="grid gap-3">{EXPERIENCE_LEVELS.map(level => <button key={level.id} type="button" onClick={() => setExperience(level.id)} className={`text-left rounded-2xl border p-4 transition-all ${experience === level.id ? 'border-primary bg-primary/8' : 'border-border hover:border-primary/30'}`}><div className="flex items-center justify-between gap-3"><div><p className="font-medium">{level.title}</p><p className="text-xs text-muted-foreground mt-1">{level.text}</p></div>{experience === level.id && <Check className="h-4 w-4 text-primary shrink-0" />}</div></button>)}</div><div className="rounded-2xl bg-primary/10 border border-primary/20 p-4 flex gap-3"><Sparkles className="h-5 w-5 text-primary shrink-0 mt-0.5" /><div><p className="text-sm font-medium">Dina val</p><p className="text-sm text-muted-foreground mt-1">{selectedCategories.length} odlingsområde{selectedCategories.length === 1 ? '' : 'n'}, zon {climateZone}, {crops.length} önskade grödor och nivån “{experienceLabel}”.</p><p className="text-sm text-muted-foreground mt-2">{methods.length ? `Odlingssätt: ${methods.join(', ')}. ` : ''}{crops.length ? `Grödor: ${crops.join(', ')}. ` : ''}Det här sparar dina önskemål. En aktiv odling skapas först när du lägger till en växt eller loggar en sådd.</p></div></div><div className="grid gap-3 sm:grid-cols-2"><Button variant="outline" className="h-auto min-h-11 whitespace-normal" disabled={saving} onClick={() => setStep(2)}>Justera planen</Button><Button className="h-auto min-h-11 whitespace-normal gap-2" onClick={finish} disabled={saving}>{saving ? 'Sparar din plan…' : importedPlan ? 'Spara och öppna min dagbok' : 'Öppna min Odlingsdagbok'} {!saving && <ArrowRight className="h-4 w-4" />}</Button></div></div>}
+              {step === 4 && <div className="space-y-6"><div>{importedPlan && <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 text-primary border border-primary/20 px-3 py-1 text-xs font-medium mb-4"><Check className="h-3.5 w-3.5" /> Din {importedPlan.type === 'sakalender' ? 'såkalender' : 'plan'} är hämtad</div>}<p className="text-xs uppercase tracking-[0.18em] text-primary font-semibold mb-2">Nivå och sammanfattning</p><h1 className="font-serif text-3xl mb-2">{importedPlan ? 'Spara planen i din odlingsdagbok' : 'Hur mycket guidning passar dig?'}</h1><p className="text-sm text-muted-foreground">{importedPlan ? 'Du har en sparad plan från ett publikt verktyg. Kontrollera valen nedan innan du sparar din odlingsprofil.' : 'Det påverkar hur detaljerade rekommendationerna blir.'}</p></div><div className="grid gap-3">{EXPERIENCE_LEVELS.map(level => <button key={level.id} type="button" onClick={() => setExperience(level.id)} className={`text-left rounded-2xl border p-4 transition-all ${experience === level.id ? 'border-primary bg-primary/8' : 'border-border hover:border-primary/30'}`}><div className="flex items-center justify-between gap-3"><div><p className="font-medium">{level.title}</p><p className="text-xs text-muted-foreground mt-1">{level.text}</p></div>{experience === level.id && <Check className="h-4 w-4 text-primary shrink-0" />}</div></button>)}</div><div className="rounded-2xl bg-primary/10 border border-primary/20 p-4 flex gap-3"><Sparkles className="h-5 w-5 text-primary shrink-0 mt-0.5" /><div><p className="text-sm font-medium">Dina val</p><p className="text-sm text-muted-foreground mt-1">{selectedCategories.length} odlingsområde{selectedCategories.length === 1 ? '' : 'n'}, zon {climateZone}, {crops.length} önskade grödor och nivån “{experienceLabel}”.</p><p className="text-sm text-muted-foreground mt-2">{methods.length ? `Odlingssätt: ${methods.join(', ')}. ` : ''}{crops.length ? `Grödor: ${crops.join(', ')}. ` : ''}{starterPlan?.steps.length ? 'Vi sparar också nästa steg med datum för dina grödor. Planen är ett förslag, inte en utförd sådd.' : 'En aktiv odling skapas när du lägger till en växt eller loggar en sådd.'}</p>{starterPlan?.steps[0] && <div className="mt-3 border-t border-primary/20 pt-3"><p className="text-xs font-medium">Första steget i din sparade plan</p><p className="mt-1 text-sm font-medium">{starterPlan.steps[0].title} · {new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(starterPlan.steps[0].date + 'T12:00:00'))}</p><p className="mt-1 text-xs text-muted-foreground">Ungefärlig tid för zon {climateZone}. Kontrollera fröpåsen och förhållandena där du odlar. Du väljer själv om du vill ha en påminnelse.</p></div>}</div></div><div className="grid gap-3 sm:grid-cols-2"><Button variant="outline" className="h-auto min-h-11 whitespace-normal" disabled={saving} onClick={() => setStep(2)}>Justera planen</Button><Button className="h-auto min-h-11 whitespace-normal gap-2" onClick={finish} disabled={saving}>{saving ? 'Sparar din plan…' : importedPlan ? 'Spara och öppna min dagbok' : 'Öppna min Odlingsdagbok'} {!saving && <ArrowRight className="h-4 w-4" />}</Button></div></div>}
             </motion.div>
           </AnimatePresence>
           </OnboardingFrame>

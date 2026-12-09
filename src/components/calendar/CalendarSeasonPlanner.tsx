@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from '@/components/ui/button';
 import { sowingMatrix } from '@/data/sowingMatrix';
 import { buildSeasonPlan, formatLongDate, MONTHS_SV, type SeasonPlanItem } from '@/lib/gardenCalendar';
+import { buildPlanWithCurrentWindows } from '@/lib/starterPlan';
 import { GUIDE_STYLE } from './calendarStyles';
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
   zone: number;
   today: string;
   initialYear?: number;
+  includeCurrentWindows?: boolean;
   /** Grödor användaren odlat tidigare – förvalda. */
   suggestedCrops: string[];
   /** Planer som redan finns som påminnelser (source_action_id). */
@@ -29,14 +31,14 @@ const CATEGORY_ORDER: { key: string; label: string }[] = [
   { key: 'flerårigt', label: 'Fleråriga' },
 ];
 
-export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today, initialYear, suggestedCrops, existingKeys, onCreate }: Props) {
+export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today, initialYear, includeCurrentWindows = false, suggestedCrops, existingKeys, onCreate }: Props) {
   const thisYear = Number(today.slice(0, 4));
   // Från september planerar de flesta nästa säsong.
   const [year, setYear] = useState(() => initialYear === thisYear || initialYear === thisYear + 1 ? initialYear : (Number(today.slice(5, 7)) >= 9 ? thisYear + 1 : thisYear));
   const [selected, setSelected] = useState<Set<string>>(() => new Set(suggestedCrops));
   const [progress, setProgress] = useState<number | null>(null);
 
-  const plan = useMemo(() => buildSeasonPlan([...selected], zone, year, today), [selected, zone, year, today]);
+  const plan = useMemo(() => (includeCurrentWindows ? buildPlanWithCurrentWindows : buildSeasonPlan)([...selected], zone, year, today), [selected, zone, year, today, includeCurrentWindows]);
   const fresh = useMemo(() => plan.filter((item) => !existingKeys.has(item.key)), [plan, existingKeys]);
   const byMonth = useMemo(() => {
     const groups = new Map<number, SeasonPlanItem[]>();

@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-const mocks = vi.hoisted(() => ({ garden: vi.fn(), diary: vi.fn(), profile: vi.fn(), reminders: vi.fn() }));
+const mocks = vi.hoisted(() => ({ account: 'gardener', saveCalendar: vi.fn(), garden: vi.fn(), diary: vi.fn(), profile: vi.fn(), reminders: vi.fn() }));
 vi.mock('@/lib/analytics', () => ({ recordProductActivity: vi.fn() }));
-vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'gardener' } }) }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: mocks.account } }) }));
 vi.mock('@/lib/cultivationApi', () => ({ getCultivationData: mocks.garden }));
 vi.mock('@/lib/diaryApi', () => ({ getDiary: mocks.diary, getDiaryPhotoUrl: vi.fn() }));
-vi.mock('@/lib/api', () => ({ api: { getProfile: mocks.profile, getReminderSettingsForAccount: mocks.reminders, getRainHistory: vi.fn().mockResolvedValue(null) } }));
+vi.mock('@/lib/api', () => ({ api: { saveSowingCalendarForAccount: mocks.saveCalendar, getProfile: mocks.profile, getReminderSettingsForAccount: mocks.reminders, getRainHistory: vi.fn().mockResolvedValue(null) } }));
 vi.mock('@/lib/gardenWeather', () => ({ getGardenForecast: vi.fn().mockResolvedValue(null), weatherDescription: () => '' }));
 vi.mock('@/components/SeasonWrapDialog', () => ({ default: (props: { historyYears: number[]; initialYear?: number; initialBedId?: string }) =>
   <div data-testid="season-dialog">{JSON.stringify(props)}</div> }));
@@ -20,9 +20,26 @@ function show(state?: Record<string, unknown>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[{ pathname: '/app', state }]}><Routes><Route path="/app" element={<Dashboard />} /><Route path="*" element={<Destination />} /></Routes></MemoryRouter></QueryClientProvider>);
 }
-beforeEach(() => { vi.clearAllMocks(); mocks.reminders.mockResolvedValue({ settings: {} }); mocks.garden.mockResolvedValue(empty); mocks.diary.mockResolvedValue([]); mocks.profile.mockResolvedValue({ display_name: 'Alex', onboarding_completed: true, preferences: { garden_categories: ['kokstradgard'] } }); });
+beforeEach(() => { vi.clearAllMocks(); mocks.account = 'gardener'; mocks.reminders.mockResolvedValue({ settings: {} }); mocks.garden.mockResolvedValue(empty); mocks.diary.mockResolvedValue([]); mocks.profile.mockResolvedValue({ display_name: 'Alex', onboarding_completed: true, preferences: { garden_categories: ['kokstradgard'] } }); });
 afterEach(cleanup);
 describe('garden home journeys', () => {
+  it('does not transfer A’s pending calendar to B while the first save is finishing', async () => {
+    const key = 'odlingsdagboken_calendar_to_save';
+    let finish!: () => void;
+    mocks.saveCalendar.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+    localStorage.setItem(key, JSON.stringify({ type: 'sakalender', zone: 3, crops: ['Tomat'], createdAt: new Date().toISOString() }));
+    try {
+      show();
+      await waitFor(() => expect(mocks.saveCalendar).toHaveBeenCalledOnce());
+      expect(mocks.saveCalendar.mock.calls[0][1]).toBe('gardener');
+      expect(mocks.saveCalendar.mock.calls[0][0].saveForAccountId).toBeUndefined();
+      cleanup(); mocks.account = 'other'; show();
+      await screen.findByText('Din odling, Alex.');
+      expect(mocks.saveCalendar).toHaveBeenCalledOnce();
+      finish(); await Promise.resolve();
+      expect(JSON.parse(localStorage.getItem(key)!).saveForAccountId).toBe('gardener');
+    } finally { localStorage.removeItem(key); }
+  });
   it('opens season reflections from the overview outside the autumn season', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-01-05T10:00:00Z'));

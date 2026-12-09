@@ -515,3 +515,219 @@
   .photo-album .search-wrap { min-width: min(100%,220px); }
 }
 @media(prefers-reduced-motion: reduce) { .photo-album .photo-card, .photo-album button { transition: none; } .photo-album .photo-card:hover { transform: none; } }
+
+/* Comparison sharing, adapted from the Juice photo album design. */
+.photo-album .share-section {
+      margin-bottom: 32px;
+      scroll-margin-top: 86px;
+    }
+
+.photo-album .share-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 412px) minmax(0, 1fr);
+      gap: 28px;
+      align-items: center;
+    }
+
+.photo-album .share-card-frame {
+      background-color: hsl(var(--background));
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: var(--shadow-card-hover);
+      width: 100%;
+    }
+
+.photo-album .share-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+.photo-album .share-card-plant {
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 600;
+      color: var(--ink-label);
+    }
+
+.photo-album .share-card-heading {
+      margin: 0 0 14px;
+      font-family: var(--font-heading, Georgia, serif);
+      font-size: 24px;
+      line-height: 30px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+      color: var(--ink);
+    }
+
+.photo-album .share-photos {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+.photo-album .share-photo-item {
+      background-color: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+.photo-album .share-photo-wrap {
+      position: relative;
+      aspect-ratio: 3 / 4;
+      width: 100%;
+      background-color: var(--ground-subtle);
+      overflow: hidden;
+    }
+
+.photo-album .share-photo-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+.photo-album .share-photo-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background-color: rgba(41, 37, 31, 0.85);
+      color: var(--action-text);
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      backdrop-filter: blur(4px);
+    }
+
+.photo-album .share-photo-badge--after {
+      background-color: var(--sage);
+      color: #ffffff;
+    }
+
+.photo-album .share-photo-date {
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 600;
+      color: var(--ink);
+      text-align: center;
+      background-color: var(--pill-bg);
+      border-top: 1px solid var(--line);
+    }
+
+.photo-album .share-card-sender {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+.photo-album .share-sender-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ink);
+    }
+
+.photo-album .share-sender-mark {
+      width: 18px;
+      height: 20px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+.photo-album .share-sender-name {
+      font-family: var(--font-heading, Georgia, serif);
+      font-size: 15px;
+      line-height: 18px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: var(--ink);
+    }
+
+.photo-album .share-sender-season {
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-muted);
+    }
+
+.photo-album .share-controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+.photo-album .share-panel-eyebrow {
+      margin: 0;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 600;
+      color: var(--ink-label);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+.photo-album .share-panel-title {
+      margin: 0;
+      font-family: var(--font-heading, Georgia, serif);
+      font-size: 22px;
+      line-height: 28px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: var(--ink);
+    }
+
+.photo-album .share-panel-desc {
+      margin: 0;
+      font-size: 15px;
+      line-height: 23px;
+      color: var(--ink-muted);
+      max-width: 480px;
+    }
+
+.photo-album .share-plant-notice {
+      font-size: 13px;
+      line-height: 19px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background-color: var(--sage-bg);
+      color: var(--sage);
+      font-weight: 500;
+      max-width: 480px;
+    }
+
+.photo-album .share-plant-notice.is-warning {
+      background-color: var(--ochre-bg);
+      color: var(--ochre);
+    }
+
+.photo-album .share-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+.photo-album .share-actions .btn-subtle {
+      min-height: 44px;
+      padding: 11px 18px;
+      font-size: 15px;
+    }
+
+
+@media (max-width: 700px) {
+  .photo-album .share-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .photo-album .share-card-frame { max-width: 390px; margin-inline: auto; padding: 10px; }
+}

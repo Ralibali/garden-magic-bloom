@@ -1,4 +1,6 @@
 import { formatKg } from '@/lib/formatNumber';
+import { isDiaryDate } from '@/lib/diary';
+import { localDateKey } from '@/lib/gardenToday';
 /**
  * Bygger en delbar säsongsrapport (text) för sociala medier och utskrift.
  */
@@ -14,6 +16,13 @@ export interface SeasonShareInput {
   /** Uppskattat butiksvärde i SEK, 0 om okänt */
   valueSek?: number;
   climateZone?: number | null;
+}
+
+export function firstHarvestForSharing(harvests: readonly { user_id: string; harvest_date: string; variety: string; weight_grams: number }[] | undefined, accountId: string, today = localDateKey()): { season: SeasonShareInput; date: string } | null {
+  if (!accountId || harvests?.length !== 1) return null;
+  const harvest = harvests[0];
+  if (harvest.user_id !== accountId || !isDiaryDate(harvest.harvest_date) || harvest.harvest_date > today || !Number.isFinite(harvest.weight_grams) || harvest.weight_grams <= 0) return null;
+  return { date: harvest.harvest_date, season: { year: Number(harvest.harvest_date.slice(0, 4)), totalGrams: harvest.weight_grams, harvestCount: 1, sowingsCount: 0, bedsCount: 0, topCrops: [{ variety: harvest.variety, grams: harvest.weight_grams }] } };
 }
 
 const fmtKg = (grams: number) =>
@@ -49,7 +58,7 @@ export function buildSeasonSummary(input: SeasonShareInput): string {
 }
 
 /** Delar texten via Web Share API om möjligt, annars urklipp. Returnerar hur det delades. */
-export async function shareSeasonText(text: string): Promise<'shared' | 'copied' | 'failed'> {
+export async function shareSeasonText(text: string): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
   try {
     if (typeof navigator !== 'undefined' && navigator.share) {
       await navigator.share({ title: 'Min odlingssäsong', text });
@@ -59,7 +68,7 @@ export async function shareSeasonText(text: string): Promise<'shared' | 'copied'
     return 'copied';
   } catch (error: any) {
     // Användaren avbröt delningsdialogen — räkna inte som fel
-    if (error?.name === 'AbortError') return 'shared';
+    if (error?.name === 'AbortError' || /\b(cancelled|canceled|avbruten)\b/i.test(error?.message ?? '')) return 'cancelled';
     try {
       await navigator.clipboard.writeText(text);
       return 'copied';

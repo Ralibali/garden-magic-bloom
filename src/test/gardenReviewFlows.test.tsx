@@ -12,8 +12,8 @@ import PublicEmailCapture from '@/components/PublicEmailCapture';
 
 const mocks = vi.hoisted(() => ({ verifyOtp: vi.fn(), getSession: vi.fn(), getUser: vi.fn(), getProfile: vi.fn(), updateProfile: vi.fn(), insert: vi.fn(), toast: vi.fn() }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { verifyOtp: mocks.verifyOtp, getSession: mocks.getSession, getUser: mocks.getUser }, from: () => ({ insert: mocks.insert }) } }));
-vi.mock('@/lib/api', () => ({ api: { getProfile: mocks.getProfile, updateProfile: mocks.updateProfile } }));
-vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{is_premium:false,access_type:'free'}})}));
+vi.mock('@/lib/api', () => ({ api: { getProfile: mocks.getProfile, getProfileForAccount: mocks.getProfile, updateProfile: mocks.updateProfile, updateProfileForAccount: mocks.updateProfile } }));
+vi.mock('@/hooks/useAuth',()=>({useAuth:()=>({user:{id:'grower',is_premium:false,access_type:'free'}})}));
 vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/lib/analytics', () => ({ trackEvent: vi.fn() }));
 vi.mock('@/lib/plausible', () => ({ plausibleEvent: vi.fn() }));
@@ -21,7 +21,7 @@ vi.mock('@/lib/plausible', () => ({ plausibleEvent: vi.fn() }));
 beforeEach(() => {
   cleanup(); vi.clearAllMocks(); localStorage.clear();
   window.history.replaceState({}, '', '/');
-  mocks.getProfile.mockResolvedValue({ preferences: { garden_categories: ['kokstradgard'], crop_prices: { morot: 18 } } });
+  mocks.getProfile.mockResolvedValue({ user_id: 'grower', preferences: { garden_categories: ['kokstradgard'], crop_prices: { morot: 18 } } });
   mocks.updateProfile.mockResolvedValue({});
 });
 const confirm = () => render(<StrictMode><MemoryRouter><HelmetProvider><ConfirmEmail /></HelmetProvider></MemoryRouter></StrictMode>);
@@ -59,7 +59,7 @@ describe('onboarding and saved crop prices', () => {
     expect(screen.queryByText(/Vi har hämtat/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Hoppa över' }));
     await waitFor(() => expect(complete).toHaveBeenCalledOnce());
-    expect(mocks.updateProfile).toHaveBeenCalledWith({ onboarding_completed: true });
+    expect(mocks.updateProfile).toHaveBeenCalledWith({ onboarding_completed: true }, 'grower');
   });
   it('waits for profile persistence before leaving onboarding and preserves choices on failure', async () => {
     localStorage.setItem('odlingsdagboken_latest_public_plan', JSON.stringify({ type: 'sakalender', zone: 4, method: 'Växthus', crops: ['Gurka'] }));
@@ -73,7 +73,24 @@ describe('onboarding and saved crop prices', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Spara och öppna min dagbok' }));
     await waitFor(() => expect(complete).toHaveBeenCalledOnce());
     expect(mocks.updateProfile.mock.calls[1][0]).toMatchObject({ climate_zone: 4, onboarding_completed: true, preferences: { preferred_crops: ['Gurka'], crop_prices: { morot: 18 } } });
+    expect(mocks.updateProfile.mock.calls[1][0].preferences.starter_plan).toMatchObject({ version: 1, zone: 4, crops: ['Gurka'], steps: [expect.objectContaining({ crop: 'Gurka', kind: 'indoor' })] });
+    expect(mocks.updateProfile.mock.calls[1][1]).toBe('grower');
     expect(localStorage.getItem('odlingsdagboken_latest_public_plan')).toBeNull();
+  });
+  it('does not clear another account’s incoming plan when an old save finishes after unmount', async () => {
+    localStorage.setItem('odlingsdagboken_latest_public_plan', JSON.stringify({ type: 'sakalender', zone: 4, method: 'Växthus', crops: ['Gurka'] }));
+    let finish!: (value: object) => void;
+    mocks.updateProfile.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const complete = vi.fn();
+    const view = render(<OnboardingFlow onComplete={complete} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Spara och öppna min dagbok' }));
+    await waitFor(() => expect(mocks.updateProfile).toHaveBeenCalledOnce());
+    view.unmount();
+    localStorage.setItem('odlingsdagboken_latest_public_plan', 'NEW ACCOUNT PLAN');
+    finish({});
+    await Promise.resolve();
+    expect(localStorage.getItem('odlingsdagboken_latest_public_plan')).toBe('NEW ACCOUNT PLAN');
+    expect(complete).not.toHaveBeenCalled();
   });
   it('stores decimal-comma prices in profile preferences without losing other settings', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });

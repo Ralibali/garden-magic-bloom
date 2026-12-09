@@ -8,7 +8,7 @@ import { track } from '@/lib/plausible';
 async function getUserId(expectedAccountId?: string): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
-  if (expectedAccountId && user.id !== expectedAccountId) throw new Error('Kontot har ändrats. Öppna dina lärdomar på nytt.');
+  if (expectedAccountId && user.id !== expectedAccountId) throw new Error('Kontot har ändrats. Öppna sidan på nytt.');
   return user.id;
 }
 
@@ -281,17 +281,37 @@ export async function openCustomerPortal() {
 // ==================== PROFILE ====================
 
 export async function getProfile() {
-  const userId = await getUserId();
+  return getProfileForAccount();
+}
+
+export async function getProfileForAccount(expectedAccountId?: string) {
+  const userId = await getUserId(expectedAccountId);
   const { data, error } = await supabase.from('profiles').select('*').eq('user_id', userId).single();
   if (error) throw new Error(error.message);
   return data;
 }
 
 export async function updateProfile(profileData: any) {
-  const userId = await getUserId();
+  return updateProfileForAccount(profileData);
+}
+
+export async function updateProfileForAccount(profileData: any, expectedAccountId?: string) {
+  const userId = await getUserId(expectedAccountId);
   const { data, error } = await supabase.from('profiles').update(profileData).eq('user_id', userId).select().single();
   if (error) throw new Error(error.message);
   return data;
+}
+
+/** Preserve other preferences, reject a concurrent update, and keep the original account in the WHERE clause. */
+export async function saveSowingCalendarForAccount(plan: Record<string, unknown>, accountId: string) {
+  if (!accountId || plan.type !== 'sakalender' || !Array.isArray(plan.crops) || new TextEncoder().encode(JSON.stringify(plan)).length > 10000) throw new Error('Såkalendern kunde inte sparas. Kontrollera planen.');
+  const profile = await getProfileForAccount(accountId);
+  if (profile.user_id !== accountId) throw new Error('Kontot har ändrats. Öppna sidan på nytt.');
+  const preferences = profile.preferences && typeof profile.preferences === 'object' && !Array.isArray(profile.preferences) ? profile.preferences : {};
+  let query = supabase.from('profiles').update({ preferences: { ...preferences, sowing_calendar: plan } } as any).eq('user_id', accountId);
+  query = profile.preferences == null ? query.is('preferences', null) : query.eq('preferences', JSON.stringify(profile.preferences));
+  const { data, error } = await query.select('user_id').single();
+  if (error || !data) throw new Error('Profilen ändrades eller kunde inte sparas. Försök igen.');
 }
 
 // ==================== EXPORT ====================
@@ -334,6 +354,9 @@ export const api = {
   createCheckoutSession,
   openCustomerPortal,
   getProfile,
+  getProfileForAccount,
   updateProfile,
+  updateProfileForAccount,
+  saveSowingCalendarForAccount,
   exportUserData,
 };

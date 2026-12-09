@@ -29,6 +29,9 @@ import SeasonMilestones from '@/components/dashboard/SeasonMilestones';
 import { isoWeekOfKey } from '@/lib/gardenCalendar';
 import type { CalendarHarvest, CalendarReminder, CalendarSowing } from '@/lib/gardenCalendar';
 import gardenImage from '@/assets/hero-harvest-hands.jpg';
+import { buildStarterPlan, readStarterPlan } from '@/lib/starterPlan';
+import { gardenProgress } from '@/lib/gardenProgress';
+import { claimPendingCalendar, PENDING_CALENDAR_KEY } from '@/lib/publicPlan';
 
 const AchievementsSection = lazy(() => import('@/components/AchievementsSection'));
 const WeeklyGardenSummary = lazy(() => import('@/components/WeeklyGardenSummary'));
@@ -50,22 +53,19 @@ export default function Dashboard() {
   const hasProfile = Boolean(profile.data?.onboarding_completed);
   useEffect(() => {
     if (!user?.id || !hasProfile) return;
-    const key = 'odlingsdagboken_calendar_to_save';
     let active = true;
     async function finishSave() {
       try {
-        const raw = localStorage.getItem(key);
-        if (!raw) return;
-        const plan = JSON.parse(raw);
-        if (plan.type !== 'sakalender' || !plan.createdAt || Date.now() - Date.parse(plan.createdAt) > 172800000) {
-          localStorage.removeItem(key);
-          return;
-        }
-        const { supabase } = await import('@/integrations/supabase/client');
-        const { error } = await supabase.rpc('save_sowing_calendar', { p_plan: plan });
-        if (error) throw error;
+        if (!active || !user?.id) return;
+        const pending = claimPendingCalendar(localStorage, user.id);
+        if (!pending) return;
+        const { plan, claimedRaw } = pending;
+        const datedPlan = buildStarterPlan({ crops: Array.isArray(plan.crops) ? plan.crops : [], zone: Number(plan.zone), season: plan.season });
+        const payload = { ...plan, starter_plan: datedPlan };
+        // Keep the existing RPC's size limit; large saved calendars can derive the same dates on read.
+        await api.saveSowingCalendarForAccount(new TextEncoder().encode(JSON.stringify(payload)).length <= 10000 ? payload : plan, user.id);
         if (!active) return;
-        if (localStorage.getItem(key) === raw) localStorage.removeItem(key);
+        if (localStorage.getItem(PENDING_CALENDAR_KEY) === claimedRaw) localStorage.removeItem(PENDING_CALENDAR_KEY);
         setCalendarSaveFailed(false);
         await client.invalidateQueries({ queryKey: ['profile'] });
       } catch { if (active) setCalendarSaveFailed(true); }
@@ -92,7 +92,11 @@ export default function Dashboard() {
   const items = useMemo(() => garden.data ? buildCultivations(garden.data) : [], [garden.data]);
   const active = items.filter(item => item.status !== 'done');
   const overduePlants = items.filter(item => item.plant && item.profile && ['urgent', 'due'].includes(item.profile.status)).map(item => ({ ...item.plant, care_profile: item.profile }));
-  const prefs = (profile.data?.preferences || {}) as { sowing_calendar?: Record<string, unknown>; garden_categories?: GardenCategory[]; onboarding_plan?: { crops?: string[]; methods?: string[]; public_plan?: Record<string, unknown> | null } };
+  const prefs = (profile.data?.preferences || {}) as { starter_plan?: unknown; sowing_calendar?: Record<string, unknown>; garden_categories?: GardenCategory[]; onboarding_plan?: { crops?: string[]; methods?: string[]; public_plan?: Record<string, unknown> | null } };
+  const starterPlan = readStarterPlan(prefs.starter_plan);
+  const savedCalendarPlan = prefs.sowing_calendar
+    ? readStarterPlan(prefs.sowing_calendar.starter_plan) ?? buildStarterPlan({ crops: Array.isArray(prefs.sowing_calendar.crops) ? prefs.sowing_calendar.crops : [], zone: Number(prefs.sowing_calendar.zone), season: prefs.sowing_calendar.season })
+    : null;
   const plantOnly = !!prefs.garden_categories?.length && prefs.garden_categories.every(category => category === 'krukvaxter');
   const firstName = profile.data?.display_name?.trim().split(' ')[0];
   const today = localDateKey();
@@ -144,12 +148,14 @@ export default function Dashboard() {
       </Button>
     </section>
   );
-  if (!profile.data.onboarding_completed) return <OnboardingFlow onComplete={completeOnboarding} />;
+  if (!profile.data.onboarding_completed) return <OnboardingFlow key={user?.id} onComplete={completeOnboarding} />;
 
   return (
     <div className="garden-home mx-auto max-w-6xl space-y-7 sm:space-y-9">
       <DashboardGuide key={user?.id} userId={user?.id} plantOnly={plantOnly} defaultExpanded={newGarden} hasCultivations={hasCultivations}
-        hasNotes={diary.isSuccess && pastEvents.some(event => event.kind === 'note')} />
+        hasNotes={diary.isSuccess && pastEvents.some(event => event.kind === 'note')}
+        progress={diary.isSuccess ? gardenProgress(pastEvents, user?.id ?? '', today) : null}
+        hasPlan={!!starterPlan || !!savedCalendarPlan} />
       <header className="garden-welcome-row">
         <div>
           <p className="garden-eyebrow"><time dateTime={today}>{new Intl.DateTimeFormat('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(today + 'T12:00:00'))}</time> · Vecka {isoWeekOfKey(today)}</p>
@@ -188,8 +194,8 @@ export default function Dashboard() {
       </section>
 
       {calendarSaveFailed && <div role="alert" className="rounded-xl border p-4">Din såkalender kunde inte sparas. <button className="underline" onClick={() => setSaveAttempt(n => n + 1)}>Försök igen</button></div>}
-      {!planDismissed && prefs.sowing_calendar ? <PublicPlanHandoff plan={prefs.sowing_calendar} onDismiss={() => setPlanDismissed(true)} onNavigate={(path, state) => navigate(path, { state })} /> :
-        !planDismissed && !garden.isPending && !garden.isError && !active.length && prefs.onboarding_plan && ((prefs.onboarding_plan.crops?.length ?? 0) > 0 || prefs.onboarding_plan.public_plan) && <PublicPlanHandoff plan={prefs.onboarding_plan.public_plan ?? prefs.onboarding_plan} onDismiss={() => setPlanDismissed(true)} onNavigate={(path, state) => navigate(path, { state })} />}
+      {!planDismissed && prefs.sowing_calendar ? <PublicPlanHandoff plan={prefs.sowing_calendar} starterPlan={savedCalendarPlan} onDismiss={() => setPlanDismissed(true)} onNavigate={(path, state) => navigate(path, { state })} /> :
+        !planDismissed && !garden.isPending && !garden.isError && !active.length && prefs.onboarding_plan && ((prefs.onboarding_plan.crops?.length ?? 0) > 0 || prefs.onboarding_plan.public_plan) && <PublicPlanHandoff plan={prefs.onboarding_plan.public_plan ?? prefs.onboarding_plan} starterPlan={starterPlan} onDismiss={() => setPlanDismissed(true)} onNavigate={(path, state) => navigate(path, { state })} />}
 
       {frost && <section role="status" className="flex items-start gap-3 rounded-2xl border border-sky-300/60 bg-sky-50 p-4 text-sky-950 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100"><Snowflake className="mt-0.5 h-5 w-5 shrink-0" /><div><h2 className="font-sans text-base font-semibold text-inherit">{frost.headline}</h2><p className="mt-1 text-sm">{frost.advice}</p></div></section>}
 

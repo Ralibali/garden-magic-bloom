@@ -213,6 +213,14 @@ describe('Odlingskalender', () => {
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Säsongen är planerad 🌱' })));
   });
 
+  it('keeps the active sowing window when continuing an explicit saved starter plan', async () => {
+    show({ planCrops: ['Morot'], zone: 3, season: 2026, includeCurrentWindows: true });
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Direktså morot');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Lägg in .* påminnelse/ }));
+    await waitFor(() => expect(mocks.addReminder).toHaveBeenCalledWith(expect.objectContaining({ title: 'Direktså morot', date: '2026-05-12', source_action_id: 'season-plan:2026:Morot:direktsa' })));
+  });
+
   it('skapar en hemlig prenumerationslänk och kan stänga av den', async () => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://abc.supabase.co');
     show();

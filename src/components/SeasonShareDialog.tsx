@@ -14,10 +14,13 @@ import {
   shareSeasonText,
 } from "@/lib/seasonShare";
 import { toast } from "@/hooks/use-toast";
+import { exportPhotoComparison, shareWasCancelled } from '@/lib/photoComparisonShare';
+import { photoDate } from '@/lib/photoAlbum';
 
 function drawSeasonImage(
   canvas: HTMLCanvasElement,
   season: SeasonShareInput,
+  milestoneDate?: string,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Bilden kunde inte skapas");
@@ -44,7 +47,7 @@ function drawSeasonImage(
   ctx.textAlign = "left";
   ctx.fillStyle = "#c8d6b2";
   ctx.font = "24px system-ui";
-  ctx.fillText("MIN ODLINGSSÄSONG", 85, 105);
+  ctx.fillText(milestoneDate ? 'MIN FÖRSTA LOGGADE SKÖRD' : "MIN ODLINGSSÄSONG", 85, 105);
   ctx.fillStyle = "#f4f0e4";
   ctx.font = "80px Georgia, serif";
   ctx.fillText(String(season.year), 85, 210);
@@ -61,13 +64,13 @@ function drawSeasonImage(
   ctx.fillStyle = "#d8e0c8";
   ctx.font = "26px system-ui";
   ctx.fillText(
-    `${season.harvestCount} skördetillfällen · ${season.sowingsCount} sådder`,
+    milestoneDate ? '1 registrerad skörd' : `${season.harvestCount} skördetillfällen · ${season.sowingsCount} sådder`,
     90,
     645,
   );
   ctx.font = "22px system-ui";
   ctx.fillText(
-    season.climateZone
+    milestoneDate ? photoDate(milestoneDate) : season.climateZone
       ? `Odlat i zon ${season.climateZone}`
       : "Min trädgård, min säsong",
     90,
@@ -79,7 +82,7 @@ function drawSeasonImage(
     )[0];
   ctx.fillStyle = "#60705b";
   ctx.font = "22px system-ui";
-  ctx.fillText("STÖRST SKÖRD", 85, 910);
+  ctx.fillText(milestoneDate ? 'FRÅN MIN ODLING' : "STÖRST SKÖRD", 85, 910);
   ctx.fillStyle = "#244c3a";
   ctx.font = "44px Georgia, serif";
   const label = top?.variety || "Nästa skörd väntar";
@@ -96,11 +99,11 @@ function drawSeasonImage(
   );
   ctx.font = "22px system-ui";
   ctx.fillStyle = "#60705b";
-  ctx.fillText("SKÖRDENS UPPSKATTADE VÄRDE", 85, 1100);
+  ctx.fillText(milestoneDate ? 'FÖLJ DIN EGEN ODLING' : "SKÖRDENS UPPSKATTADE VÄRDE", 85, 1100);
   ctx.fillStyle = "#244c3a";
-  ctx.font = "54px Georgia, serif";
+  ctx.font = milestoneDate ? '30px Georgia, serif' : "54px Georgia, serif";
   ctx.fillText(
-    `${Math.round(season.valueSek ?? 0).toLocaleString("sv-SE")} kr`,
+    milestoneDate ? 'odlingsdagboken.com/sakalender' : `${Math.round(season.valueSek ?? 0).toLocaleString("sv-SE")} kr`,
     85,
     1172,
   );
@@ -108,26 +111,32 @@ function drawSeasonImage(
   ctx.fillText("Odlingsdagboken · odlingsdagboken.com", 85, 1280);
 }
 export default function SeasonShareDialog(
-  { season }: { season: SeasonShareInput },
+  { season, milestoneDate }: { season: SeasonShareInput; milestoneDate?: string },
 ) {
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null);
+  const active = useRef(true);
+  const exportVersion = useRef(0);
+  const updateOpen = (value: boolean) => { exportVersion.current += 1; setOpen(value); };
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  const title = milestoneDate ? 'Min första loggade skörd' : `Min odlingssäsong ${season.year}`;
   useEffect(() => {
     if (open) {
       const frame = requestAnimationFrame(() => {
         try {
-          if (canvas.current) drawSeasonImage(canvas.current, season);
+          if (canvas.current) drawSeasonImage(canvas.current, season, milestoneDate);
         } catch {
           setError("Bilden kunde inte skapas. Du kan dela som text.");
         }
       });
       return () => cancelAnimationFrame(frame);
     }
-  }, [open, season]);
+  }, [open, season, milestoneDate]);
   const exportImage = async (share: boolean) => {
     if (!canvas.current) return;
+    const version = exportVersion.current;
     setBusy(true);
     setError("");
     try {
@@ -137,50 +146,34 @@ export default function SeasonShareDialog(
           "image/png",
         )
       );
-      const file = new File([blob], `min-odlingssasong-${season.year}.png`, {
-        type: "image/png",
-      });
-      if (share && navigator.canShare?.({ files: [file] }) && navigator.share) {
-        await navigator.share({
-          files: [file],
-          title: `Min odlingssäsong ${season.year}`,
-        });
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = file.name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
-      }
+      await exportPhotoComparison(blob, { title, filename: milestoneDate ? `min-forsta-skord-${milestoneDate}.png` : `min-odlingssasong-${season.year}.png`, publicUrl: 'https://odlingsdagboken.com/sakalender?via=skord' }, share ? 'share' : 'save', () => active.current && exportVersion.current === version);
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) {
+      if (active.current && !shareWasCancelled(e)) {
         setError(
           "Kunde inte dela bilden. Prova att spara den eller dela texten.",
         );
       }
     } finally {
-      setBusy(false);
+      if (active.current) setBusy(false);
     }
   };
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        Dela säsongen
+      <Button variant="outline" onClick={() => updateOpen(true)}>
+        {milestoneDate ? 'Dela min första skörd' : 'Dela säsongen'}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={updateOpen}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Din säsong att dela</DialogTitle>
+            <DialogTitle>{milestoneDate ? title : 'Din säsong att dela'}</DialogTitle>
             <DialogDescription>
-              Förhandsgranska bilden. Endast säsongens summering delas, inga
-              privata anteckningar eller platsuppgifter.
+              Förhandsgranska bilden. {milestoneDate ? 'Grödan, datumet och vikten visas.' : 'Säsongens summering och eventuell odlingszon visas.'} Exakt plats och privata anteckningar läggs inte till.
             </DialogDescription>
           </DialogHeader>
           <canvas
             ref={canvas}
             role="img"
-            aria-label={buildSeasonSummary(season)}
+            aria-label={milestoneDate ? `${title}, ${photoDate(milestoneDate)}, ${formatKg(season.totalGrams / 1000)} kg` : buildSeasonSummary(season)}
             className="mx-auto w-full max-w-[320px] rounded-xl"
           />
           <div className="grid grid-cols-2 gap-2">
@@ -198,7 +191,9 @@ export default function SeasonShareDialog(
           <Button
             variant="ghost"
             onClick={async () => {
-              const result = await shareSeasonText(buildSeasonSummary(season));
+              const version = exportVersion.current;
+              const result = await shareSeasonText(milestoneDate ? `${title}: ${formatKg(season.totalGrams / 1000)} kg ${season.topCrops[0]?.variety || ''}, ${photoDate(milestoneDate)}. Följ din egen odling: https://odlingsdagboken.com/sakalender` : buildSeasonSummary(season));
+              if (result === 'cancelled' || !active.current || exportVersion.current !== version) return;
               toast({
                 title: result === "copied"
                   ? "Texten är kopierad"

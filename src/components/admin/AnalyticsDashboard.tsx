@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Eye, Users, MousePointerClick, BarChart3, TrendingUp, TrendingDown, Monitor, Smartphone, Tablet, ArrowDownRight, Crown } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, FunnelChart, Funnel, LabelList, Cell } from 'recharts';
+import { summarizePublicWebInterest } from '@/lib/adminWebInterest';
 
 type Period = '24h' | '7d' | '30d' | '90d';
 
@@ -50,12 +51,13 @@ export default function AnalyticsDashboard() {
   });
 
   const kpis = useMemo(() => {
-    const totalViews = pageViews.length;
-    const uniqueSessions = new Set(pageViews.map((v: any) => v.session_id)).size;
-    const prevUnique = new Set(prevPageViews.map((v: any) => v.session_id)).size;
+    const observed = summarizePublicWebInterest(pageViews, clickEvents);
+    const totalViews = observed.pageViews;
+    const uniqueSessions = observed.sessions;
+    const prevUnique = summarizePublicWebInterest(prevPageViews, []).sessions;
     const uniqueDelta = prevUnique > 0 ? Math.round(((uniqueSessions - prevUnique) / prevUnique) * 100) : 0;
     const pagesPerVisit = uniqueSessions > 0 ? (totalViews / uniqueSessions).toFixed(1) : '0';
-    const ctaClicks = clickEvents.filter((e: any) => e.event_name === 'cta_click').length;
+    const ctaClicks = observed.ctaClicks;
     const ctaRate = totalViews > 0 ? ((ctaClicks / totalViews) * 100).toFixed(1) : '0';
 
     // Bounce rate: sessions with only 1 page view
@@ -120,22 +122,14 @@ export default function AnalyticsDashboard() {
     return Object.entries(map).map(([device, count]) => ({ device, count })).sort((a, b) => b.count - a.count);
   }, [pageViews]);
 
-  // Conversion funnel data
+  // Independent observed counts, not a conversion funnel or identified-user cohort.
   const funnelData = useMemo(() => {
-    const visitors = new Set(pageViews.map((v: any) => v.session_id)).size;
-    const loginPageViews = pageViews.filter((v: any) => v.path === '/login').length;
-    const registerClicks = clickEvents.filter((e: any) =>
-      e.event_name === 'cta_click' && (e.element_text?.includes('Skapa') || e.element_text?.includes('Kom igång') || e.element_text?.includes('register'))
-    ).length;
-    const premiumClicks = clickEvents.filter((e: any) =>
-      e.event_name === 'cta_click' && (e.element_text?.includes('Plus') || e.element_text?.includes('Premium') || e.element_text?.includes('Uppgradera'))
-    ).length;
+    const observed = summarizePublicWebInterest(pageViews, clickEvents);
 
     return [
-      { name: 'Besökare', value: visitors, fill: 'hsl(var(--primary))' },
-      { name: 'Loginsida', value: loginPageViews, fill: 'hsl(var(--primary) / 0.8)' },
-      { name: 'Registreringsklick', value: registerClicks, fill: 'hsl(var(--primary) / 0.6)' },
-      { name: 'Plus-intresse', value: premiumClicks, fill: 'hsl(var(--warning))' },
+      { name: 'Uppmätta sessioner', value: observed.sessions, fill: 'hsl(var(--primary))' },
+      { name: 'Visningar av inloggning', value: observed.loginPageViews, fill: 'hsl(var(--primary) / 0.8)' },
+      { name: 'CTA-klick', value: observed.ctaClicks, fill: 'hsl(var(--primary) / 0.6)' },
     ];
   }, [pageViews, clickEvents]);
 
@@ -168,6 +162,10 @@ export default function AnalyticsDashboard() {
 
   return (
     <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Samtyckesbaserad trafik på publika webbsidor. Inloggade vyer, native-appen och besök utan analyssamtycke ingår inte.
+        Sessioner och klick visar uppmätt webbintresse; de mäter inte antal användare, aktivering eller återkomst i appen.
+      </p>
       {/* Period selector */}
       <div className="flex gap-1.5 flex-wrap">
         {(['24h', '7d', '30d', '90d'] as Period[]).map(p => (
@@ -185,11 +183,11 @@ export default function AnalyticsDashboard() {
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           <KpiCard icon={<Eye className="h-4 w-4" />} label="Sidvisningar" value={kpis.totalViews} />
-          <KpiCard icon={<Users className="h-4 w-4" />} label="Unika besökare" value={kpis.uniqueSessions} delta={kpis.uniqueDelta} />
-          <KpiCard icon={<BarChart3 className="h-4 w-4" />} label="Sidor/besök" value={kpis.pagesPerVisit} />
+          <KpiCard icon={<Users className="h-4 w-4" />} label="Uppmätta sessioner" value={kpis.uniqueSessions} delta={kpis.uniqueDelta} />
+          <KpiCard icon={<BarChart3 className="h-4 w-4" />} label="Sidor/session" value={kpis.pagesPerVisit} />
           <KpiCard icon={<MousePointerClick className="h-4 w-4" />} label="CTA-klick" value={kpis.ctaClicks} />
-          <KpiCard icon={<MousePointerClick className="h-4 w-4" />} label="CTA-rate" value={`${kpis.ctaRate}%`} />
-          <KpiCard icon={<TrendingDown className="h-4 w-4" />} label="Avvisningsfrekvens" value={`${kpis.bounceRate}%`} />
+          <KpiCard icon={<MousePointerClick className="h-4 w-4" />} label="CTA-klick/sidvisning" value={`${kpis.ctaRate}%`} />
+          <KpiCard icon={<TrendingDown className="h-4 w-4" />} label="Sessioner med en sidvisning" value={`${kpis.bounceRate}%`} />
         </div>
       )}
 
@@ -220,12 +218,12 @@ export default function AnalyticsDashboard() {
           <TabsTrigger value="cta">CTA</TabsTrigger>
           <TabsTrigger value="sources">Källor</TabsTrigger>
           <TabsTrigger value="devices">Enheter</TabsTrigger>
-        <TabsTrigger value="funnel">Tratt</TabsTrigger>
-        <TabsTrigger value="churn">Avhopp</TabsTrigger>
+        <TabsTrigger value="funnel">Intresse</TabsTrigger>
+        <TabsTrigger value="churn">Sista sida</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="pages"><DataTable headers={['Sida', 'Visningar', 'Unika']} rows={pageStats.map(p => [p.path, p.views, p.unique])} /></TabsContent>
-        <TabsContent value="blog"><DataTable headers={['Blogginlägg', 'Visningar', 'Unika']} rows={blogStats.map(p => [p.path, p.views, p.unique])} /></TabsContent>
+        <TabsContent value="pages"><DataTable headers={['Sida', 'Visningar', 'Sessioner']} rows={pageStats.map(p => [p.path, p.views, p.unique])} /></TabsContent>
+        <TabsContent value="blog"><DataTable headers={['Blogginlägg', 'Visningar', 'Sessioner']} rows={blogStats.map(p => [p.path, p.views, p.unique])} /></TabsContent>
         <TabsContent value="clicks"><DataTable headers={['Händelse', 'Antal']} rows={clickStats.map(c => [c.name, c.count])} /></TabsContent>
         <TabsContent value="cta"><DataTable headers={['CTA-text', 'Klick']} rows={ctaStats.map(c => [c.text, c.count])} /></TabsContent>
         <TabsContent value="sources"><DataTable headers={['Källa', 'Visningar']} rows={sourceStats.map(s => [s.source, s.count])} /></TabsContent>
@@ -236,7 +234,12 @@ export default function AnalyticsDashboard() {
           <Card>
             <CardContent className="p-4">
               <p className="text-sm font-medium text-foreground mb-4 flex items-center gap-2">
-                <ArrowDownRight className="h-4 w-4 text-primary" /> Konverteringstratt
+                <ArrowDownRight className="h-4 w-4 text-primary" /> Uppmätt webbintresse
+              </p>
+              <p className="text-xs text-muted-foreground mb-4">
+                Separata antal sessioner, sidvisningar och klick. Samma person kan klicka flera gånger.
+                Knapptexter sparas inte, så registrerings- och Plus-intresse kan inte särskiljas här.
+                Kontoskapande, aktivering och köp ingår inte i dessa mått.
               </p>
               <div className="space-y-2">
                 {funnelData.map((item, i) => {
@@ -258,16 +261,6 @@ export default function AnalyticsDashboard() {
                   );
                 })}
               </div>
-              <div className="mt-4 pt-3 border-t border-border/50">
-                <div className="flex gap-4 text-xs text-muted-foreground">
-                  {funnelData[0].value > 0 && funnelData[2].value > 0 && (
-                    <span>Registreringsrate: <strong className="text-foreground">{((funnelData[2].value / funnelData[0].value) * 100).toFixed(1)}%</strong></span>
-                  )}
-                  {funnelData[2].value > 0 && funnelData[3].value > 0 && (
-                    <span>Plus-konvertering: <strong className="text-foreground">{((funnelData[3].value / funnelData[2].value) * 100).toFixed(1)}%</strong></span>
-                  )}
-                </div>
-              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -275,9 +268,10 @@ export default function AnalyticsDashboard() {
           <Card>
             <CardContent className="p-4">
               <p className="text-sm font-medium text-foreground mb-3 flex items-center gap-2">
-                <TrendingDown className="h-4 w-4 text-destructive" /> Avhoppspunkter (sista sidan per session)
+                <TrendingDown className="h-4 w-4 text-destructive" /> Senast uppmätta sida per session
               </p>
-              <DataTable headers={['Sida', 'Sessioner avslutade här']} rows={dropOffStats.map(d => [d.path, d.count])} />
+              <p className="text-xs text-muted-foreground mb-3">En session kan fortsätta i en vy som inte mäts. Tabellen visar inte att användaren har lämnat appen.</p>
+              <DataTable headers={['Sida', 'Sessioner med denna sista mätpunkt']} rows={dropOffStats.map(d => [d.path, d.count])} />
             </CardContent>
           </Card>
         </TabsContent>

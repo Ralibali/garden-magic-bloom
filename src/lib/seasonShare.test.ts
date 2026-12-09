@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { buildSeasonSummary } from './seasonShare';
+import { describe, expect, it, vi } from 'vitest';
+import { buildSeasonSummary, firstHarvestForSharing, shareSeasonText } from './seasonShare';
 
 describe('seasonShare', () => {
   it('bygger en komplett säsongsrapport', () => {
@@ -74,5 +74,25 @@ describe('seasonShare', () => {
     expect(text).toContain('C 2,00 kg');
     expect(text).not.toContain('D ');
     expect(text).not.toContain('E ');
+  });
+});
+
+describe('first recorded harvest', () => {
+  const harvest = { user_id: 'grower', harvest_date: '2026-07-01', variety: 'Tomat', weight_grams: 400 };
+  it('offers sharing only after one own, dated, positive harvest is saved', () => {
+    expect(firstHarvestForSharing(undefined, 'grower', '2026-12-09')).toBeNull();
+    expect(firstHarvestForSharing([harvest], 'other', '2026-12-09')).toBeNull();
+    expect(firstHarvestForSharing([harvest, harvest], 'grower', '2026-12-09')).toBeNull();
+    expect(firstHarvestForSharing([{ ...harvest, weight_grams: 0 }], 'grower', '2026-12-09')).toBeNull();
+    expect(firstHarvestForSharing([harvest], 'grower', '2026-01-01')).toBeNull();
+    expect(firstHarvestForSharing([harvest], 'grower', '2026-12-09')).toMatchObject({ date: '2026-07-01', season: { totalGrams: 400, harvestCount: 1, sowingsCount: 0, bedsCount: 0 } });
+  });
+  it('does not copy or claim success after the user cancels text sharing', async () => {
+    const copy = vi.fn();
+    vi.stubGlobal('navigator', { share: vi.fn().mockRejectedValue(new DOMException('Closed', 'AbortError')), clipboard: { writeText: copy } });
+    try {
+      await expect(shareSeasonText('Min skörd')).resolves.toBe('cancelled');
+      expect(copy).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
   });
 });

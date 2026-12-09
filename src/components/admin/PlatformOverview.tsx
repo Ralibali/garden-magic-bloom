@@ -12,6 +12,7 @@ import {
   AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend,
 } from 'recharts';
+import { summarizePublicWebInterest } from '@/lib/adminWebInterest';
 
 const COLORS = [
   'hsl(var(--primary))',
@@ -89,7 +90,7 @@ export default function PlatformOverview() {
     const newUsersWeek = profiles.filter((p: any) => new Date(p.created_at) >= weekAgo).length;
 
     // Visitors last 30 days
-    const uniqueVisitors30d = new Set(pageViews.map((v: any) => v.session_id)).size;
+    const uniqueVisitors30d = summarizePublicWebInterest(pageViews, []).sessions;
 
     // Total harvest kg
     const totalHarvestKg = harvests.reduce((s: number, h: any) => s + (h.weight_grams || 0), 0) / 1000;
@@ -158,8 +159,8 @@ export default function PlatformOverview() {
       {/* KPI row */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         <StatsCard icon={Users} label="Användare totalt" value={kpis.totalUsers} sub={`+${kpis.newUsersWeek} senaste 7d`} />
-        <StatsCard icon={Crown} label="Premium" value={kpis.premiumUsers} sub={`${kpis.conversionRate}% konvertering`} highlight />
-        <StatsCard icon={Eye} label="Besökare (30d)" value={kpis.uniqueVisitors30d} />
+        <StatsCard icon={Crown} label="Premium" value={kpis.premiumUsers} sub={`${kpis.conversionRate}% av kontona`} highlight />
+        <StatsCard icon={Eye} label="Uppmätta webbsessioner (30d)" value={kpis.uniqueVisitors30d} sub="Publika sidor med analyssamtycke; native ingår inte" />
         <StatsCard icon={Sprout} label="Sådder totalt" value={kpis.totalSowings} />
         <StatsCard icon={Carrot} label="Total skörd" value={`${kpis.totalHarvestKg.toFixed(0)} kg`} />
       </div>
@@ -168,7 +169,7 @@ export default function PlatformOverview() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <MiniStat icon={Newspaper} label="Publicerade inlägg" value={kpis.publishedPosts} />
         <MiniStat icon={MessageSquare} label="Ny feedback" value={kpis.newFeedback} highlight={kpis.newFeedback > 0} />
-        <MiniStat icon={LayoutGrid} label="Onboarding-rate" value={`${kpis.onboardedPct}%`} />
+        <MiniStat icon={LayoutGrid} label="Introduktion slutförd" value={`${kpis.onboardedPct}%`} />
         <MiniStat icon={FileText} label="Bloggutkast" value={blogPosts.filter((p: any) => !p.is_published).length} />
       </div>
 
@@ -197,9 +198,12 @@ export default function PlatformOverview() {
         {/* Conversion funnel */}
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Konverteringstratt</CardTitle>
+            <CardTitle className="text-sm font-medium">Kontostatus</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
+            <p className="text-xs text-muted-foreground">
+              Andelar av befintliga konton. Introduktion och Premium är separata statusar; detta visar inte konvertering över tid eller återkomst.
+            </p>
             {funnelData.map((step, i) => (
               <div key={step.step} className="space-y-1.5">
                 <div className="flex items-center justify-between text-sm">
@@ -215,12 +219,6 @@ export default function PlatformOverview() {
                     }}
                   />
                 </div>
-                {i < funnelData.length - 1 && funnelData[i + 1] && (
-                  <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-                    <TrendingDown className="h-3 w-3" />
-                    {step.count - funnelData[i + 1].count} avhopp ({step.count > 0 ? Math.round(((step.count - funnelData[i + 1].count) / step.count) * 100) : 0}%)
-                  </p>
-                )}
               </div>
             ))}
           </CardContent>

@@ -69,3 +69,24 @@ export function clearPublicPlan() {
   try { for (const key of PUBLIC_PLAN_KEYS) localStorage.removeItem(key); } catch { /* Storage can be unavailable. */ }
   window.dispatchEvent(new Event('public-plan-cleared'));
 }
+
+export const PENDING_CALENDAR_KEY = 'odlingsdagboken_calendar_to_save';
+
+/** Bind an anonymous draft to the first signed-in recipient before any asynchronous save starts. */
+export function claimPendingCalendar(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, accountId: string, now = Date.now()): { plan: Record<string, unknown>; claimedRaw: string } | null {
+  if (!accountId) return null;
+  const raw = storage.getItem(PENDING_CALENDAR_KEY);
+  if (!raw) return null;
+  let plan: Record<string, unknown>;
+  try { plan = JSON.parse(raw); } catch { storage.removeItem(PENDING_CALENDAR_KEY); return null; }
+  const created = typeof plan?.createdAt === 'string' ? Date.parse(plan.createdAt) : NaN;
+  if (!plan || plan.type !== 'sakalender' || !Number.isFinite(created) || now - created > 172800000 || created > now + 300000) {
+    storage.removeItem(PENDING_CALENDAR_KEY); return null;
+  }
+  if (plan.saveForAccountId && plan.saveForAccountId !== accountId) return null;
+  const claimedRaw = JSON.stringify({ ...plan, saveForAccountId: accountId });
+  storage.setItem(PENDING_CALENDAR_KEY, claimedRaw);
+  // The account marker belongs to the local transfer, never the saved/public calendar data.
+  const { saveForAccountId: _recipient, ...calendar } = plan;
+  return { plan: calendar, claimedRaw };
+}

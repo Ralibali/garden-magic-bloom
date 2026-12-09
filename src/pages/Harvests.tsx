@@ -23,6 +23,9 @@ import { harvestFromSowing } from '@/lib/sowingAttach';
 
 import AskGroButton from '@/components/AskGroButton';
 import { FadeIn } from '@/components/animations';
+import { useAuth } from '@/hooks/useAuth';
+import { firstHarvestForSharing } from '@/lib/seasonShare';
+import SeasonShareDialog from '@/components/SeasonShareDialog';
 
 const formatWeight = (grams: number) => {
   if (grams >= 1000) return `${formatKg(grams / 1000)} kg`;
@@ -30,6 +33,7 @@ const formatWeight = (grams: number) => {
 };
 
 const Harvests = () => {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
@@ -47,6 +51,7 @@ const Harvests = () => {
   useEffect(() => { if (prefill) window.history.replaceState({}, document.title); }, [prefill]);
 
   const { data: harvests, isLoading } = useQuery({ queryKey: ['harvests'], queryFn: api.getHarvests });
+  const firstHarvest = firstHarvestForSharing(harvests, user?.id ?? '');
   const { data: beds } = useQuery({ queryKey: ['beds'], queryFn: api.getBeds });
   const { data: sowingsRaw } = useQuery({ queryKey: ['sowings'], queryFn: api.getSowings });
   const sowings = useMemo(
@@ -93,9 +98,11 @@ const Harvests = () => {
   const createMutation = useMutation({
     mutationFn: () => api.createHarvest({ variety: variety.trim(), bed_id: bedId || undefined, sowing_id: sowingId || undefined, harvest_date: harvestDate, weight_grams: Number.parseInt(weightGrams, 10) || 0, notes: notes.trim() || undefined }),
     onSuccess: (harvest) => {
-      const wasFirst = (harvests?.length ?? 0) === 0;
+      const wasFirst = Array.isArray(harvests) && harvests.length === 0;
       queryClient.invalidateQueries({ queryKey: ['harvests'] });
       queryClient.invalidateQueries({ queryKey: ['summary-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['garden-diary'] });
+      queryClient.invalidateQueries({ queryKey: ['cultivations'] });
       setOpen(false); resetForm();
       void recordProductActivity(wasFirst ? 'first_harvest_created' : 'harvest_created', { harvest_id: harvest.id, weight_grams: harvest.weight_grams });
       toast({ title: 'Skörd registrerad! 🥕' });
@@ -176,6 +183,11 @@ const Harvests = () => {
           <SeasonHarvestTicker harvests={harvests || []} />
         </section>
       </FadeIn>
+
+      {firstHarvest && <section className="garden-paper flex flex-wrap items-center justify-between gap-4 p-5" aria-label="Din första loggade skörd">
+        <div><h2 className="text-xl">Din första skörd är sparad</h2><p className="mt-1 text-sm text-muted-foreground">Ett resultat att minnas. Du kan dela en bild med gröda, datum och vikt.</p></div>
+        <SeasonShareDialog key={user?.id} season={firstHarvest.season} milestoneDate={firstHarvest.date} />
+      </section>}
 
       {!isLoading && (harvests?.length ?? 0) > 0 && (
         <FadeIn delay={0.05}>

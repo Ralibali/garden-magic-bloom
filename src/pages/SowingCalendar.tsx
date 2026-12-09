@@ -95,12 +95,12 @@ export default function SowingCalendar() {
   const location = useLocation();
   // Från en såtidssida eller zonväljaren: { planCrops?: string[]; zone?: number }.
   const [entryIntent] = useState(() => {
-    const state = (location.state ?? {}) as { planCrops?: unknown; zone?: unknown; season?: unknown };
+    const state = (location.state ?? {}) as { planCrops?: unknown; zone?: unknown; season?: unknown; includeCurrentWindows?: boolean };
     const params = new URLSearchParams(location.search);
     const zone = Number(params.get('zone') ?? state.zone);
     const cropNames = params.has('crop') ? params.getAll('crop') : Array.isArray(state.planCrops) ? state.planCrops : [];
     const crops = cropNames.map((crop) => guideCropForName(String(crop))?.name).filter((crop): crop is string => !!crop);
-    return { season: typeof state.season === 'number' ? state.season : undefined, zone: zone >= 1 && zone <= 8 ? Math.round(zone) : null, crops };
+    return { season: typeof state.season === 'number' ? state.season : undefined, zone: zone >= 1 && zone <= 8 ? Math.round(zone) : null, crops, includeCurrentWindows: state.includeCurrentWindows === true };
   });
   const queryClient = useQueryClient();
   const today = localDateKey();
@@ -467,6 +467,7 @@ export default function SowingCalendar() {
           today={today}
           suggestedCrops={entryIntent.crops.length ? entryIntent.crops : suggestedCrops}
           initialYear={entryIntent.season}
+          includeCurrentWindows={entryIntent.includeCurrentWindows}
           existingKeys={existingPlanKeys}
           onCreate={createSeasonPlan}
         />

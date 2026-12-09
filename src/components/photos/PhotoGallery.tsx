@@ -1,9 +1,9 @@
-import { useId, useMemo, useState } from 'react';
-import { ArrowLeftRight, Camera, ImageOff, Plus, Search } from 'lucide-react';
+import { lazy, Suspense, useId, useMemo, useState } from 'react';
+import { ArrowLeftRight, Camera, ImageOff, Plus, Search, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { defaultPhotoPair, orderPhotoPair, photoDate, photoDayDistance, photoSubject, sharedPhotoSubject, type PhotoAlbumEntry } from '@/lib/photoAlbum';
 import type { AlbumPlant, AlbumSowing } from './PhotoUploadDialog';
-
+const PhotoComparisonShareDialog = lazy(() => import('./PhotoComparisonShareDialog'));
 
 export function AlbumImage({ photo, className, retry, onOpen }: { photo: PhotoAlbumEntry; className: string; retry: () => void; onOpen?: () => void }) {
   const [failed, setFailed] = useState('');
@@ -23,6 +23,7 @@ function AlbumFilter({ label, all, value, options, onChange }: { label: string; 
 }
 
 interface Props {
+  accountId: string;
   photos: PhotoAlbumEntry[];
   sowings: AlbumSowing[];
   plants: AlbumPlant[];
@@ -35,11 +36,12 @@ interface Props {
   onRetry: () => void;
 }
 
-export function PhotoGallery({ photos, sowings, plants, subject, onSubject, bed, onBed, onUpload, onOpen, onRetry }: Props) {
+export function PhotoGallery({ accountId, photos, sowings, plants, subject, onSubject, bed, onBed, onUpload, onOpen, onRetry }: Props) {
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(24);
   const [chosen, setChosen] = useState<[string, string] | null>(null);
   const [message, setMessage] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
   const compareId = useId();
   const subjects = useMemo(() => {
     const entries = new Map<string, string>();
@@ -105,8 +107,10 @@ export function PhotoGallery({ photos, sowings, plants, subject, onSubject, bed,
         <div className="compare-body"><div className="compare-meta"><time dateTime={photo.taken_at}>{photoDate(photo.taken_at)}</time><span>{photo.beds?.name}</span></div><h3 className="compare-plant">{photoSubject(photo) || 'Odlingsfoto'}</h3>{photo.caption && <p className="compare-caption">{photo.caption}</p>}</div>
       </article>)}</div>
       <div className="compare-footer"><p className="compare-summary">{shared && <>Utveckling för <strong>{shared}</strong>. </>}Välj två foton i albumet för att byta jämförelse.</p>
+        <button type="button" className="btn-subtle" onClick={() => setShareOpen(true)}><Share2 aria-hidden="true" />Dela jämförelsen</button>
         <button type="button" className="btn-subtle" onClick={() => onUpload(shared ? orderPhotoPair(pair[0], pair[1])[1] : undefined)}><Plus aria-hidden="true" />Lägg till nästa foto</button></div>
     </section>}
+    {shareOpen && pair && <Suspense fallback={<p role="status">Öppnar förhandsgranskningen…</p>}><PhotoComparisonShareDialog key={`${accountId}:${pair[0].id}:${pair[1].id}`} accountId={accountId} photos={pair} onClose={() => setShareOpen(false)} onRetry={onRetry} /></Suspense>}
     {(photos.length > 0 || subject) && <section className="filter-section" aria-label="Sök och filtrera foton">
       <div className="filter-top"><label className="search-wrap"><span className="sr-only">Sök i fotodagboken</span><Search className="search-icon" size={17} aria-hidden="true" /><input type="search" className="search-input" value={query} placeholder="Sök växt, plats eller bildtext" onChange={event => { setQuery(event.target.value); resetSelection(); }} /></label>
         <span className="card-tag" aria-live="polite">{visible.length} av {photos.length} foton</span></div>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import type { GardenProgress } from '@/lib/gardenProgress';
 
 interface Props {
   userId?: string;
@@ -8,9 +9,11 @@ interface Props {
   defaultExpanded: boolean;
   hasCultivations?: boolean;
   hasNotes?: boolean;
+  hasPlan?: boolean;
+  progress?: GardenProgress | null;
 }
 
-export default function DashboardGuide({ userId, plantOnly, defaultExpanded, hasCultivations, hasNotes }: Props) {
+export default function DashboardGuide({ userId, plantOnly, defaultExpanded, hasCultivations, hasNotes, hasPlan, progress }: Props) {
   const storageKey = userId && `garden-guide-hidden:${userId}`;
   const [preference, setPreference] = useState<boolean | null>(() => {
     try {
@@ -33,11 +36,15 @@ export default function DashboardGuide({ userId, plantOnly, defaultExpanded, has
   return (
     <section className="garden-flow" aria-label="Din odlingsguide">
       <div className="garden-flow-heading">
-        <p>Från odling till dagbok</p>
+        <p>{progress?.title ?? (hasPlan && !hasCultivations ? 'Din plan är sparad. Nästa steg får ta sin tid.' : 'Från odling till dagbok')}</p>
         <button type="button" aria-expanded={expanded} aria-controls="garden-flow-steps" onClick={toggleGuide}>
           {expanded ? 'Dölj guide' : 'Visa guide'} <ChevronDown aria-hidden="true" />
         </button>
       </div>
+      {progress && <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-4 sm:px-5">
+        <p className="max-w-xl text-sm text-muted-foreground">{progress.detail}</p>
+        <Link className="text-sm font-medium text-primary underline underline-offset-4" to={progress.path} state={progress.state}>{progress.label}</Link>
+      </div>}
       <ol id="garden-flow-steps" hidden={!expanded}>
         <li>
           <Link to={hasCultivations === false ? createPath : '/app/odlingar'} state={hasCultivations === false ? createState : undefined}>

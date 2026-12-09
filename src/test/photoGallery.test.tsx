@@ -22,7 +22,7 @@ function Gallery({ upload = vi.fn() }: { upload?: (photo?: PhotoAlbumEntry) => v
   const [subject, setSubject] = useState('');
   const [bed, setBed] = useState('');
   const sowings = [seedling, seedlingNextYear].map(row => ({ id: row.sowing_id!, variety: 'Sungold', sow_date: row.taken_at, bed_id: 'A', plant_kind: 'edible', status: 'growing' }));
-  return <PhotoGallery photos={photos} plants={[]} sowings={sowings} subject={subject} onSubject={setSubject} bed={bed} onBed={setBed} onUpload={upload} onOpen={() => {}} onRetry={() => {}} />;
+  return <PhotoGallery accountId="grower" photos={photos} plants={[]} sowings={sowings} subject={subject} onSubject={setSubject} bed={bed} onBed={setBed} onUpload={upload} onOpen={() => {}} onRetry={() => {}} />;
 }
 
 describe('Fotodagboken', () => {
