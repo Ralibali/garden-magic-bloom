@@ -235,7 +235,7 @@ describe('buildGardenPulse', () => {
 
     const withWeather = buildGardenPulse({
       ...garden,
-      weather: { daily: { temperature_2m_min: [-1], wind_speed_10m_max: [10], precipitation_sum: [0, 0] } },
+      weather: { location_source: 'saved', daily: { temperature_2m_min: [-1], wind_speed_10m_max: [10], precipitation_sum: [0, 0] } },
     });
     expect(withWeather.late.some((item) => item.kind === 'frost') || withWeather.today.some((item) => item.kind === 'frost')).toBe(true);
   });

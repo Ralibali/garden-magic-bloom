@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom';
 
 import PublicLayout from '@/components/PublicLayout';
 
-const LAST_UPDATED = '2026-12-06';
+const LAST_UPDATED = '2026-12-10';
 
 export default function Terms() {
   const navigate = useNavigate();
@@ -188,7 +188,8 @@ export default function Terms() {
             <li><strong>Brevo (Sendinblue)</strong> – nyhetsbrev och marknadsutskick, endast efter samtycke.</li>
             <li><strong>Resend</strong> – transaktionsmejl (kontobekräftelser, återställning).</li>
             <li><strong>Lovable AI Gateway (Google Gemini)</strong> – AI-coachen ”Gro” samt eventuell foto-observationshjälp. Behandlar uppgifter som du väljer att dela genom AI-funktionerna.</li>
-            <li><strong>Open-Meteo</strong> – väderprognos utifrån vald ort/klimatzon.</li>
+            <li><strong>MET Norway</strong> – väderprognoser i översikten, kalendern och Gro. Ortens koordinater används för att hämta prognosen via vår server. Om ort saknas används en representativ plats för odlingszonen. Väderdata används enligt <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>.</li>
+            <li><strong>Open-Meteo</strong> – ortsökning, nederbördshistorik och väder i äldre påminnelseflöden.</li>
             <li><strong>Firecrawl</strong> – uppslag av produktinformation för affiliatelänkar (endast produktsidor, inga användardata skickas).</li>
           </ul>
           <p className="text-sm text-foreground leading-relaxed">
