@@ -1,4 +1,6 @@
-/** Existing approved Addrevenue link for the Odlingsdagboken channel. */
+import { renderDinTradgardProductLinks } from './dinTradgardProducts.mjs';
+
+/** Existing Addrevenue link configured for the Odlingsdagboken channel. */
 export const DIN_TRADGARD_TRACKING_LINK = 'https://addrevenue.io/t?a=985743&c=3467735';
 
 const placements = new Map([
@@ -19,7 +21,7 @@ const marker = 'data-cta="sponsored-watering"';
 /** Insert trusted, fixed markup only after the relevant section of these two articles.
  * Called after the article body is sanitized, identically in browser and prerender.
  */
-export function insertBlogSponsoredOffer(route, html) {
+export function insertBlogSponsoredOffer(route, html, activation) {
   const placement = placements.get(route);
   if (!placement || !html || html.includes(marker) || html.includes(DIN_TRADGARD_TRACKING_LINK.replaceAll('&', '&amp;')) || html.includes(DIN_TRADGARD_TRACKING_LINK)) return html;
 
@@ -30,6 +32,7 @@ export function insertBlogSponsoredOffer(route, html) {
   if (next?.text !== placement.before) return html;
 
   const href = DIN_TRADGARD_TRACKING_LINK.replaceAll('&', '&amp;');
-  const ad = `<aside class="blog-sponsored-offer" aria-label="Annons för Din Trädgård" ${marker}><p><strong>Annons för Din Trädgård</strong></p><p>${placement.text}</p><p>Odlingsdagboken kan få provision om du handlar via länken.</p><p><a href="${href}" target="_blank" rel="sponsored noopener noreferrer">Se bevattningsutrustning hos Din Trädgård</a></p></aside>`;
+  const products = renderDinTradgardProductLinks(route, activation);
+  const ad = `<aside class="blog-sponsored-offer" aria-label="Annons för Din Trädgård" ${marker}><p><strong>Annons för Din Trädgård</strong></p><p>${placement.text}</p><p>Odlingsdagboken kan få provision om du handlar via länken.</p><p><a href="${href}" target="_blank" rel="sponsored noopener noreferrer">Se bevattningsutrustning hos Din Trädgård</a></p>${products}</aside>`;
   return html.slice(0, next.start) + ad + html.slice(next.start);
 }

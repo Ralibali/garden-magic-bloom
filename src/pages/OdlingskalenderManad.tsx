@@ -21,6 +21,7 @@ import InlineSignupCTA from '@/components/InlineSignupCTA';
 import AnnonsCta from '@/components/AnnonsCta';
 import PublicNotFound from '@/components/PublicNotFound';
 import { DIN_TRADGARD_MAJ_ANNONS, isDinTradgardMajRoute } from '@/lib/annonsOffers';
+import { renderDinTradgardProductLinks } from '@/lib/dinTradgardProducts.mjs';
 import CalendarZonePicker from '@/components/CalendarZonePicker';
 import { useOdlingszon } from '@/hooks/useOdlingszon';
 import { CALENDAR_SECTIONS, getMonthActivities, type CalendarCrop } from '@/lib/calendarMonth';
@@ -30,6 +31,7 @@ import { CURRENT_YEAR } from '@/lib/currentYear';
 import { trackEvent } from '@/lib/analytics';
 
 const ORIGIN = 'https://odlingsdagboken.com';
+const mayProductLinks = renderDinTradgardProductLinks(DIN_TRADGARD_MAJ_ANNONS.route);
 
 export default function OdlingskalenderManad() {
   const { slug } = useParams<{ slug: string }>();
@@ -280,7 +282,9 @@ export default function OdlingskalenderManad() {
             linkText={DIN_TRADGARD_MAJ_ANNONS.linkText}
             floor={DIN_TRADGARD_MAJ_ANNONS.floor}
             rel={DIN_TRADGARD_MAJ_ANNONS.rel}
-          />
+          >
+            {mayProductLinks && <div dangerouslySetInnerHTML={{ __html: mayProductLinks }} />}
+          </AnnonsCta>
         )}
 
         <InlineSignupCTA />

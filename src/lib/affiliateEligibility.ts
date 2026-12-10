@@ -1,3 +1,5 @@
+import { dinTradgardProductIssue } from './dinTradgardProducts.mjs';
+
 /** Channel state read from Adtraction on 2026-12-10. Approval is site-specific. */
 export const OD_ADTRACTION_CHANNEL = {
   id: '2068978800',
@@ -38,5 +40,5 @@ export function affiliateProductIssue(product: AffiliateLink): string | null {
   if (adtractionHost || adtractionTracking || /adtraction/i.test(product.partner || '')) {
     return ADTRACTION_UNAVAILABLE_MESSAGE;
   }
-  return null;
+  return dinTradgardProductIssue(url);
 }
