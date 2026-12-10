@@ -1,4 +1,5 @@
 import { registerUrl } from '@/lib/authReturn';
+import { preferredRelatedGuideSlugs } from '@/lib/blogGuideLinks.mjs';
 
 /**
  * Deterministisk parsing av rubriker + slug-generering för TOC,
@@ -77,7 +78,7 @@ export interface RelatedPost {
 }
 
 /**
- * Sorterar relaterade artiklar efter gemensam kategori/tags och
+ * Prioriterar redaktionellt valda guider, därefter gemensam kategori/tags, och
  * exkluderar aktuell artikel. Nyare artiklar prioriteras vid samma poäng.
  */
 export function sortRelatedPosts(
@@ -86,6 +87,7 @@ export function sortRelatedPosts(
   limit = 3,
 ): RelatedPost[] {
   const currentTags = new Set(current.tags || []);
+  const preferred = preferredRelatedGuideSlugs(current.slug);
   const scored = posts
     .filter((p) => p.slug !== current.slug)
     .map((p) => {
@@ -95,6 +97,13 @@ export function sortRelatedPosts(
       return { post: p, score };
     })
     .sort((a, b) => {
+      const preferredA = preferred.indexOf(a.post.slug);
+      const preferredB = preferred.indexOf(b.post.slug);
+      if (preferredA !== preferredB) {
+        if (preferredA < 0) return 1;
+        if (preferredB < 0) return -1;
+        return preferredA - preferredB;
+      }
       if (b.score !== a.score) return b.score - a.score;
       const ta = a.post.published_at ? new Date(a.post.published_at).getTime() : 0;
       const tb = b.post.published_at ? new Date(b.post.published_at).getTime() : 0;
