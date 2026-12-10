@@ -1,0 +1,103 @@
+name: Editorial live verification
+
+# Read-only. Publishing the reviewed database row and the site remains the
+# existing owner-authorized workflow. A green build alone is not live evidence.
+on:
+  workflow_dispatch:
+    inputs:
+      slugs:
+        description: Comma-separated reviewed article slugs to verify on the real domain
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - 'content/editorial/articles/**'
+      - 'content/editorial/config.json'
+      - 'scripts/editorial-release*'
+      - 'scripts/verify-editorial-live*'
+      - '.github/workflows/editorial-live.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'content/editorial/articles/**'
+      - 'content/editorial/config.json'
+      - 'scripts/editorial-release*'
+      - 'scripts/verify-editorial-live*'
+      - '.github/workflows/editorial-live.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: editorial-live-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate reviewed sources and verification regressions
+        run: npm run editorial:check
+      - name: Build this publication's release manifest
+        id: release
+        if: github.event_name != 'pull_request'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_COMMIT: ${{ github.event.before }}
+          ARTICLE_SLUGS: ${{ inputs.slugs }}
+        run: |
+          mkdir -p artifacts/editorial-live
+          if [ "$EVENT_NAME" = 'workflow_dispatch' ]; then
+            node scripts/editorial-release.mjs --slugs="$ARTICLE_SLUGS" > artifacts/editorial-live/release.json
+          else
+            node scripts/editorial-release.mjs --base="$BEFORE_COMMIT" > artifacts/editorial-live/release.json
+          fi
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          const release = JSON.parse(readFileSync('artifacts/editorial-live/release.json', 'utf8'));
+          const selected = release.status !== 'skipped';
+          appendFileSync(process.env.GITHUB_OUTPUT, `selected=${selected}\n`);
+          if (!selected) appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'No reviewed article sources changed. Live verification was skipped; this run is not publication evidence.\n');
+          JS
+      - name: Confirm the database contains the reviewed version
+        if: steps.release.outputs.selected == 'true'
+        run: node scripts/verify-editorial-live.mjs --release=artifacts/editorial-live/release.json --database-only
+      - name: Install isolated browser tooling
+        if: steps.release.outputs.selected == 'true'
+        run: npm install --prefix "$RUNNER_TEMP/editorial-browser" --no-save --package-lock=false playwright@1.56.1
+      - name: Install Chromium
+        if: steps.release.outputs.selected == 'true'
+        run: '"$RUNNER_TEMP/editorial-browser/node_modules/.bin/playwright" install --with-deps chromium'
+      - name: Wait for the deployed version and verify the real domain
+        if: steps.release.outputs.selected == 'true'
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/editorial-browser/node_modules/playwright/index.mjs
+        run: node scripts/verify-editorial-live.mjs --release=artifacts/editorial-live/release.json --wait=900 --browser
+      - name: Write verification status
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+          const path = 'artifacts/editorial-live/report.json';
+          if (existsSync(path)) {
+            const report = JSON.parse(readFileSync(path, 'utf8'));
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Editorial verification\n\nStatus: **${report.status}**\n\nRelease: \`${report.release_id}\`\n\nSource commit: \`${report.source_commit}\`\n\n${report.errors.map(error => '- ' + error).join('\n')}\n`);
+          }
+          JS
+      - name: Preserve the exact release and its verification evidence
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: editorial-live-verification
+          path: artifacts/editorial-live/
+          if-no-files-found: warn
+          retention-days: 30
