@@ -9,6 +9,8 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Trash2, Plus, X } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import { affiliateProductIssue, safeAffiliateUrl, OD_ADTRACTION_CHANNEL } from '@/lib/affiliateEligibility';
+import { affiliateProductsKey } from '@/hooks/useAffiliateProducts';
 
 type Product = {
   id: string;
@@ -55,12 +57,17 @@ function KeywordsInput({ value, onChange }: { value: string[]; onChange: (v: str
 }
 
 function ProductForm({ initial, onSaved, onCancel }: { initial: Partial<Product>; onSaved: () => void; onCancel: () => void }) {
-  const [p, setP] = useState<any>({ ...empty, ...initial });
+  const [p, setP] = useState<Omit<Product, 'id'> & { id?: string }>({ ...empty, ...initial });
+  const issue = affiliateProductIssue({ ...p, affiliate_url: p.affiliate_url.trim() });
   const save = async () => {
-    if (!p.name || !p.affiliate_url) { toast({ title: 'Namn och länk krävs', variant: 'destructive' }); return; }
+    if (!p.name.trim() || !p.affiliate_url.trim()) { toast({ title: 'Namn och länk krävs', variant: 'destructive' }); return; }
+    if (!safeAffiliateUrl(p.affiliate_url.trim()) || (p.active && issue)) {
+      toast({ title: 'Kontrollera produktlänken', description: issue || undefined, variant: 'destructive' });
+      return;
+    }
     const payload = {
-      name: p.name, description: p.description || null, price_label: p.price_label || null,
-      image_url: p.image_url || null, affiliate_url: p.affiliate_url, partner: p.partner || null,
+      name: p.name.trim(), description: p.description || null, price_label: p.price_label || null,
+      image_url: p.image_url || null, affiliate_url: p.affiliate_url.trim(), partner: p.partner || null,
       category: p.category, keywords: p.keywords || [], active: p.active, sort_order: p.sort_order || 0,
     };
     const { error } = p.id
@@ -81,6 +88,7 @@ function ProductForm({ initial, onSaved, onCancel }: { initial: Partial<Product>
           <Input value={p.partner || ''} onChange={e => setP({ ...p, partner: e.target.value })} placeholder="Partner (t.ex. Adtraction)" />
         </div>
         <Input value={p.affiliate_url} onChange={e => setP({ ...p, affiliate_url: e.target.value })} placeholder="Affiliate-URL *" />
+        {p.affiliate_url && issue && <p className="text-xs text-muted-foreground" role="status">{issue}</p>}
         <Input value={p.image_url || ''} onChange={e => setP({ ...p, image_url: e.target.value })} placeholder="Bild-URL" />
         <div className="grid grid-cols-2 gap-3">
           <Select value={p.category} onValueChange={v => setP({ ...p, category: v })}>
@@ -94,8 +102,8 @@ function ProductForm({ initial, onSaved, onCancel }: { initial: Partial<Product>
           <KeywordsInput value={p.keywords || []} onChange={v => setP({ ...p, keywords: v })} />
         </div>
         <div className="flex items-center gap-3">
-          <Switch checked={p.active} onCheckedChange={v => setP({ ...p, active: v })} />
-          <span className="text-sm">Aktiv (synlig i appen)</span>
+          <Switch checked={p.active} disabled={!p.active && !!issue} onCheckedChange={v => setP({ ...p, active: v })} />
+          <span className="text-sm">Aktiv (visas om länken kan användas)</span>
         </div>
         <div className="flex gap-2 pt-2">
           <Button onClick={save}>Spara</Button>
@@ -108,24 +116,33 @@ function ProductForm({ initial, onSaved, onCancel }: { initial: Partial<Product>
 
 export default function AdminAffiliateProducts() {
   const qc = useQueryClient();
+  const invalidateProducts = () => {
+    void qc.invalidateQueries({ queryKey: ['admin-affiliate-products'] });
+    void qc.invalidateQueries({ queryKey: affiliateProductsKey });
+  };
   const [editing, setEditing] = useState<Partial<Product> | null>(null);
   const { data: products } = useQuery({
     queryKey: ['admin-affiliate-products'],
     queryFn: async () => {
-      const { data } = await supabase.from('affiliate_products').select('*').order('sort_order', { ascending: true });
+      const { data, error } = await supabase.from('affiliate_products').select('*').order('sort_order', { ascending: true });
+      if (error) throw error;
       return (data || []) as Product[];
     },
   });
   const del = useMutation({
     mutationFn: async (id: string) => { const { error } = await supabase.from('affiliate_products').delete().eq('id', id); if (error) throw error; },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-affiliate-products'] }); toast({ title: 'Borttagen' }); },
+    onSuccess: () => { invalidateProducts(); toast({ title: 'Borttagen' }); },
+    onError: (error: Error) => toast({ title: 'Kunde inte ta bort produkten', description: error.message, variant: 'destructive' }),
   });
   const toggle = useMutation({
-    mutationFn: async ({ id, active }: { id: string; active: boolean }) => {
-      const { error } = await supabase.from('affiliate_products').update({ active }).eq('id', id);
+    mutationFn: async ({ product, active }: { product: Product; active: boolean }) => {
+      const issue = affiliateProductIssue(product);
+      if (active && issue) throw new Error(issue);
+      const { error } = await supabase.from('affiliate_products').update({ active }).eq('id', product.id);
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-affiliate-products'] }),
+    onSuccess: invalidateProducts,
+    onError: (error: Error) => toast({ title: 'Kunde inte ändra produkten', description: error.message, variant: 'destructive' }),
   });
   return (
     <div className="space-y-4">
@@ -133,10 +150,14 @@ export default function AdminAffiliateProducts() {
         <h2 className="text-lg font-semibold">Affiliate-produkter</h2>
         <Button onClick={() => setEditing({})} className="gap-1.5"><Plus className="h-4 w-4" /> Ny produkt</Button>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Adtraction: Odlingsdagbokens kanal är inte godkänd (kontrollerat {OD_ADTRACTION_CHANNEL.checkedAt}).
+        Adtraction-produkter visas därför inte. Befintliga länkar via andra nätverk påverkas inte.
+      </p>
       {editing && (
         <ProductForm
           initial={editing}
-          onSaved={() => { setEditing(null); qc.invalidateQueries({ queryKey: ['admin-affiliate-products'] }); qc.invalidateQueries({ queryKey: ['affiliate-products-active'] }); }}
+          onSaved={() => { setEditing(null); invalidateProducts(); }}
           onCancel={() => setEditing(null)}
         />
       )}
@@ -152,10 +173,10 @@ export default function AdminAffiliateProducts() {
             <tbody>
               {products?.map(p => (
                 <tr key={p.id} className="border-t border-border">
-                  <td className="p-2 font-medium">{p.name}<div className="text-[10px] text-muted-foreground truncate max-w-xs">{p.affiliate_url}</div></td>
+                  <td className="p-2 font-medium">{p.name}<div className="text-[10px] text-muted-foreground truncate max-w-xs">{p.affiliate_url}</div>{affiliateProductIssue(p) && <p className="text-[10px] text-muted-foreground max-w-xs">Visas inte: {affiliateProductIssue(p)}</p>}</td>
                   <td className="p-2">{p.category}</td>
                   <td className="p-2">{p.price_label || '–'}</td>
-                  <td className="p-2"><Switch checked={p.active} onCheckedChange={(v) => toggle.mutate({ id: p.id, active: v })} /></td>
+                  <td className="p-2"><Switch checked={p.active} disabled={toggle.isPending || (!p.active && !!affiliateProductIssue(p))} onCheckedChange={(v) => toggle.mutate({ product: p, active: v })} /></td>
                   <td className="p-2 text-right">
                     <Button variant="ghost" size="sm" onClick={() => setEditing(p)}>Redigera</Button>
                     <Button variant="ghost" size="sm" onClick={() => { if (confirm('Ta bort?')) del.mutate(p.id); }}><Trash2 className="h-4 w-4" /></Button>
