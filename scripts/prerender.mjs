@@ -10,6 +10,7 @@ import { CHILI_GUIDE_SLUG, CHILI_GUIDE_H1, CHILI_GUIDE_SEO_TITLE } from '../src/
 import { loadSeasonContent, seasonPages } from './season-pages.mjs';
 import { sharedPostHead, writeLegacyRoutes } from './public-redirects.mjs';
 import { renderSitemap } from './sitemap.mjs';
+import { assertSitemapIndexable } from './assert-sitemap.mjs';
 import { frostPage, loadSowingGuideLib, relatedSatiderMarkup, satiderPages, writeZoneCalendars } from './sowing-guide-pages.mjs';
 import {
   REQUIRED_FIRST_BYTE_PAGES,
@@ -211,6 +212,8 @@ export async function prerenderDist(dist = join(root, 'dist')) {
   for (const page of allPages) await writePage(page);
   await writeLegacyRoutes(dist, guideLib, season);
   await writeFile(join(dist, 'sitemap.xml'), renderSitemap(allPages), 'utf8');
+  const indexablePages = await assertSitemapIndexable(dist);
+  console.log(`[sitemap] OK — ${indexablePages} canonical pages verified after redirects`);
   await writeZoneCalendars(dist, new Date(), guideLib);
 
   for (const required of allGuardedFirstBytePages()) {
