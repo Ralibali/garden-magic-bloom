@@ -7,7 +7,7 @@ import { trackEvent } from '@/lib/analytics';
 import { Seo } from '@/hooks/useSeo';
 import { registerUrlForIntent, saveProductIntent, navigationForIntent, type ProductIntent } from '@/lib/productIntent';
 import { isSoilBed, soilEstimate, soilNumber, SOIL_DESCRIPTION, SOIL_PATH, SOIL_TITLE } from '@/lib/soilCalculator';
-import { SoilExplanation } from '@/components/SoilExplanation';
+import { SoilExplanation, SoilPlanAccess } from '@/components/SoilExplanation';
 
 const sizes = ['120 × 80', '60 × 80', '80 × 40', 'Egna mått'];
 const fieldClass = 'mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2.5 text-base text-foreground';
@@ -80,10 +80,11 @@ export default function SoilCalculator() {
                 const destination = navigationForIntent(intent);
                 navigate(destination.path, { state: destination.state });
               } else saveProductIntent(intent);
-            }}>Planera dina pallkragar i Odlingsdagboken – gratis</Link></Button>}
+            }}>Planera dina pallkragar i Odlingsdagboken</Link></Button>}
+          {result && <SoilPlanAccess />}
         </section>
       </div>
-      <SoilExplanation litres={result?.litres ?? null} />
+      <SoilExplanation litres={result?.litres ?? null} showPlanLink={false} />
     </article>
   </PublicLayout>;
 }
