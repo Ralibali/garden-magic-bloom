@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { wrapTablesForMobile } from '../src/lib/articleTables.mjs';
 import { DIN_TRADGARD_TRACKING_LINK, insertBlogSponsoredOffer } from '../src/lib/blogSponsoredOffer.mjs';
+import { renderDinTradgardProductLinks } from '../src/lib/dinTradgardProducts.mjs';
 import { renderBlogContent } from './blog-content.mjs';
 
 /**
@@ -192,10 +193,10 @@ export const DIN_TRADGARD_MAJ_ANNONS = {
   rel: 'sponsored noopener noreferrer',
 };
 
-export function annonsCtaMarkup(route) {
+export function annonsCtaMarkup(route, activation) {
   if (route !== DIN_TRADGARD_MAJ_ANNONS.route) return '';
   const { href, disclosure, disclosureLine, linkText, floor, rel } = DIN_TRADGARD_MAJ_ANNONS;
-  return `<aside aria-label="${escapeHtml(disclosure)}" data-cta="annons"><p>${escapeHtml(disclosure)}</p><p>${escapeHtml(disclosureLine)}</p><p><a href="${escapeHtml(href)}" target="_blank" rel="${escapeHtml(rel)}">${escapeHtml(linkText)}</a></p><p>${escapeHtml(floor)}</p></aside>`;
+  return `<aside aria-label="${escapeHtml(disclosure)}" data-cta="annons"><p>${escapeHtml(disclosure)}</p><p>${escapeHtml(disclosureLine)}</p><p><a href="${escapeHtml(href)}" target="_blank" rel="${escapeHtml(rel)}">${escapeHtml(linkText)}</a></p>${renderDinTradgardProductLinks(route, activation)}<p>${escapeHtml(floor)}</p></aside>`;
 }
 
 export function fallbackMarkup(page) {

@@ -1,35 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
 import { ExternalLink } from 'lucide-react';
 import { logAffiliateClick } from '@/lib/affiliateTracking';
-
-type Product = {
-  id: string;
-  name: string;
-  description: string | null;
-  price_label: string | null;
-  image_url: string | null;
-  affiliate_url: string;
-  keywords: string[];
-};
+import { useAffiliateProducts, type AffiliateProduct } from '@/hooks/useAffiliateProducts';
 
 export default function GroProductSuggestion({ text }: { text: string }) {
-  const { data: products } = useQuery({
-    queryKey: ['affiliate-products-active'],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('affiliate_products')
-        .select('id, name, description, price_label, image_url, affiliate_url, keywords')
-        .eq('active', true)
-        .order('sort_order', { ascending: true });
-      return (data || []) as Product[];
-    },
-    staleTime: 5 * 60 * 1000,
-  });
+  const { data: products } = useAffiliateProducts();
 
   if (!products || products.length === 0 || !text) return null;
   const lower = text.toLowerCase();
-  const matches: Product[] = [];
+  const matches: AffiliateProduct[] = [];
   for (const p of products) {
     if (p.keywords.some(k => k && lower.includes(k.toLowerCase()))) {
       matches.push(p);

@@ -1,55 +1,29 @@
 import { isNativeApp } from '@/lib/native';
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ExternalLink, Sparkles, ShoppingBag, Crown } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
 import { logAffiliateClick } from '@/lib/affiliateTracking';
+import { useAffiliateProducts, type AffiliateProduct } from '@/hooks/useAffiliateProducts';
 
-type Product = {
-  id: string;
-  name: string;
-  description: string | null;
-  price_label: string | null;
-  image_url: string | null;
-  affiliate_url: string;
-  category: string;
-  partner: string | null;
-};
-
-function useProducts() {
-  return useQuery({
-    queryKey: ['affiliate-products-active'],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('affiliate_products')
-        .select('id, name, description, price_label, image_url, affiliate_url, category, partner')
-        .eq('active', true)
-        .order('sort_order', { ascending: true });
-      return (data || []) as Product[];
-    },
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
-const ProductImage = ({ p }: { p: Product }) => (
+const ProductImage = ({ p }: { p: AffiliateProduct }) => (
   p.image_url
     ? <img src={p.image_url} alt="" className="w-10 h-10 rounded object-cover shrink-0" />
     : <span className="text-2xl shrink-0">🛒</span>
 );
 
 export function AffiliateWidget({ maxItems = 2 }: { maxItems?: number }) {
-  const { data: products } = useProducts();
+  const { data: products } = useAffiliateProducts();
   if (!products || products.length === 0) return null;
   const picks = products.slice(0, maxItems);
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-1.5">
         <ShoppingBag className="h-3.5 w-3.5 text-accent" />
-        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Rekommenderat för dig</span>
+        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Utvalda produkttips</span>
       </div>
+      <p className="text-[9px] text-muted-foreground">Annonslänkar – vi kan få provision</p>
       {picks.map(p => (
         <a key={p.id} href={p.affiliate_url} target="_blank" rel="noopener noreferrer sponsored"
            onClick={() => logAffiliateClick(p.id, 'widget')}
@@ -62,7 +36,6 @@ export function AffiliateWidget({ maxItems = 2 }: { maxItems?: number }) {
           <ExternalLink className="h-3 w-3 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
         </a>
       ))}
-      <p className="text-[9px] text-muted-foreground">Annonslänkar – vi kan få provision</p>
     </div>
   );
 }
@@ -105,7 +78,7 @@ export function PremiumUpsellBanner({ variant = 'compact' }: { variant?: 'compac
 }
 
 export default function AffiliateRecommendations() {
-  const { data: products, isLoading } = useProducts();
+  const { data: products, isLoading } = useAffiliateProducts();
 
   if (isLoading) return null;
   if (!products || products.length === 0) return null;
@@ -116,7 +89,7 @@ export default function AffiliateRecommendations() {
         <ShoppingBag className="h-5 w-5 text-accent" />
         <h2 className="font-serif text-lg text-foreground">Utvalt för din odling</h2>
       </div>
-      <p className="text-xs text-muted-foreground -mt-2">Produkter från våra partners. Vi kan få ersättning vid köp.</p>
+      <p className="text-xs text-muted-foreground -mt-2">Annonslänkar till våra partners. Vi kan få ersättning vid köp.</p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {products.map(p => (

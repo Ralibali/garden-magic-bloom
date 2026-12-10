@@ -1,4 +1,5 @@
 import { ExternalLink } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 type AnnonsCtaProps = {
   href: string;
@@ -8,6 +9,7 @@ type AnnonsCtaProps = {
   floor?: string;
   rel?: string;
   className?: string;
+  children?: ReactNode;
 };
 
 /** Visible sponsored CTA. Disclosure and floor copy must stay verbatim. */
@@ -19,6 +21,7 @@ export default function AnnonsCta({
   floor,
   rel = 'sponsored noopener noreferrer',
   className = '',
+  children,
 }: AnnonsCtaProps) {
   return (
     <aside
@@ -43,6 +46,7 @@ export default function AnnonsCta({
         {linkText}
         <ExternalLink className="h-3.5 w-3.5" />
       </a>
+      {children}
       {floor ? (
         <p className="text-xs text-muted-foreground leading-relaxed mt-4">{floor}</p>
       ) : null}
