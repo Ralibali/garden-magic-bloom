@@ -16,5 +16,6 @@
   ],
   "cadence_days": 2,
   "writer": "ChatGPT",
+  "html_description_max_length": 160,
   "publication_mode": "create_only"
 }

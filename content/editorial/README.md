@@ -21,6 +21,28 @@ Använd enbart program godkända för den exakta webbplatskanalen. Hönsgårdens
 7. Kontrollera den riktiga domänen: HTTP 200, rätt H1 och artikeltext redan i HTML-svaret, unik canonical, rätt robots, sitemap, bilder och fungerande produkt-CTA. Kontrollera också browser-renderingen. En skapad fil eller PR är inte en publicerad artikel.
 8. Rapportera verklig URL och resultat. Vid fel: sluta publicera fler artiklar på den berörda sajten och rapportera den konkreta spärren. Skapa aldrig en alternativ skrivväg som skriver över data.
 
+## Verifierbar status efter publicering
+
+`status: ready` i en artikelfil betyder att källan har granskats. Det betyder inte att texten finns på den riktiga domänen. Uppdatera inte ett arbetsuppdrag till klart förrän den publicerade versionen har en verifieringsrapport med `status: live_verified`, rätt `source_commit` och rätt `release_id`.
+
+Arbetsflödet **Editorial live verification** körs automatiskt när en artikelfil ändras på main. Det väljer just de ändrade artikelfilerna och bygger ett release-manifest från deras granskade text, metadata och länkar. Ändringar som bara berör skript eller konfiguration ger en uttrycklig överhoppning, inte ett kvitto på publicering. Pull requests validerar källor och tester; opublicerade utkast behöver inte finnas i produktion för att en PR ska kunna granskas.
+
+Efter databaspubliceringen och sajtens vanliga publicering kan en kontroll också köras manuellt med `slugs` i arbetsflödet, eller lokalt:
+
+```bash
+mkdir -p artifacts/editorial-live
+node scripts/editorial-release.mjs --slugs=artikelns-slug > artifacts/editorial-live/release.json
+node scripts/verify-editorial-live.mjs --release=artifacts/editorial-live/release.json --wait=900 --browser
+```
+
+Detta är en läsande kontroll. Den använder samma publika databasanslutning som sajtens förrendering och behöver ingen ny modellnyckel eller skrivnyckel. Den ändrar inte innehåll eller startar en separat publicering. Browser-kontrollen använder Playwright; GitHub-arbetsflödet installerar en isolerad version automatiskt.
+
+Kontrollen följer ordningen databas → HTML på den riktiga domänen → webbläsare i desktop och mobil. Databasens innehåll måste stämma med hela den granskade textens SHA-256. HTML-svaret måste innehålla samtliga granskade textavsnitt i själva artikeln, rätt metadata, canonical, sitemap, robots, bild och interna länkar. Text som bara ligger i JavaScript-data räknas inte. Om databasen är rätt men sidan inte uppdaterats väntar kontrollen på sajtens vanliga publicering i högst 15 minuter.
+
+`artifacts/editorial-live/report.json` innehåller separata resultat för databas, HTML och webbläsare samt kontrolltid och versions-ID. En databasinsättning ger högst `database_verified`; HTML-kontroll utan webbläsare ger högst `html_verified`; en förhandsvisning kan aldrig ge `live_verified`. Ett tomt manifest godkänns aldrig. Rapport, exakt manifest och skärmbilder sparas som GitHub-artefakten `editorial-live-verification` i 30 dagar. Samordnaren sparar den relevanta verifieringen i uppdragets beständiga historik innan artefakten löper ut.
+
+Ny granskning eller nytt innehåll ger ett nytt release-ID. Vid konflikt eller verifieringsfel ska uppdraget behålla det misslyckade steget och orsaken. Samma färdiga artikel ska inte skapas under en ny slug som återförsök.
+
 ## Fortlöpande SEO-arbete
 
 Varje körning: kontrollera föregående publicering, indexerbar HTML, sitemap, canonical, bildägande och relevanta interna länkar. Före ny artikel: jämför avsikten med befintligt innehåll och välj en obesvarad fråga. Länka till minst en relevant befintlig guide samt en verklig produktfunktion.
