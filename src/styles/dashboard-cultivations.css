@@ -1,0 +1,71 @@
+/* Personal overview from Juice gen_WrQbYRE6dQ8ZqUiqnPLHNXzl, fed by the account's own records. */
+.dashboard-cultivations {
+  --cultivation-line: hsl(var(--border));
+  --cultivation-surface: hsl(var(--card));
+  --cultivation-soft: hsl(var(--soft));
+  --cultivation-ink: hsl(var(--foreground));
+  --cultivation-muted: hsl(var(--muted-foreground));
+}
+.dashboard-cultivations-intro { margin: -.5rem 0 1rem; color: var(--cultivation-muted); font-size: .875rem; line-height: 1.65; }
+.dashboard-cultivations .garden-place-chips { margin-bottom: 1rem; }
+.dashboard-cultivations .garden-place-chips button { min-height: 44px; }
+.dashboard-cultivations .garden-place-picker { margin-bottom: 1rem; }
+.dashboard-cultivation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.dashboard-cultivation-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  border: 1px solid var(--cultivation-line);
+  border-radius: 18px;
+  background: var(--cultivation-surface);
+  box-shadow: 0 6px 20px rgb(100 83 69 / .03);
+}
+.dashboard-cultivation-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin-bottom: 14px; }
+.dashboard-cultivation-heading > div { min-width: 0; }
+.dashboard-cultivation-heading h3 { margin-top: .35rem; font: 600 1.25rem/1.35 var(--font-heading, 'Lora', Georgia, serif); }
+.dashboard-cultivation-heading h3 a { display: inline-flex; align-items: center; gap: .4rem; overflow-wrap: anywhere; min-height: 32px; }
+.dashboard-cultivation-heading h3 svg { width: .9rem; height: .9rem; flex: none; }
+.dashboard-cultivation-place { display: flex; gap: .3rem; align-items: baseline; color: var(--cultivation-muted); font-size: .75rem; overflow-wrap: anywhere; }
+.dashboard-cultivation-place svg { width: .8rem; height: .8rem; flex: none; }
+.dashboard-cultivation-tag { flex: none; max-width: 45%; border-radius: 24px; padding: 4px 9px; color: hsl(var(--accent)); background: hsl(var(--accent) / .09); font-size: .68rem; line-height: 1.5; text-align: center; }
+.dashboard-cultivation-tag.is-attention { color: #875522; background: #faf0e4; }
+.dashboard-cultivation-photos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.dashboard-cultivation-photos.has-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dashboard-cultivation-photo { min-width: 0; margin: 0; }
+.dashboard-cultivation-image { position: relative; aspect-ratio: 4/3; border-radius: 13px; overflow: hidden; background: hsl(var(--muted)); }
+.dashboard-cultivation-photos:not(.has-pair) .dashboard-cultivation-image { aspect-ratio: 2; }
+.dashboard-cultivation-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dashboard-cultivation-photo-label { position: absolute; top: 8px; left: 8px; max-width: calc(100% - 16px); border-radius: 24px; padding: 3px 8px; background: rgb(41 37 31 / .85); color: #fff9ef; font-size: .625rem; line-height: 1.4; font-weight: 600; }
+.dashboard-cultivation-photos.has-pair .dashboard-cultivation-photo:last-child .dashboard-cultivation-photo-label { background: #536e3d; color: #fff; }
+.dashboard-cultivation-photo figcaption { margin-top: .4rem; color: var(--cultivation-muted); font-size: .72rem; }
+.dashboard-cultivation-photo-retry { display: block; min-height: 44px; margin-top: .15rem; color: hsl(var(--primary)); text-align: left; text-decoration: underline; text-underline-offset: 3px; font-size: .75rem; }
+.dashboard-cultivation-photo-distance { margin-top: .4rem; color: var(--cultivation-muted); font-size: .72rem; }
+.dashboard-cultivation-image-state, .dashboard-cultivation-no-photo { display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center; color: var(--cultivation-muted); }
+.dashboard-cultivation-image-state { height: 100%; gap: .4rem; padding: 2rem .4rem .4rem; font-size: .72rem; line-height: 1.5; }
+.dashboard-cultivation-image-state svg { width: 1.3rem; height: 1.3rem; flex: none; }
+.dashboard-cultivation-no-photo { min-height: 145px; padding: 1.25rem; border: 1px dashed var(--cultivation-line); border-radius: 13px; background: var(--cultivation-soft); }
+.dashboard-cultivation-no-photo svg { width: 1.65rem; height: 1.65rem; color: hsl(var(--accent)); margin-bottom: .6rem; }
+.dashboard-cultivation-no-photo p { color: var(--cultivation-ink); font-size: .875rem; font-weight: 500; }
+.dashboard-cultivation-no-photo span { margin-top: .25rem; font-size: .75rem; line-height: 1.6; }
+.dashboard-cultivation-next-step { margin: 14px 0; padding: 12px 14px; background: var(--cultivation-soft); border: 1px solid var(--cultivation-line); border-radius: 13px; }
+.dashboard-cultivation-next-step p { color: var(--cultivation-muted); font-size: .72rem; line-height: 1.6; }
+.dashboard-cultivation-next-step h4 { margin-top: .25rem; color: var(--cultivation-ink); font-family: var(--font-body, 'Inter', sans-serif); font-size: .875rem; line-height: 1.55; font-weight: 600; overflow-wrap: anywhere; }
+.dashboard-cultivation-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; }
+.dashboard-cultivation-action { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 10px; height: auto; min-height: 44px; border-radius: 13px; font-size: .75rem; line-height: 1.5; font-weight: 500; white-space: normal; color: var(--cultivation-ink); background: var(--cultivation-surface); border: 1px solid var(--cultivation-line); box-shadow: none; }
+.dashboard-cultivation-action svg { width: .95rem; height: .95rem; flex: none; }
+.dashboard-cultivation-action.is-photo { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-color: transparent; }
+.dashboard-cultivation-action.is-photo:hover { background: hsl(var(--primary) / .9); }
+.dashboard-cultivation-action:not(.is-photo):hover { background: var(--cultivation-soft); border-color: var(--cultivation-muted); }
+.dashboard-cultivations :is(a, button, select):focus-visible { outline: 2px solid var(--cultivation-ink); outline-offset: 3px; }
+.dashboard-cultivation-heading a:hover, .dashboard-cultivations-count a:hover { color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 3px; }
+.dashboard-cultivations-count { display: flex; gap: .4rem 1rem; align-items: center; flex-wrap: wrap; margin-top: .6rem; color: var(--cultivation-muted); font-size: .8rem; }
+.dashboard-cultivations-count a { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; color: hsl(var(--primary)); }
+.dashboard-cultivations-count svg { width: .9rem; height: .9rem; }
+.dashboard-cultivations-empty { padding: 24px; background: var(--cultivation-surface); border: 1px dashed var(--cultivation-line); border-radius: 18px; }
+.dashboard-cultivations-empty > svg { width: 1.75rem; height: 1.75rem; color: hsl(var(--accent)); }
+.dashboard-cultivations-empty h3 { margin-top: 1rem; font: 600 1.5rem/1.3 var(--font-heading, 'Lora', Georgia, serif); }
+.dashboard-cultivations-empty p { max-width: 34rem; margin-top: .75rem; color: var(--cultivation-muted); font-size: .9rem; line-height: 1.75; }
+.dark .dashboard-cultivation-tag.is-attention { color: #e9b880; background: #38281b; }
+@media (min-width: 768px) and (max-width: 1199px) { .dashboard-cultivation-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .dashboard-cultivation-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; } .dashboard-cultivation-card { padding: 18px 16px; } .dashboard-cultivation-action { font-size: .875rem; } }

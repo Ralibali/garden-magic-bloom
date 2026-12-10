@@ -19,16 +19,15 @@ import type { GardenCategory } from '@/lib/gardenModules';
 import PublicPlanHandoff from '@/components/PublicPlanHandoff';
 import OnboardingFlow from '@/components/OnboardingFlow';
 import GardenPulse from '@/components/GardenPulse';
-import CultivationImage from '@/components/CultivationImage';
 import SeasonWrapDialog from '@/components/SeasonWrapDialog';
 import CalendarWeekCard from '@/components/calendar/CalendarWeekCard';
 import DashboardWeek from '@/components/dashboard/DashboardWeek';
 import DashboardDiary from '@/components/dashboard/DashboardDiary';
+import DashboardCultivations from '@/components/dashboard/DashboardCultivations';
 import DashboardGuide from '@/components/dashboard/DashboardGuide';
 import SeasonMilestones from '@/components/dashboard/SeasonMilestones';
 import { isoWeekOfKey } from '@/lib/gardenCalendar';
 import type { CalendarHarvest, CalendarReminder, CalendarSowing } from '@/lib/gardenCalendar';
-import gardenImage from '@/assets/hero-harvest-hands.jpg';
 import { buildStarterPlan, readStarterPlan } from '@/lib/starterPlan';
 import { gardenProgress } from '@/lib/gardenProgress';
 import { claimPendingCalendar, PENDING_CALENDAR_KEY } from '@/lib/publicPlan';
@@ -205,20 +204,8 @@ export default function Dashboard() {
             <div className="garden-section-heading"><h2 id="dashboard-tasks-heading" tabIndex={-1}>Dagens uppgifter</h2><Link to="/app/reminders">Alla påminnelser <ArrowRight aria-hidden="true" /></Link></div>
           <GardenPulse accountId={user?.id} weather={weather.data} rainData={rain.data} climateZone={climateZone} remindersData={reminders.data} sowings={garden.data?.sowings} beds={garden.data?.beds} overduePlants={overduePlants} isLoading={garden.isLoading || reminders.isLoading} isError={garden.isError || reminders.isError} compact />
           </div>
-          <section aria-labelledby="growing-heading">
-            <div className="garden-section-heading"><h2 id="growing-heading">Egna odlingar</h2><Link to="/app/odlingar">Alla odlingar <ArrowRight /></Link></div>
-            {garden.isLoading ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3" aria-label="Hämtar odlingar" aria-busy="true">{[1, 2, 3].map(n => <Skeleton key={n} className="h-60 rounded-2xl last:hidden sm:last:block" />)}</div>
-              : garden.isError ? <div className="garden-paper p-6" role="alert"><h3 className="text-xl">Odlingarna kunde inte hämtas</h3><p className="mt-2 text-sm text-muted-foreground">Försök igen för att se dina sparade växter och sådder.</p><Button variant="outline" className="mt-4" onClick={() => void garden.refetch()}>Försök igen</Button></div>
-              : active.length ? <div className="garden-cultivation-grid">{active.slice(0, 3).map(item => <Link key={item.id} to="/app/odlingar" state={{ cultivationId: item.id }} className="garden-plant-card group">
-                <CultivationImage item={item} />
-                <div className="p-3 sm:p-4"><p className="truncate text-xs text-muted-foreground">{item.place}</p><h3 className="mt-1 break-words text-xl leading-snug group-hover:text-primary">{item.name}</h3><p className="mt-3 flex items-start gap-1.5 text-sm"><span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${item.status === 'attention' ? 'bg-amber-600' : 'bg-primary'}`} /><span>{item.status === 'attention' ? 'Dags för en titt' : item.stage}</span></p>
-                  {item.dueReminders[0] ? <p className="garden-cultivation-next">{item.dueReminders[0].title}</p>
-                    : item.upcomingReminders[0] ? <p className="garden-cultivation-next">Nästa påminnelse {dateLabel(item.upcomingReminders[0].date)}</p>
-                    : item.lastActivity && <p className="garden-cultivation-next">Senast loggat {dateLabel(item.lastActivity)}</p>}
-                </div>
-              </Link>)}</div>
-              : <div className="garden-welcome grid overflow-hidden rounded-2xl sm:grid-cols-[1fr_180px]"><div className="p-6 sm:p-8"><Sprout className="h-7 w-7 text-primary" /><h3 className="mt-4 text-2xl">{items.length ? 'Vad vill du odla härnäst?' : 'Det börjar med något litet.'}</h3><p className="mt-3 max-w-md text-base leading-relaxed text-muted-foreground">{items.length ? 'Dina avslutade odlingar finns kvar i historiken. Börja en ny när du vill.' : 'En kruka i fönstret eller en hel köksträdgård. Lägg till det du odlar, så får det en egen historia.'}</p><Button asChild className="mt-5"><Link to={plantOnly ? '/app/my-plants' : '/app/sowings'} state={plantOnly ? { openCreate: true } : { prefill: {} }}><Plus className="mr-2 h-4 w-4" />{plantOnly ? 'Lägg till en växt' : 'Lägg till en sådd'}</Link></Button></div><img src={gardenImage} alt="Händer med nyskördade grönsaker" className="hidden h-full w-full object-cover sm:block" /></div>}
-          </section>
+          <DashboardCultivations key={user?.id} accountId={user?.id} items={items} photos={garden.data?.photos ?? []}
+            today={today} plantOnly={plantOnly} loading={garden.isLoading} error={garden.isError} retry={() => void garden.refetch()} />
 
           <DashboardDiary key={user?.id} accountId={user?.id} events={pastEvents} beds={garden.data?.beds} loading={diary.isLoading}
             error={diary.isError} retry={() => void diary.refetch()} />

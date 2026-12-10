@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, CalendarDays, Camera, Check, Leaf, Sprout } from 
 import { useAuth } from '@/hooks/useAuth';
 import { Seo } from '@/hooks/useSeo';
 import PublicLayout from '@/components/PublicLayout';
+import ProductJourneyPreview, { ProductJourneyTimeline } from '@/components/ProductJourneyPreview';
 import { freeFeatures, plusFeatures } from '@/lib/publicPricing';
 import { trackEvent } from '@/lib/analytics';
 import { FROST_PATH, guideSeasonYear, POPULAR_CROP_NAMES, queryName, SATIDER_PATH, satiderHref, verbFor } from '@/lib/guideRoutes';
@@ -39,7 +40,8 @@ export default function GrowthHome() {
       <Seo title={HOME_META.title} description={HOME_META.description} path="/" jsonLd={HOME_SCHEMA} />
       <div className="juice-home">
         <section className="juice-hero" aria-labelledby="hero-heading">
-          <div className="juice-container">
+          <div className="juice-container od-hero-grid">
+            <div>
             <h1 id="hero-heading" className="juice-hero-title">Din odling, från första<br className="hidden sm:block" /> fröet till nästa säsong.</h1>
             <p className="juice-hero-copy">Odlingsdagboken är en digital odlingsdagbok för svenska hobbyodlare. Planera sådden efter din odlingszon och spara foton och skördar från varje bädd.</p>
             <div className="juice-hero-actions">
@@ -47,9 +49,12 @@ export default function GrowthHome() {
               <Link to="/sakalender?via=startsidan" className="juice-text-link" onClick={() => trackCta('hero_calendar')}>Prova såkalendern <ArrowRight aria-hidden="true" /></Link>
             </div>
             <p className="juice-hero-note">Gratis att börja · Inget betalkort · För svenska odlingszoner</p>
+            </div>
+            <ProductJourneyPreview />
           </div>
           <div className="juice-hero-art"><img src="/images/juice/garden-community.webp" alt="Tre odlare tar hand om tomater, grönsaker och blommor i en pallkrage." width="1600" height="640" {...{ fetchpriority: 'high' }} decoding="async" /></div>
         </section>
+        <ProductJourneyTimeline />
         <section className="juice-benefits juice-container" aria-labelledby="benefits-heading">
           <h2 id="benefits-heading" className="juice-eyebrow">Din odling. På ditt sätt.</h2>
           <div className="juice-benefit-grid">{benefits.map(({ icon: Icon, title, text }) => (

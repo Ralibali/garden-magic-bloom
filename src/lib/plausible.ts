@@ -1,4 +1,5 @@
 import { isNativeApp } from '@/lib/native';
+import { canSendAnalytics } from '@/lib/ga4Runtime';
 /** Typed business events delivered through consent-gated GA4.
  * ga4Runtime owns SPA pageviews, URL redaction and delivery callbacks.
  * Existing exported helper names are kept for call-site compatibility.
@@ -38,6 +39,8 @@ export type TypedEvents = {
   'First Cultivation Logged': { cultivation_type: CultivationType };
   'Sowing Created': Record<string, never>;
   'Harvest Created': Record<string, never>;
+  'Diary Note Created': Record<string, never>;
+  'Garden Photo Uploaded': Record<string, never>;
 };
 
 // ---- Internals ---------------------------------------------------------------
@@ -88,6 +91,9 @@ export function trackOnce<E extends keyof TypedEvents>(
   properties: TypedEvents[E],
   dedupeKey: string,
 ): void {
+  // A refused event must not create persistent measurement state. The same
+  // transport gate also excludes unconfigured previews and non-production hosts.
+  if (isNativeApp() || isAdminContext() || !canSendAnalytics()) return;
   try {
     const key = `${ONCE_KEY_PREFIX}${dedupeKey}`;
     if (localStorage.getItem(key)) return;

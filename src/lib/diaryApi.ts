@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { DiaryNoteConflict } from '@/lib/diaryDraft';
 import { buildDiary, validateDiaryNote } from '@/lib/diary';
+import { track } from '@/lib/plausible';
 
 interface Page<T> { data: T[] | null; error: { message: string } | null }
 // Supabase caps individual reads. Page through history rather than silently
@@ -49,7 +50,10 @@ export async function saveDiaryNote({ id, clientId, note, date, accountId }: { i
   const { data, error } = await supabase.from('plant_logs').insert({
     ...record, id: clientId, user_id, plant_id: null, log_type: 'note',
   }).select('id').single();
-  if (!error) return data;
+  if (!error) {
+    if (data) track('Diary Note Created', {});
+    return data;
+  }
   if (error.code !== '23505') throw new Error(error.message);
 
   // A previous submission may have succeeded while its response was lost.

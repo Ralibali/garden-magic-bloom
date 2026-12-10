@@ -15,6 +15,7 @@ export async function renderPublicHome() {
     '@/hooks/useAuth': 'export const useAuth = () => ({isAuthenticated:false,loading:false,user:null});',
     '@/hooks/useSeo': 'export const Seo = () => null;',
     '@/lib/analytics': 'export const trackEvent = () => {};',
+    '@/lib/plausible': 'export const plausibleEvent = () => {};',
     '@/components/StickySignupBar': 'export default function StickySignupBar(){return null;}',
   };
   const result = await build({
