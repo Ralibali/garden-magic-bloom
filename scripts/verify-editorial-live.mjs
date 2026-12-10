@@ -10,6 +10,14 @@ const textOf = (html) => normalize(JSDOM.fragment(String(html || '').replace(/(<
 const stage = () => ({ status: 'not_run', results: [], errors: [] });
 const errorText = (error) => error instanceof Error ? error.message : String(error);
 
+export function reviewedBrowserTextMatches(visibleText, markersHtml) {
+  // innerText includes CSS text-transform (for example uppercase table headings).
+  // Only this visible-text comparison folds case; database hashes and raw HTML
+  // still require the exact reviewed content.
+  const text = normalize(visibleText).toLocaleLowerCase('sv-SE');
+  return markersHtml.every((marker) => text.includes(textOf(marker).toLocaleLowerCase('sv-SE')));
+}
+
 export function validateRelease(release) {
   if (release.schema_version !== 1 || !release.site || !/^[a-f0-9]{40}$/.test(release.source_commit || '')) throw new Error('Invalid release identity');
   const origin = new URL(release.origin);
@@ -196,7 +204,7 @@ export async function inspectBrowser(release, baseUrl, output) {
             canonical: await page.locator('link[rel="canonical"]').count() === 1 && await page.locator('link[rel="canonical"]').getAttribute('href') === release.origin + '/blogg/' + article.slug,
             description: await page.locator('meta[name="description"]').getAttribute('content') === article.meta_description,
             indexable: !/\b(?:noindex|none)\b/i.test(renderedRobots + ',' + (response?.headers()['x-robots-tag'] || '')),
-            reviewed_text: article.markers_html.every((marker) => text.includes(textOf(marker))),
+            reviewed_text: reviewedBrowserTextMatches(text, article.markers_html),
             hero_matches: Boolean(imageSource) && new URL(imageSource, release.origin).href === new URL(article.cover_image, release.origin).href,
             hero_loaded: await page.locator('article img').first().evaluate((img) => img.complete && img.naturalWidth > 0),
             no_horizontal_overflow: await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 import { createRelease, releaseIdentity } from './editorial-release.mjs';
-import { inspectArticleHtml, robotsAllows, validateRelease, verifyPublishedRow, verifyRelease } from './verify-editorial-live.mjs';
+import { inspectArticleHtml, reviewedBrowserTextMatches, robotsAllows, validateRelease, verifyPublishedRow, verifyRelease } from './verify-editorial-live.mjs';
 
 const config = JSON.parse(await readFile(new URL('../content/editorial/config.json', import.meta.url)));
 const files = (await readdir(new URL('../content/editorial/articles/', import.meta.url))).filter((name) => name.endsWith('.json')).sort();
@@ -14,6 +14,20 @@ const escape = (text) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
 const htmlFor = (content = source.content_html) => `<html><head><title>${escape(article.meta_title)}</title><meta name="description" content="${escape(article.meta_description)}"><link rel="canonical" href="${canonical}"></head><body><article><h1>${escape(article.title)}</h1><img src="${source.cover_image}" alt="Artikelbild">${content}</article></body></html>`;
 const htmlOptions = (html = htmlFor()) => ({ html, origin: release.origin, robots: 'User-agent: *\nAllow: /\n', sitemapUrls: [canonical] });
 const row = { ...source, id: article.row_id, content: source.content_html, is_published: true, meta_title: source.title, meta_description: source.description, updated_at: '2026-12-10T12:00:00Z' };
+
+test('browser text accepts CSS-uppercase table headers but still rejects missing or changed facts', () => {
+  const table = '<table><thead><tr><th>Fält</th><th>Det du skriver</th></tr></thead><tbody><tr><td>Antal</td><td>20 frön</td></tr></tbody></table>';
+  const markers = [table, '<p>Behåll provnumret.</p>'];
+  const visible = 'FÄLT\tDET DU SKRIVER\nAntal\t20 frön\nBehåll provnumret.';
+  assert.equal(reviewedBrowserTextMatches(visible, markers), true);
+  assert.equal(reviewedBrowserTextMatches(visible.replace('Antal\t20 frön\n', ''), markers), false);
+  assert.equal(reviewedBrowserTextMatches(visible.replace('20 frön', '30 frön'), markers), false);
+  assert.equal(reviewedBrowserTextMatches(visible.replace('Behåll provnumret.', 'Kasta provnumret.'), markers), false);
+  const expected = { ...article, markers_html: [table] };
+  assert.equal(inspectArticleHtml(expected, htmlOptions(htmlFor(source.content_html + table))).verified, true);
+  const uppercaseHtml = table.replace('Fält', 'FÄLT').replace('Det du skriver', 'DET DU SKRIVER');
+  assert.equal(inspectArticleHtml(expected, htmlOptions(htmlFor(source.content_html + uppercaseHtml))).verified, false);
+});
 
 test('database gate compares actual content, metadata and publication state', () => {
   assert.equal(verifyPublishedRow(article, row).verified, true);
