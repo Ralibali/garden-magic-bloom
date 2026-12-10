@@ -9,8 +9,8 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const require = createRequire(import.meta.url);
 const { StaticRouter } = require('react-router-dom');
 
-/** Render the anonymous homepage using the same components as the browser. */
-export async function renderPublicHome() {
+/** Render anonymous public pages using the same components as the browser. */
+async function renderPublicPage(contents, route, metaExport, schemaExport) {
   const boundaries = {
     '@/hooks/useAuth': 'export const useAuth = () => ({isAuthenticated:false,loading:false,user:null});',
     '@/hooks/useSeo': 'export const Seo = () => null;',
@@ -20,7 +20,7 @@ export async function renderPublicHome() {
   };
   const result = await build({
     stdin: {
-      contents: "export {default} from './src/pages/GrowthHome'; export {HOME_META,HOME_SCHEMA} from './src/lib/homeContent';",
+      contents,
       resolveDir: root,
     },
     bundle: true, jsx: 'automatic', write: false, format: 'cjs', platform: 'node',
@@ -33,7 +33,15 @@ export async function renderPublicHome() {
   });
   const bundled = { exports: {} };
   new Function('require', 'module', 'exports', result.outputFiles[0].text)(require, bundled, bundled.exports);
-  const { default: Home, HOME_META, HOME_SCHEMA } = bundled.exports;
-  const rootHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(Home)));
-  return { ...HOME_META, rootHtml, schema: HOME_SCHEMA };
+  const { default: Page } = bundled.exports;
+  const rootHtml = renderToStaticMarkup(createElement(StaticRouter, { location: route }, createElement(Page)));
+  return { ...bundled.exports[metaExport], rootHtml, schema: bundled.exports[schemaExport] };
+}
+
+export function renderPublicHome() {
+  return renderPublicPage("export {default} from './src/pages/GrowthHome'; export {HOME_META,HOME_SCHEMA} from './src/lib/homeContent';", '/', 'HOME_META', 'HOME_SCHEMA');
+}
+
+export function renderPublicPricing() {
+  return renderPublicPage("export {default} from './src/pages/Priser'; export {PRICING_META,PRICING_SCHEMA} from './src/lib/publicPricing';", '/priser', 'PRICING_META', 'PRICING_SCHEMA');
 }

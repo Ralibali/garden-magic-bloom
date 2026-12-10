@@ -1,17 +1,9 @@
-import { freeFeatures, plusFeatures } from '@/lib/publicPricing';
+import { freeFeatures, plusFeatures, pricingFaq, PRICING_META, PRICING_SCHEMA } from '@/lib/publicPricing';
 import { Seo } from '@/hooks/useSeo';
 import PublicLayout from '@/components/PublicLayout';
 import { useAuth } from '@/hooks/useAuth';
 import { Check, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
-
-const faq = [
-  { q: 'Är Odlingsdagboken gratis?', a: 'Ja. Gratisversionen innehåller upp till tre bäddar och tio sådder, obegränsad skördelogg, dashboard, påminnelser, väder och växtbibliotek.' },
-  { q: 'Vad kostar Plus?', a: 'Plus kostar 99 kronor per år, vilket motsvarar ungefär åtta kronor per månad.' },
-  { q: 'Vad får jag i Plus?', a: 'Plus låser upp obegränsade bäddar och sådder, fler frågor till Gro, statistik, säsongsjämförelser, växtföljd och skördens uppskattade värde.' },
-  { q: 'Får jag prova innan jag betalar?', a: 'Ja. Nya konton får 14 dagars Plus utan att ange betalkort vid registreringen.' },
-  { q: 'Kan jag avsluta?', a: 'Ja. Ett aktivt abonnemang kan hanteras via Stripe-kundportalen inne i appen.' },
-];
 
 export default function Priser() {
   const { isAuthenticated } = useAuth();
@@ -20,27 +12,15 @@ export default function Priser() {
   return (
     <PublicLayout>
       <Seo
-        title="Priser – Odlingsdagboken Plus 99 kr/år"
-        description="Börja gratis med tre bäddar och tio sådder. Plus kostar 99 kronor per år och ger obegränsad odlingshistorik, mer Gro och full statistik."
-        path="/priser"
-        jsonLd={[
-          {
-            '@type': 'Product',
-            name: 'Odlingsdagboken Plus',
-            description: 'Plus-version med obegränsade bäddar och sådder, fler frågor till Gro och full statistik.',
-            brand: { '@type': 'Brand', name: 'Odlingsdagboken' },
-            offers: { '@type': 'Offer', price: '99', priceCurrency: 'SEK', availability: 'https://schema.org/InStock', url: 'https://odlingsdagboken.com/priser' },
-          },
-          {
-            '@type': 'FAQPage',
-            mainEntity: faq.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
-          },
-        ]}
+        title={PRICING_META.title}
+        description={PRICING_META.description}
+        path={PRICING_META.route}
+        jsonLd={PRICING_SCHEMA}
       />
 
       <section className="od-prices juice-container" aria-labelledby="plans-heading">
         <header className="od-prices-intro">
-          <h1 id="plans-heading">Gratis eller Plus?</h1>
+          <h1 id="plans-heading">{PRICING_META.heading}</h1>
           <p>Prova Plus i 14 dagar när du skapar konto. Inget betalkort behövs.</p>
         </header>
 
@@ -78,7 +58,7 @@ export default function Priser() {
         </section>
         <section aria-labelledby="price-faq-heading" className="od-prices-faq">
           <h2 id="price-faq-heading">Vanliga frågor om priser</h2>
-          {faq.map(({ q, a }) => (
+          {pricingFaq.map(({ q, a }) => (
             <details key={q}>
               <summary>{q}<ChevronDown size={18} aria-hidden="true" /></summary>
               <p>{a}</p>

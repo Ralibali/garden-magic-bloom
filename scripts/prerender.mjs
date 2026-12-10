@@ -2,7 +2,7 @@
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderPublicHome } from './home-page.mjs';
+import { renderPublicHome, renderPublicPricing } from './home-page.mjs';
 import { withPublicIndexes } from './public-index-pages.mjs';
 import { fetchPublicRows } from './public-content-fetch.mjs';
 import { renderBlogContent } from './blog-content.mjs';
@@ -30,7 +30,6 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 function staticPagesForYear(currentYear = new Date().getFullYear()) {
   return [
-    { route: '/priser', title: 'Priser – Odlingsdagboken Plus 99 kr/år', description: 'Börja gratis och uppgradera till Plus för fler bäddar, Gro, statistik och säsongsjämförelser.', heading: 'Priser för Odlingsdagboken' },
     { route: '/om-oss', title: 'Om Odlingsdagboken', description: 'Läs varför Odlingsdagboken är byggd för svenska hobbyodlare och hur tjänsten hjälper dig lära av varje säsong.', heading: 'Om Odlingsdagboken' },
     { route: '/odlingsplan', title: 'Skapa en odlingsplan för pallkrage, växthus och friland', description: 'Planera pallkrage, växthus, friland, balkong eller kolonilott och spara planen i din digitala odlingsdagbok.', heading: 'Skapa din odlingsplan' },
     { route: '/odlingsakuten', title: 'Odlingsakuten – hjälp med gula blad och växtproblem', description: 'Felsök gula blad, slokande plantor, skadedjur och svag tillväxt med råd anpassade för svenska förhållanden.', heading: 'Odlingsakuten' },
@@ -186,7 +185,7 @@ async function loadViteShell(dist) {
 
 export async function prerenderDist(dist = join(root, 'dist')) {
   const template = await loadViteShell(dist);
-  const [guideLib, season, home] = await Promise.all([loadSowingGuideLib(), loadSeasonContent(), renderPublicHome()]);
+  const [guideLib, season, home, pricing] = await Promise.all([loadSowingGuideLib(), loadSeasonContent(), renderPublicHome(), renderPublicPricing()]);
   const oldShareLinks = sharedPostHead(season.BLOG_DESTINATIONS);
 
   async function writePage(page) {
@@ -202,7 +201,7 @@ export async function prerenderDist(dist = join(root, 'dist')) {
   }
 
   const { pages: cmsPages, published } = await loadDynamicPages(guideLib, season);
-  const staticPages = withPublicIndexes([{ route: '/', ...home }, ...staticPagesForYear()], published);
+  const staticPages = withPublicIndexes([{ route: '/', ...home }, pricing, ...staticPagesForYear()], published);
   const plantIndex = staticPages.find(page => page.route === '/vaxter');
   const plantNames = new Map([...published.plants, ...season.growingGuides].map(p => [p.slug, p.name]));
   plantIndex.contentHtml = `<p>${escapeHtml(plantIndex.description)}</p><ul>${Array.from(plantNames, ([slug, name]) => `<li><a href="/vaxter/${escapeHtml(encodeURIComponent(slug))}">${escapeHtml(name)}</a></li>`).join('')}</ul>`;
