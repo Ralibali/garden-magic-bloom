@@ -14,7 +14,7 @@ Använd enbart program godkända för den exakta webbplatskanalen. Hönsgårdens
 
 1. Hämta senaste main och aktuell publicerad artikelinventering. Skapa en avgränsad arbetsgren.
 2. Spara originalartikeln i content/editorial/articles/<slug>.json. Använd befintlig egen bild. Inga externa Soro-bilder i nytt innehåll.
-3. Kör npm run editorial:check och nödvändiga bygg-/CI-kontroller. Granska den faktiska artikeln och produktlänkarna.
+3. Kör npm run editorial:check och nödvändiga bygg-/CI-kontroller. Lämna in exakt commit för separat granskning i den gemensamma kön (Hönsgårdens `content/editorial/COORDINATOR.md`). Granskaren prövar den faktiska artikeln och produktlänkarna. Bara den godkända versionen får publiceras.
 4. Hönsgården och Odlingsdagboken: kör node scripts/editorial-publisher.mjs sql <artikel.json>. Exekvera den exakta SQL:en genom den autentiserade Lovable-databasanslutningen till projektet i config.json. Verktyget skapar enbart nya artiklar; samma innehåll kan köras igen utan en dubblett. Konflikter ska utredas och får inte kringgås med upsert eller radering. Bekräfta efteråt slug, titel, content-hash och is_published med en separat SELECT. Endast titel/slug räcker inte som verifiering.
 5. AgilityManager: uppdatera src/content/editorial.generated.json från de granskade JSON-filerna, sorterade efter filnamn. Befintliga artiklar i articles.ts bevaras.
 6. Publicera källorna genom GitHub-gren och PR. Respektera aktuell main, CI och merge-regler. Merge till main ingår i ägarens instruktion att publicera. Vänta tills Lovable-projektets latest_commit_sha motsvarar publicerad main innan lovable_deploy_project.
@@ -23,7 +23,7 @@ Använd enbart program godkända för den exakta webbplatskanalen. Hönsgårdens
 
 ## Verifierbar status efter publicering
 
-`status: ready` i en artikelfil betyder att källan har granskats. Det betyder inte att texten finns på den riktiga domänen. Uppdatera inte ett arbetsuppdrag till klart förrän den publicerade versionen har en verifieringsrapport med `status: live_verified`, rätt `source_commit` och rätt `release_id`.
+`status: ready` i en artikelfil betyder att skribenten anser texten klar för granskning. Godkännandet finns bara i kön, kopplat till exakt commit och text-hash. Ingen av dem betyder att texten finns på den riktiga domänen. Uppdatera inte ett arbetsuppdrag till klart förrän den publicerade versionen har en verifieringsrapport med `status: live_verified`, rätt `source_commit` och rätt `release_id`.
 
 Arbetsflödet **Editorial live verification** körs automatiskt när en artikelfil ändras på main. Det väljer just de ändrade artikelfilerna och bygger ett release-manifest från deras granskade text, metadata och länkar. Ändringar som bara berör skript eller konfiguration ger en uttrycklig överhoppning, inte ett kvitto på publicering. Pull requests validerar källor och tester; opublicerade utkast behöver inte finnas i produktion för att en PR ska kunna granskas.
 
