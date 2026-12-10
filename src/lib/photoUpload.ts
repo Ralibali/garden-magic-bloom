@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Tables } from '@/integrations/supabase/types';
+import { track } from '@/lib/plausible';
 
 type PhotoDetails = Pick<Tables<'plant_photos'>, 'caption' | 'taken_at' | 'sowing_id' | 'my_plant_id' | 'bed_id'>;
 
@@ -37,7 +38,10 @@ export async function savePhotoUpload(attempt: ReturnType<typeof preparePhotoUpl
   const hadUnconfirmedInsert = attempt.insertUnconfirmed;
   attempt.insertUnconfirmed = true;
   const inserted = await supabase.from('plant_photos').insert({ id, user_id: accountId, photo_url: path, ...details }).select('id').single();
-  if (!inserted.error) return inserted.data;
+  if (!inserted.error) {
+    if (inserted.data) track('Garden Photo Uploaded', {});
+    return inserted.data;
+  }
 
   // A retry uses the same primary key. Resolve a lost response and any edits
   // the gardener made before retrying against the original record only.

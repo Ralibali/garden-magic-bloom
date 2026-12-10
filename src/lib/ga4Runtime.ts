@@ -63,14 +63,14 @@ function campaignParameters(): Record<string, string> {
   return output;
 }
 
-function canSend(): boolean {
+export function canSendAnalytics(): boolean {
   return typeof window !== 'undefined' && !!config && allowed && config.hosts.includes(window.location.hostname) && /^G-[A-Z0-9]+$/.test(config.measurementId);
 }
 
 export function sendAnalyticsEvent(name: string, options: EventOptions = {}): void {
   const finish = () => { try { options.callback?.(); } catch { /* callbacks cannot break navigation */ } };
   try {
-    if (!canSend()) { finish(); return; }
+    if (!canSendAnalytics()) { finish(); return; }
     const event = ga4EventName(name);
     const page = cleanAnalyticsUrl(options.u || options.url || window.location.href) || (event !== 'page_view' ? window.location.origin + '/internal' : '');
     if (!page) { finish(); return; }
@@ -113,7 +113,7 @@ export function setAnalyticsConsent(granted: boolean): void {
     lastPage = ''; previousPage = '';
     return;
   }
-  if (!canSend()) return;
+  if (!canSendAnalytics()) return;
   command('consent', 'update', { analytics_storage: 'granted' });
   if (!configured) {
     command('js', new Date());
@@ -155,7 +155,7 @@ export function initGa4(next: Config): void {
   window.addEventListener('popstate', changed);
   document.addEventListener('click', event => {
     const target = event.target instanceof Element ? event.target.closest('a[href]') : null;
-    if (!(target instanceof HTMLAnchorElement) || !canSend() || blocked(location.pathname)) return;
+    if (!(target instanceof HTMLAnchorElement) || !canSendAnalytics() || blocked(location.pathname)) return;
     try {
       const url = new URL(target.href);
       const extension = url.pathname.match(/\.(pdf|zip|docx?|xlsx?|csv|pptx?|epub)$/i)?.[1]?.toLowerCase();
