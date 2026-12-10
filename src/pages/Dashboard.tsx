@@ -31,6 +31,7 @@ import type { CalendarHarvest, CalendarReminder, CalendarSowing } from '@/lib/ga
 import { buildStarterPlan, readStarterPlan } from '@/lib/starterPlan';
 import { gardenProgress } from '@/lib/gardenProgress';
 import { claimPendingCalendar, PENDING_CALENDAR_KEY } from '@/lib/publicPlan';
+import { GRO_WEATHER_PROMPT, GRO_WEATHER_SOURCES } from '@/lib/groWeather';
 
 const AchievementsSection = lazy(() => import('@/components/AchievementsSection'));
 const WeeklyGardenSummary = lazy(() => import('@/components/WeeklyGardenSummary'));
@@ -79,9 +80,10 @@ export default function Dashboard() {
   const lat = profile.data?.location_lat;
   const lon = profile.data?.location_lon;
   const weather = useQuery({
-    queryKey: ['garden-forecast', climateZone, lat, lon],
-    queryFn: () => getGardenForecast(climateZone, { lat, lon }),
+    queryKey: ['garden-forecast', user?.id, climateZone, lat, lon],
+    queryFn: () => getGardenForecast(climateZone, { lat, lon }, user?.id),
     enabled: profile.isSuccess, staleTime: 600_000, retry: 1,
+    refetchInterval: 600_000, refetchOnWindowFocus: true,
   });
   const rain = useQuery({
     queryKey: ['rain-history', climateZone, lat, lon],
@@ -125,8 +127,11 @@ export default function Dashboard() {
     : diary.isSuccess && pastEvents.length ? 'Senast i dagboken den ' + dateLabel(pastEvents[0].date) + '.'
     : (plantOnly ? 'En liten stund med dina växter.' : 'En liten stund i det gröna.');
   const harvested = garden.data?.harvests.filter(h => h.harvest_date.startsWith(String(year))).reduce((sum, h) => sum + h.weight_grams, 0) ?? 0;
-  const frost = plantOnly ? null : getFrostWarning(weather.data);
-  const temperature = weather.data?.current?.temperature_2m;
+  const currentForecast = weather.isError ? undefined : weather.data;
+  const frost = plantOnly ? null : getFrostWarning(currentForecast);
+  const temperature = currentForecast?.current?.temperature_2m;
+  const weatherCode = currentForecast?.current?.weather_code;
+  const weatherSource = currentForecast?.source === 'MET Norway' ? 'MET Norway' : currentForecast?.source === 'Open-Meteo' ? 'Open-Meteo' : null;
   const hasLocation = lat != null && lon != null;
 
   const completeOnboarding = async () => {
@@ -163,15 +168,23 @@ export default function Dashboard() {
             ? <a href="#dashboard-tasks-heading" className="garden-today-shortcut">Du har {pendingReminders === 1 ? 'en påminnelse' : pendingReminders + ' påminnelser'} idag <ArrowRight aria-hidden="true" /></a>
             : welcomeText}</p>
         </div>
-        <section className="garden-weather-card" aria-label="Väder vid odlingen">
+        <section className="garden-weather-card flex-col !items-stretch" aria-label="Väder vid odlingen">
+          <div className="flex min-w-0 items-center gap-3">
           <span className="garden-weather-icon" aria-hidden="true"><CloudSun /></span>
           <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
             <p className={temperature != null ? 'garden-weather-temperature' : 'text-sm font-medium'}>{temperature != null ? Math.round(temperature) + '°' : weather.isPending ? 'Hämtar vädret…' : 'Väder saknas just nu'}</p>
-            {temperature != null && <p className="mt-1 text-sm text-muted-foreground">{weatherDescription(weather.data?.current?.weather_code)}</p>}
+            <Link to="/app/settings" className="garden-location-link shrink-0"><MapPin aria-hidden="true" />{hasLocation ? 'Ändra plats' : 'Ange plats'}</Link>
+            </div>
+            {temperature != null && <p className="mt-1 text-sm text-muted-foreground">{weatherCode == null ? 'Temperaturprognos' : weatherDescription(weatherCode)}</p>}
             <p className="mt-1 text-xs text-muted-foreground">{hasLocation ? 'Vid din sparade plats' : 'Ungefärligt väder · zon ' + climateZone}</p>
             {!weather.isPending && temperature == null && <button type="button" disabled={weather.isFetching} onClick={() => void weather.refetch()} className="mt-1 min-h-10 text-sm font-medium text-primary underline underline-offset-4">{weather.isFetching ? 'Hämtar vädret…' : 'Försök hämta vädret igen'}</button>}
           </div>
-          <Link to="/app/settings" className="garden-location-link"><MapPin aria-hidden="true" />{hasLocation ? 'Ändra plats' : 'Ange plats'}</Link>
+          </div>
+          {weatherSource && <p className="text-[11px] text-muted-foreground">Väderdata: <a href={GRO_WEATHER_SOURCES[weatherSource]} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{weatherSource}</a>{weatherSource === 'MET Norway' && <> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">CC BY 4.0</a>)</>}</p>}
+          <Link to="/app/gro" state={{ prompt: GRO_WEATHER_PROMPT, source: 'weather', sourceAccountId: user?.id }} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[13px] border border-border bg-card px-3 py-2 text-center text-sm font-medium hover:border-muted-foreground hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <Sprout className="size-4 shrink-0" aria-hidden="true" />Analysera vädret med Gro
+          </Link>
         </section>
       </header>
 
@@ -202,12 +215,12 @@ export default function Dashboard() {
         <div className="garden-dashboard-main min-w-0 space-y-7">
           <div className="garden-dashboard-card garden-today-panel">
             <div className="garden-section-heading"><h2 id="dashboard-tasks-heading" tabIndex={-1}>Dagens uppgifter</h2><Link to="/app/reminders">Alla påminnelser <ArrowRight aria-hidden="true" /></Link></div>
-          <GardenPulse accountId={user?.id} weather={weather.data} rainData={rain.data} climateZone={climateZone} remindersData={reminders.data} sowings={garden.data?.sowings} beds={garden.data?.beds} overduePlants={overduePlants} isLoading={garden.isLoading || reminders.isLoading} isError={garden.isError || reminders.isError} compact />
+          <GardenPulse accountId={user?.id} weather={currentForecast} rainData={rain.data} climateZone={climateZone} remindersData={reminders.data} sowings={garden.data?.sowings} beds={garden.data?.beds} overduePlants={overduePlants} isLoading={garden.isLoading || reminders.isLoading} isError={garden.isError || reminders.isError} compact />
           </div>
-          <DashboardCultivations key={user?.id} accountId={user?.id} items={items} photos={garden.data?.photos ?? []}
+          <DashboardCultivations key={`cultivations-${user?.id}`} accountId={user?.id} items={items} photos={garden.data?.photos ?? []}
             today={today} plantOnly={plantOnly} loading={garden.isLoading} error={garden.isError} retry={() => void garden.refetch()} />
 
-          <DashboardDiary key={user?.id} accountId={user?.id} events={pastEvents} beds={garden.data?.beds} loading={diary.isLoading}
+          <DashboardDiary key={`diary-${user?.id}`} accountId={user?.id} events={pastEvents} beds={garden.data?.beds} loading={diary.isLoading}
             error={diary.isError} retry={() => void diary.refetch()} />
         </div>
 

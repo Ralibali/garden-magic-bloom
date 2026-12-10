@@ -127,13 +127,16 @@ export default function SowingCalendar() {
   // Samma nyckel som startsidan, så prognosen delas i cachen.
   const lat = profile?.location_lat;
   const lon = profile?.location_lon;
-  const { data: forecast } = useQuery({
-    queryKey: ['garden-forecast', profileZone ?? 3, lat, lon],
-    queryFn: () => getGardenForecast(profileZone ?? 3, { lat, lon }),
+  const forecastQuery = useQuery({
+    queryKey: ['garden-forecast', profile?.user_id, profileZone ?? 3, lat, lon],
+    queryFn: () => getGardenForecast(profileZone ?? 3, { lat, lon }, profile?.user_id),
     enabled: !!profile,
     staleTime: 600_000,
+    refetchInterval: 600_000,
+    refetchOnWindowFocus: true,
     retry: 1,
   });
+  const forecast = forecastQuery.isError ? undefined : forecastQuery.data;
   const weatherByDate = useMemo(() => forecastByDate(forecast), [forecast]);
   const sowings = useMemo(() => (sowingsRaw ?? []) as unknown as (CalendarSowing & { bed_id?: string | null })[], [sowingsRaw]);
   const harvests = useMemo(() => (harvestsRaw ?? []) as unknown as CalendarHarvest[], [harvestsRaw]);
@@ -335,6 +338,11 @@ export default function SowingCalendar() {
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
               Dina sådder, utplanteringar och skördar tillsammans med påminnelser och zonens såfönster. Datum märkta ”beräknat” räknar kalendern fram från din egen såddag.
             </p>
+            {forecast?.source === 'MET Norway' && forecast.status === 'available' && <p className="mt-2 text-xs text-muted-foreground">
+              Väderprognos: <a href="https://www.met.no/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">MET Norway</a>
+              {' '}(<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">CC BY 4.0</a>)
+              {' '}· {forecast.location_source === 'saved' ? forecast.location_label : 'Ungefärligt regionalt väder'}.
+            </p>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={String(zone)} onValueChange={(v) => setZoneOverride(Number(v))}>

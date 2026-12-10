@@ -53,7 +53,7 @@ interface GardenTodayInput {
   overduePlants?: any[];
   beds?: any[];
   weather?: any;
-  rainData?: { dryDays: number; totalPrecipitation: number } | null;
+  rainData?: { dryDays: number; totalPrecipitation: number; location_source?: string } | null;
   climateZone: number;
   today?: string;
 }
@@ -138,20 +138,27 @@ export function buildGardenActions({ reminders = [], sowings = [], overduePlants
     });
   });
 
-  const nextRain = weather?.daily?.precipitation_sum?.slice(0, 2)?.reduce((sum: number, value: number) => sum + (value || 0), 0) || 0;
-  const minTemp = weather?.daily?.temperature_2m_min?.[0];
-  const maxWind = weather?.daily?.wind_speed_10m_max?.[0];
+  // Unknown rain is not a dry forecast. Regional weather cannot establish
+  // conditions at this garden, even when it happens to contain valid numbers.
+  const isLocalForecast = weather?.location_source === 'saved';
+  const rainValues: unknown[] | undefined = isLocalForecast ? weather?.daily?.precipitation_sum?.slice(0, 2) : undefined;
+  const nextRain = rainValues?.length === 2 && rainValues.every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)
+    ? (rainValues as number[]).reduce((sum, value) => sum + value, 0) : null;
+  const rawMinTemp = isLocalForecast ? weather?.daily?.temperature_2m_min?.[0] : null;
+  const rawMaxWind = isLocalForecast ? weather?.daily?.wind_speed_10m_max?.[0] : null;
+  const minTemp = typeof rawMinTemp === 'number' && Number.isFinite(rawMinTemp) ? rawMinTemp : null;
+  const maxWind = typeof rawMaxWind === 'number' && Number.isFinite(rawMaxWind) ? rawMaxWind : null;
 
   if (typeof minTemp === 'number' && minTemp <= 2) {
     actions.push({
       id: `frost-${today}`,
-      title: minTemp <= 0 ? 'Skydda frostkänsliga plantor' : 'Kall natt väntas',
-      description: `Prognosen visar omkring ${Math.round(minTemp)} °C som lägst. Täck, flytta in eller vänta med utplantering.`,
+      title: minTemp <= 0 ? 'Kontrollera skyddet för känsliga plantor' : 'Låg temperatur i dygnsprognosen',
+      description: `Dygnsprognosen visar omkring ${Math.round(minTemp)} °C som lägst. Det anger inte temperaturen kommande natt. Kontrollera aktuellt väder innan du flyttar ut känsliga plantor.`,
       priority: minTemp <= 0 ? 'urgent' : 'today',
       kind: 'frost',
       actionPath: '/app/my-plants',
       actionLabel: 'Se mina växter',
-      groPrompt: `Det väntas cirka ${Math.round(minTemp)} grader i natt i klimatzon ${climateZone}. Vilka av mina växter behöver skydd och hur gör jag?`,
+      groPrompt: 'Kontrollera den aktuella prognosen för min sparade ort. Vilka av mina odlingar kan behöva skydd mot kommande kyla, och när?',
       reminderType: 'other',
       why: 'weather',
     });
@@ -172,17 +179,17 @@ export function buildGardenActions({ reminders = [], sowings = [], overduePlants
     });
   }
 
-  if (rainData && rainData.dryDays >= 3) {
-    if (nextRain >= 5) {
+  if (rainData?.location_source === 'saved' && Number.isFinite(rainData.dryDays) && rainData.dryDays >= 3) {
+    if (nextRain !== null && nextRain >= 5) {
       actions.push({
         id: `rain-wait-${today}`,
-        title: 'Vänta med större vattning',
-        description: `Det har varit torrt i ${rainData.dryDays} dagar, men cirka ${Math.round(nextRain)} mm regn väntas inom två dygn. Kontrollera krukor och växthus separat.`,
+        title: 'Kontrollera jorden före större vattning',
+        description: `Vädermodellen visar ${rainData.dryDays} torra dygn och cirka ${Math.round(nextRain)} mm nederbörd i dagens och morgondagens prognos. Vänta bara om jorden fortfarande är fuktig. Kontrollera krukor och växthus separat.`,
         priority: 'soon',
         kind: 'weather',
         actionPath: '/app/beds',
         actionLabel: 'Kontrollera bäddarna',
-        groPrompt: `Det har varit torrt i ${rainData.dryDays} dagar men regn väntas. Vad bör jag ändå vattna idag?`,
+        groPrompt: 'Kontrollera den aktuella prognosen för min sparade ort. Hur bör jag prioritera jordkontroll och vattning i mina odlingar?',
         reminderType: 'watering',
         why: 'weather',
       });
@@ -190,12 +197,12 @@ export function buildGardenActions({ reminders = [], sowings = [], overduePlants
       actions.push({
         id: `dry-${today}`,
         title: 'Kontrollera fukten i bäddar och krukor',
-        description: `Det har varit torrt i ${rainData.dryDays} dagar och inget större regn väntas. Känn fem centimeter ner innan du vattnar.`,
+        description: `Vädermodellen visar ${rainData.dryDays} torra dygn. ${nextRain === null ? 'Regnprognosen är ofullständig.' : 'Dagens och morgondagens prognos visar lite nederbörd.'} Känn några centimeter ner och vattna bara om jorden är torr.`,
         priority: rainData.dryDays >= 6 ? 'urgent' : 'today',
         kind: 'watering',
         actionPath: '/app/beds',
         actionLabel: 'Se bäddarna',
-        groPrompt: `Det har varit torrt i ${rainData.dryDays} dagar i min odling. Hur prioriterar jag vattningen idag?`,
+        groPrompt: 'Hur kontrollerar jag om mina odlingar behöver vatten? Utgå från den aktuella lokala prognosen om den finns, och skilj på växthus, inomhus och utomhus.',
         reminderType: 'watering',
         why: 'weather',
       });

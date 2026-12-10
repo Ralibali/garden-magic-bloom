@@ -1,3 +1,6 @@
+import { parseGroWeather, type GroWeather } from './groWeather';
+import { addDaysToDateKey, localDateKey } from './gardenToday';
+
 export type GardenLocationSource = 'saved' | 'zone' | 'regional';
 
 export interface GardenLocationInput {
@@ -44,7 +47,7 @@ export function resolveGardenLocation(
       location_source: 'saved',
     };
   }
-  const knownZone = typeof climateZone === 'number' && climateZone >= 1 && climateZone <= 8;
+  const knownZone = typeof climateZone === 'number' && Number.isInteger(climateZone) && climateZone >= 1 && climateZone <= 8;
   return { ...zone, location_source: knownZone ? 'zone' : 'regional' };
 }
 
@@ -56,28 +59,62 @@ export function weatherAnalyticsSafe(location: ResolvedGardenLocation, climateZo
   };
 }
 
+/** Preserve the calendar's dated format while sharing Gro's server-verified source. */
+export function adaptGardenForecast(weather: GroWeather, climateZone?: number | null, today = localDateKey()) {
+  const dates = [0, 1, 2].map(offset => addDaysToDateKey(today, offset));
+  const days = new Map(weather.days.map(day => [day.date, day]));
+  const current = weather.status === 'available' ? weather.current : null;
+  const availableDays = weather.status === 'available' ? days : new Map();
+  return {
+    source: weather.source,
+    status: weather.status,
+    fetched_at: weather.fetchedAt,
+    location_label: weather.locationName,
+    location_source: weather.locationSource,
+    climate_zone: climateZone ?? 3,
+    next24Hours: weather.status === 'available' ? weather.next24Hours : null,
+    current: {
+      time: current?.at,
+      temperature_2m: current?.tempC ?? undefined,
+      wind_speed_10m: current?.windMs == null ? undefined : current.windMs * 3.6,
+      weather_code: current?.weatherCode ?? undefined,
+    },
+    daily: {
+      time: dates,
+      temperature_2m_min: dates.map(date => availableDays.get(date)?.minC ?? null),
+      temperature_2m_max: dates.map(date => availableDays.get(date)?.maxC ?? null),
+      precipitation_sum: dates.map(date => availableDays.get(date)?.rainMm ?? null),
+      precipitation_probability_max: dates.map(date => availableDays.get(date)?.rainProbabilityPct ?? null),
+      // Existing garden/calendar consumers use km/h; Gro's facts use m/s.
+      wind_speed_10m_max: dates.map(date => {
+        const wind = availableDays.get(date)?.maxWindMs;
+        return wind == null ? null : wind * 3.6;
+      }),
+      weather_code: dates.map(() => null),
+    },
+  };
+}
+
+/** No AI call: the authenticated server selects the profile's actual saved place. */
 export async function getGardenForecast(
   climateZone?: number | null,
-  location?: GardenLocationInput | null,
+  _location?: GardenLocationInput | null,
+  expectedAccountId?: string,
 ) {
-  const resolved = resolveGardenLocation(climateZone, location);
-  const params = new URLSearchParams({
-    latitude: String(resolved.lat),
-    longitude: String(resolved.lon),
-    timezone: 'Europe/Stockholm',
-    forecast_days: '5',
-    current: 'temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m',
-    daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,weather_code',
+  const { supabase } = await import('@/integrations/supabase/client');
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session || (expectedAccountId && session.user.id !== expectedAccountId)) throw new Error('Logga in för att hämta ditt lokala väder.');
+  const accountId = session.user.id;
+  const { data, error } = await supabase.functions.invoke('gardening-coach', {
+    body: { intent: 'weather_context' },
+    timeout: 15_000,
   });
-  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
-  if (!response.ok) throw new Error('Kunde inte hämta väderprognosen');
-  const data = await response.json();
-  return {
-    ...data,
-    location_label: resolved.label,
-    climate_zone: climateZone ?? 3,
-    location_source: resolved.location_source,
-  };
+  const { data: { session: currentSession } } = await supabase.auth.getSession();
+  if (currentSession?.user.id !== accountId) throw new Error('Kontot ändrades medan vädret hämtades.');
+  if (error) throw new Error('Kunde inte hämta väderprognosen.');
+  const weather = parseGroWeather(data?.weather);
+  if (!weather) throw new Error('Väderunderlaget kunde inte verifieras.');
+  return adaptGardenForecast(weather, climateZone);
 }
 
 export function weatherDescription(code?: number) {

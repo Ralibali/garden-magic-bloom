@@ -21,7 +21,7 @@ describe('gardenToday', () => {
       climateZone: 3,
       beds: [{ id: 'bed-1' }],
       sowings: [{ id: 's-1', variety: 'Sallat', sow_date: localDateKey(), type: 'direct', status: 'sown' }],
-      weather: { daily: { wind_speed_10m_max: [25], precipitation_sum: [0, 0], temperature_2m_min: [10] } },
+      weather: { location_source: 'saved', daily: { wind_speed_10m_max: [25], precipitation_sum: [0, 0], temperature_2m_min: [10] } },
     });
     expect(calm.some((action) => action.id.startsWith('wind-'))).toBe(false);
 
@@ -29,21 +29,59 @@ describe('gardenToday', () => {
       climateZone: 3,
       beds: [{ id: 'bed-1' }],
       sowings: [{ id: 's-1', variety: 'Sallat', sow_date: localDateKey(), type: 'direct', status: 'sown' }],
-      weather: { daily: { wind_speed_10m_max: [42], precipitation_sum: [0, 0], temperature_2m_min: [10] } },
+      weather: { location_source: 'saved', daily: { wind_speed_10m_max: [42], precipitation_sum: [0, 0], temperature_2m_min: [10] } },
     });
     expect(windy.find((action) => action.id.startsWith('wind-'))?.priority).toBe('today');
   });
 
-  it('recommends waiting with major watering when rain is imminent', () => {
+  it('makes waiting for forecast rain conditional on the actual soil moisture', () => {
     const actions = buildGardenActions({
       climateZone: 3,
       beds: [{ id: 'bed-1' }],
       sowings: [{ id: 's-1', variety: 'Sallat', sow_date: localDateKey(), type: 'direct', status: 'sown' }],
-      rainData: { dryDays: 5, totalPrecipitation: 0 },
-      weather: { daily: { precipitation_sum: [3, 4], temperature_2m_min: [10], wind_speed_10m_max: [10] } },
+      rainData: { dryDays: 5, totalPrecipitation: 0, location_source: 'saved' },
+      weather: { location_source: 'saved', daily: { precipitation_sum: [3, 4], temperature_2m_min: [10], wind_speed_10m_max: [10] } },
     });
     expect(actions.some((action) => action.id.startsWith('rain-wait-'))).toBe(true);
     expect(actions.some((action) => action.id.startsWith('dry-'))).toBe(false);
+    expect(actions.find(action => action.id.startsWith('rain-wait-'))?.description).toContain('Vänta bara om jorden fortfarande är fuktig');
+  });
+
+  it.each([undefined, null, [null, 0], [0], [Number.NaN, 0], [Infinity, 0]])('does not turn an incomplete rain forecast into no rain: %s', (rain) => {
+    const actions = buildGardenActions({
+      climateZone: 3,
+      rainData: { dryDays: 5, totalPrecipitation: 0, location_source: 'saved' },
+      weather: rain == null ? undefined : { location_source: 'saved', daily: { precipitation_sum: rain } },
+    });
+    const advice = actions.find(action => action.id.startsWith('dry-'));
+    expect(advice?.description).toContain('Regnprognosen är ofullständig');
+    expect(advice?.description).not.toContain('inget större regn');
+  });
+
+  it('keeps an actual zero rain forecast different from missing rain', () => {
+    const actions = buildGardenActions({ climateZone: 3,
+      rainData: { dryDays: 5, totalPrecipitation: 0, location_source: 'saved' },
+      weather: { location_source: 'saved', daily: { precipitation_sum: [0, 0] } },
+    });
+    expect(actions.find(action => action.id.startsWith('dry-'))?.description).toContain('visar lite nederbörd');
+  });
+
+  it.each(['zone', 'regional', undefined])('does not present %s weather as conditions at the garden', (source) => {
+    const actions = buildGardenActions({ climateZone: 3,
+      rainData: { dryDays: 8, totalPrecipitation: 0, location_source: source },
+      weather: { location_source: source, daily: { precipitation_sum: [0, 0], temperature_2m_min: [-3], wind_speed_10m_max: [60] } },
+    });
+    expect(actions.some(action => action.why === 'weather')).toBe(false);
+  });
+
+  it('does not describe a daily minimum as the coming night or pass it as fact to Gro', () => {
+    const actions = buildGardenActions({ climateZone: 3,
+      weather: { location_source: 'saved', daily: { temperature_2m_min: [-3] } },
+    });
+    const frost = actions.find(action => action.kind === 'frost');
+    expect(frost?.description).toContain('anger inte temperaturen kommande natt');
+    expect(frost?.groPrompt).toContain('aktuella prognosen');
+    expect(frost?.groPrompt).not.toContain('-3');
   });
 
   it('prioritizes overdue reminders and hides completed actions', () => {

@@ -18,6 +18,7 @@ export default function AiConsentGate({ children }: { children: React.ReactNode 
   return <section className="max-w-xl mx-auto rounded-3xl border bg-card p-6 sm:p-8 space-y-4">
     <Leaf className="h-9 w-9 text-primary" /><h1 className="font-serif text-3xl">Låt Gro lära känna din odling</h1>
     <p className="text-sm leading-relaxed">Gro använder Googles Gemini via Lovables AI-tjänst. När du använder Gro skickas dina frågor, valda bilder och odlingsuppgifter från ditt konto dit: namn, växter, platser, anteckningar, sådder, skördar, problem och påminnelser.</p>
+    <p className="text-sm leading-relaxed">Gro kan även använda väderprognosen för din sparade ort. Platsnamn och prognosvärden följer då med som underlag för råden. Att enbart visa vädret startar ingen AI-analys.</p>
     <p className="text-sm leading-relaxed">Samma val gäller när du ber om AI-analys av en växtbild eller fröpåse. Fältdagbokens lokala innehåll delas inte. Du kan återkalla valet i Inställningar. Redan skickade uppgifter kan inte tas tillbaka genom att återkalla.</p>
     <p className="text-sm text-muted-foreground">AI kan ha fel. Dela bara uppgifter du vill använda i rådgivningen. Övriga odlingsverktyg fungerar utan AI.</p>
     <Link to="/terms" className="text-sm underline text-primary inline-block">Läs om integritet och AI</Link>
