@@ -57,8 +57,8 @@ export async function createSowing(record: {
   crop_key?: string;
   variety_name?: string | null;
   seed_inventory_id?: string;
-}) {
-  const userId = await getUserId();
+}, expectedAccountId?: string) {
+  const userId = await getUserId(expectedAccountId);
   const { data, error } = await supabase.from('sowings').insert({ ...record, user_id: userId } as any).select().single();
   if (error) throw new Error(error.message);
   if (data) track('Sowing Created', {});

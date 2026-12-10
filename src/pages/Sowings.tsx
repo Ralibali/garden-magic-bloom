@@ -43,12 +43,20 @@ import { reminderFromSowing } from '@/lib/sowingAttach';
 import { getHarvestHint } from '@/lib/harvestForecast';
 import { addReminder } from '@/lib/reminders';
 import AskGroButton from '@/components/AskGroButton';
+import FirstSowingPhotoPrompt, { type FirstSowingPhotoChoice } from '@/components/FirstSowingPhotoPrompt';
 import { cn } from '@/lib/utils';
 
 const FREE_SOWING_LIMIT = 10;
 const SEED_BRAND_SUGGESTIONS = ['Impecta', 'Nelson Garden', 'Runåbergs fröer', 'Lindbloms frö', 'Pelargonia', 'Blomsterlandet', 'Egna frön', 'Annat'];
 
 type StatusFilter = 'alla' | 'aktiva' | SowingStatus;
+type SowingRecords = Awaited<ReturnType<typeof api.getSowings>>;
+interface CreateSowingIntent {
+  requestId: number;
+  accountId: string;
+  wasFirst: boolean;
+  payload: Parameters<typeof api.createSowing>[0];
+}
 
 /** Visuell stegindikator för såddens livscykel. */
 const LifecycleProgress = ({ status, plantKind }: { status: string; plantKind?: string }) => {
@@ -72,13 +80,19 @@ const LifecycleProgress = ({ status, plantKind }: { status: string; plantKind?: 
 };
 
 
-const Sowings = () => {
+const AccountSowings = ({ accountId }: { accountId: string }) => {
   const { user } = useAuth();
+  const activeAccount = useRef<string | undefined>(accountId);
+  useEffect(() => {
+    activeAccount.current = accountId;
+    return () => { activeAccount.current = undefined; };
+  }, [accountId]);
   const isPremium = user?.subscription_status === 'premium';
   const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
-  const locationState = (location.state as any) || {};
+  const rejectedIntent = location.state?.sourceAccountId && location.state.sourceAccountId !== accountId;
+  const locationState = rejectedIntent ? {} : (location.state as any) || {};
   const prefill = useMemo(() => {
     if (locationState.prefill) return locationState.prefill;
     if (locationState.prefillCrop) return { variety: locationState.prefillCrop };
@@ -100,14 +114,23 @@ const Sowings = () => {
   const [plantKind, setPlantKind] = useState<string>(guessPlantKind(prefill?.variety || ''));
   const [plantKindTouched, setPlantKindTouched] = useState(false);
   const [seedInventoryId, setSeedInventoryId] = useState(prefill?.seed_inventory_id || '');
+  const [firstPhoto, setFirstPhoto] = useState<FirstSowingPhotoChoice | null>(null);
+  const creationSequence = useRef(0);
+  const pendingCreation = useRef<number | null>(null);
 
   const brandRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { if (prefill || presetFilter) navigate(location.pathname, { replace: true, state: null }); }, [prefill, presetFilter, navigate, location.pathname]);
+  useEffect(() => { if (rejectedIntent || prefill || presetFilter) navigate(location.pathname, { replace: true, state: null }); }, [rejectedIntent, prefill, presetFilter, navigate, location.pathname]);
   useEffect(() => { const handler = (event: MouseEvent) => { if (brandRef.current && !brandRef.current.contains(event.target as Node)) setShowBrandSuggestions(false); }; document.addEventListener('mousedown', handler); return () => document.removeEventListener('mousedown', handler); }, []);
 
-  const { data: sowingsRaw, isLoading, isError, isFetching, refetch } = useQuery({ queryKey: ['sowings'], queryFn: api.getSowings });
-  const ownSowingCount=(sowingsRaw??[]).filter(row=>row.user_id===user?.id).length;
+  const { data: sowingsRaw, isLoading, isError, isFetching, isSuccess: sowingsKnown, refetch } = useQuery({
+    queryKey: ['sowings', accountId], queryFn: async () => (await api.getSowings()).filter(row => row.user_id === accountId),
+  });
+  const ownSowingCount = sowingsRaw?.length ?? 0;
+  useEffect(() => {
+    if (firstPhoto && sowingsKnown && !isFetching && (!sowingsRaw?.some(row => row.id === firstPhoto.sowingId)
+      || sowingsRaw.some(row => row.id !== firstPhoto.sowingId))) setFirstPhoto(null);
+  }, [sowingsRaw, sowingsKnown, isFetching, firstPhoto]);
   useEffect(() => {
     if (!locationState.sowingId || !sowingsRaw) return;
     const target = sowingsRaw.find(s => s.id === locationState.sowingId);
@@ -115,14 +138,14 @@ const Sowings = () => {
     else toast({ title: 'Sådden finns inte längre', variant: 'destructive' });
     navigate(location.pathname, { replace: true, state: null });
   }, [locationState.sowingId, sowingsRaw, navigate, location.pathname]);
-  const { data: beds } = useQuery({ queryKey: ['beds'], queryFn: api.getBeds });
-  const { data: profile } = useQuery({ queryKey: ['profile'], queryFn: api.getProfile });
+  const { data: beds } = useQuery({ queryKey: ['beds', accountId], queryFn: async () => (await api.getBeds()).filter(row => row.user_id === accountId) });
+  const { data: profile } = useQuery({ queryKey: ['profile', accountId], queryFn: () => api.getProfileForAccount(accountId) });
   const climateZone = profile?.climate_zone ?? 3;
   const { data: seeds = [] } = useQuery({
-    queryKey: ['seed-inventory'],
+    queryKey: ['seed-inventory', accountId],
     queryFn: async () => {
       const { supabase } = await import('@/integrations/supabase/client');
-      const { data, error } = await supabase.from('seed_inventory').select('id, variety, brand').order('created_at', { ascending: false });
+      const { data, error } = await supabase.from('seed_inventory').select('id, variety, brand').eq('user_id', accountId).order('created_at', { ascending: false });
       if (error) return [];
       return data || [];
     },
@@ -130,10 +153,10 @@ const Sowings = () => {
 
   // Antal foton per sådd — visas som badge på korten
   const { data: photoCounts = {} } = useQuery({
-    queryKey: ['sowing-photo-counts'],
+    queryKey: ['sowing-photo-counts', accountId],
     queryFn: async () => {
       const { supabase } = await import('@/integrations/supabase/client');
-      const { data, error } = await supabase.from('plant_photos').select('sowing_id').not('sowing_id', 'is', null);
+      const { data, error } = await supabase.from('plant_photos').select('sowing_id').eq('user_id', accountId).not('sowing_id', 'is', null);
       if (error) return {};
       const counts: Record<string, number> = {};
       for (const row of data || []) {
@@ -167,42 +190,80 @@ const Sowings = () => {
 
   const filteredBrands = SEED_BRAND_SUGGESTIONS.filter((brand) => !seedBrand || brand.toLowerCase().includes(seedBrand.toLowerCase()));
 
+  const isCurrentCreation = (intent: CreateSowingIntent) => activeAccount.current === intent.accountId && pendingCreation.current === intent.requestId;
   const createMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async (intent: CreateSowingIntent) => {
+      if (!isCurrentCreation(intent)) throw new Error('Kontot har ändrats. Öppna sidan på nytt.');
       if (!isPremium && ownSowingCount >= FREE_SOWING_LIMIT) throw new Error('SOWING_LIMIT');
-      return api.createSowing({
-        ...sowingPayloadFromVariety(variety.trim(), {
-          bed_id: bedId || undefined,
-          sow_date: sowDate,
-          type,
-          status: normalizeSowingStatus(initialStatus, plantKind),
-          notes: notes.trim() || undefined,
-          seed_brand: seedBrand.trim() || undefined,
-          plant_kind: plantKind,
-          seed_inventory_id: seedInventoryId || undefined,
-        }),
-      });
+      const sowing = await api.createSowing(intent.payload, intent.accountId);
+      if (!sowing?.id || sowing.user_id !== intent.accountId) throw new Error('Sådden kunde inte bekräftas för det här kontot. Hämta såloggen igen innan du försöker spara på nytt.');
+      return sowing;
     },
-    onSuccess: (sowing) => {
-      const wasFirst = (sowingsRaw?.length ?? 0) === 0;
+    onSuccess: async (sowing, intent) => {
+      if (!isCurrentCreation(intent) || !sowing?.id || sowing.user_id !== intent.accountId) return;
+      // A read begun before the save must not overwrite the newly confirmed row.
+      await queryClient.cancelQueries({ queryKey: ['sowings', intent.accountId] });
+      if (!isCurrentCreation(intent)) return;
+      const existing = queryClient.getQueryData<SowingRecords>(['sowings', intent.accountId]) ?? [];
+      const wasFirst = intent.wasFirst && !existing.some(row => row.user_id === intent.accountId && row.id !== sowing.id);
+      const bed = beds?.find(row => row.id === sowing.bed_id);
+      queryClient.setQueryData<SowingRecords>(['sowings', intent.accountId], [
+        { ...sowing, beds: bed ? { name: bed.name } : null },
+        ...existing.filter(row => row.user_id === intent.accountId && row.id !== sowing.id),
+      ]);
+      setFirstPhoto(wasFirst ? {
+        accountId: intent.accountId, sowingId: sowing.id, variety: sowing.variety,
+        bedId: sowing.bed_id, bedName: bed?.name, sowDate: sowing.sow_date,
+      } : null);
       queryClient.invalidateQueries({ queryKey: ['sowings'] });
       queryClient.invalidateQueries({ queryKey: ['cultivations'] });
       queryClient.invalidateQueries({ queryKey: ['garden-diary'] });
       queryClient.invalidateQueries({ queryKey: ['summary-stats'] });
       setOpen(false); setInitialStatus('sown'); setVariety(''); setBedId(''); setNotes(''); setSeedBrand(''); setSeedInventoryId('');
-      void recordProductActivity(wasFirst ? 'first_sowing_created' : 'sowing_created', { sowing_id: sowing.id, type });
-      if (wasFirst && user?.id) {
-        const cultivationType: 'direct' | 'indoor' = type === 'indoor' ? 'indoor' : 'direct';
-        trackOnce('First Cultivation Logged', { cultivation_type: cultivationType }, `first_cultivation:${user.id}`);
+      void recordProductActivity(wasFirst ? 'first_sowing_created' : 'sowing_created', { sowing_id: sowing.id, type: intent.payload.type });
+      if (wasFirst) {
+        const cultivationType: 'direct' | 'indoor' = intent.payload.type === 'indoor' ? 'indoor' : 'direct';
+        trackOnce('First Cultivation Logged', { cultivation_type: cultivationType }, `first_cultivation:${intent.accountId}`);
       }
-      toast({ title: 'Sådd registrerad! 🌱' });
+      if (!wasFirst) toast({ title: 'Sådd registrerad! 🌱' });
     },
-    onError: (error: any) => {
+    onError: (error: any, intent) => {
+      if (!isCurrentCreation(intent)) return;
       const limitReached = error?.message === 'SOWING_LIMIT' || String(error?.message || '').includes('FREE_SOWING_LIMIT');
       toast({ title: limitReached ? 'Du har nått gratisgränsen' : 'Kunde inte spara sådden', description: limitReached ? (isNativeApp() ? 'Kontots gratisgräns är nådd.' : 'Gratisversionen innehåller tio sådder. Plus ger obegränsad sålogg.') : error?.message || 'Försök igen.', variant: 'destructive', action: limitReached && !isNativeApp() ? <Button size="sm" variant="outline" onClick={() => navigate('/app/premium')}><Crown className="h-3 w-3 mr-1" /> Visa Plus</Button> : undefined });
       if (limitReached) setOpen(false);
     },
+    onSettled: (_data, _error, intent) => {
+      if (pendingCreation.current === intent.requestId) pendingCreation.current = null;
+    },
   });
+
+  const submitSowing = () => {
+    // The ref closes the interval before React disables the button after a click.
+    if (pendingCreation.current !== null || activeAccount.current !== accountId || !variety.trim()) return;
+    const requestId = ++creationSequence.current;
+    pendingCreation.current = requestId;
+    setFirstPhoto(null);
+    createMutation.mutate({
+      requestId, accountId,
+      wasFirst: sowingsKnown && !isError && !isFetching && ownSowingCount === 0,
+      payload: sowingPayloadFromVariety(variety.trim(), {
+        bed_id: bedId || undefined, sow_date: sowDate, type,
+        status: normalizeSowingStatus(initialStatus, plantKind), notes: notes.trim() || undefined,
+        seed_brand: seedBrand.trim() || undefined, plant_kind: plantKind, seed_inventory_id: seedInventoryId || undefined,
+      }),
+    });
+  };
+
+  const addFirstPhoto = () => {
+    if (!firstPhoto || activeAccount.current !== firstPhoto.accountId || firstPhoto.accountId !== accountId) return;
+    const saved = firstPhoto;
+    setFirstPhoto(null);
+    navigate('/app/photos', { state: {
+      sourceAccountId: saved.accountId, openUpload: true, filterSowing: saved.sowingId,
+      prefill: { sowing_id: saved.sowingId, bed_id: saved.bedId },
+    } });
+  };
 
   const statusMutation = useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: Record<string, any> }) => api.updateSowing(id, patch),
@@ -275,6 +336,7 @@ const Sowings = () => {
       toast({ title: 'Gratisgränsen är nådd', description: (isNativeApp() ? 'Kontots gratisgräns är nådd.' : 'Plus ger obegränsad sålogg.'), variant: 'destructive' });
       return;
     }
+    setFirstPhoto(null);
     setOpen(true);
   };
 
@@ -301,6 +363,8 @@ const Sowings = () => {
           </div>
         </section>
       </FadeIn>
+
+      {firstPhoto?.accountId === accountId && <FirstSowingPhotoPrompt sowing={firstPhoto} onAddPhoto={addFirstPhoto} onLater={() => setFirstPhoto(null)} />}
 
       {(sowingsRaw?.length ?? 0) > 0 && (
         <FadeIn delay={0.05}>
@@ -329,7 +393,7 @@ const Sowings = () => {
         </FadeIn>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}><DialogContent><DialogHeader><DialogTitle>Lägg till sådd</DialogTitle></DialogHeader><div className="space-y-4"><LabeledField label="Sort"><Input placeholder="Sort, till exempel Tomat – Sungold" value={variety} onChange={(event) => { setVariety(event.target.value); if (!plantKindTouched) setPlantKind(guessPlantKind(event.target.value)); }} /></LabeledField><div className="relative" ref={brandRef}><LabeledField label="Frömärke eller leverantör (valfritt)"><Input placeholder="Frömärke eller leverantör" value={seedBrand} onChange={(event) => { setSeedBrand(event.target.value); setShowBrandSuggestions(true); }} onFocus={() => setShowBrandSuggestions(true)} /></LabeledField>{showBrandSuggestions && filteredBrands.length > 0 && <div className="absolute z-50 top-full left-0 right-0 mt-2 rounded-2xl border border-border/70 bg-popover p-1.5 shadow-xl">{filteredBrands.map((brand) => <button key={brand} type="button" className="w-full rounded-xl px-3 py-2.5 text-left text-sm hover:bg-primary/8" onClick={() => { setSeedBrand(brand); setShowBrandSuggestions(false); }}>{brand}</button>)}</div>}</div>{seeds.length > 0 && <Select value={seedInventoryId || 'none'} onValueChange={(value) => { const next = value === 'none' ? '' : value; setSeedInventoryId(next); const seed = seeds.find((item: any) => item.id === next); if (seed && !variety.trim()) { setVariety(seed.variety || ''); if (!plantKindTouched) setPlantKind(guessPlantKind(seed.variety || '')); } }}><LabeledField label="Fröparti (valfritt)"><SelectTrigger aria-label="Fröparti (valfritt)"><SelectValue placeholder="Koppla till fröparti (valfritt)" /></SelectTrigger></LabeledField><SelectContent><SelectItem value="none">Inget fröparti</SelectItem>{seeds.map((seed: any) => <SelectItem key={seed.id} value={seed.id}>{seed.variety}{seed.brand ? ` · ${seed.brand}` : ''}</SelectItem>)}</SelectContent></Select>}<Select value={plantKind} onValueChange={(v) => { setPlantKind(v); setPlantKindTouched(true); }}><LabeledField label="Typ av växt"><SelectTrigger aria-label="Typ av växt"><SelectValue placeholder="Typ av växt" /></SelectTrigger></LabeledField><SelectContent><SelectItem value="edible">{PLANT_KIND_LABELS.edible}</SelectItem><SelectItem value="ornamental">{PLANT_KIND_LABELS.ornamental}</SelectItem></SelectContent></Select><Select value={bedId} onValueChange={setBedId}><LabeledField label="Odlingsplats (valfritt)"><SelectTrigger><SelectValue placeholder="Välj bädd (valfritt)" /></SelectTrigger></LabeledField><SelectContent>{(beds || []).map((bed) => <SelectItem key={bed.id} value={bed.id}>{bed.name}</SelectItem>)}</SelectContent></Select><LabeledField label="Sådatum"><Input type="date" value={sowDate} onChange={(event) => setSowDate(event.target.value)} /></LabeledField><Select value={type} onValueChange={setType}><LabeledField label="Såsätt"><SelectTrigger><SelectValue /></SelectTrigger></LabeledField><SelectContent><SelectItem value="direct">Direktsådd</SelectItem><SelectItem value="indoor">Förodling</SelectItem></SelectContent></Select><div className="space-y-2"><label className="text-sm font-medium" htmlFor="new-sowing-status">Utvecklingsstadium</label><Select value={normalizeSowingStatus(initialStatus, plantKind)} onValueChange={(value) => setInitialStatus(value as SowingStatus)}><SelectTrigger id="new-sowing-status" aria-label="Utvecklingsstadium"><SelectValue /></SelectTrigger><SelectContent>{getSowingStatusOrder(plantKind).map(status => <SelectItem key={status} value={status}>{SOWING_STATUS_META[status].label}</SelectItem>)}</SelectContent></Select></div><LabeledField label="Anteckningar (valfritt)"><Textarea placeholder="Anteckningar (valfritt)" value={notes} onChange={(event) => setNotes(event.target.value)} /></LabeledField><Button onClick={() => createMutation.mutate()} disabled={!variety.trim() || createMutation.isPending} className="w-full">{createMutation.isPending ? 'Sparar…' : 'Spara sådd'}</Button></div></DialogContent></Dialog>
+      <Dialog open={open} onOpenChange={next => { if (pendingCreation.current === null) setOpen(next); }}><DialogContent><DialogHeader><DialogTitle>Lägg till sådd</DialogTitle></DialogHeader><fieldset disabled={createMutation.isPending} className="space-y-4"><LabeledField label="Sort"><Input placeholder="Sort, till exempel Tomat – Sungold" value={variety} onChange={(event) => { setVariety(event.target.value); if (!plantKindTouched) setPlantKind(guessPlantKind(event.target.value)); }} /></LabeledField><div className="relative" ref={brandRef}><LabeledField label="Frömärke eller leverantör (valfritt)"><Input placeholder="Frömärke eller leverantör" value={seedBrand} onChange={(event) => { setSeedBrand(event.target.value); setShowBrandSuggestions(true); }} onFocus={() => setShowBrandSuggestions(true)} /></LabeledField>{showBrandSuggestions && filteredBrands.length > 0 && <div className="absolute z-50 top-full left-0 right-0 mt-2 rounded-2xl border border-border/70 bg-popover p-1.5 shadow-xl">{filteredBrands.map((brand) => <button key={brand} type="button" className="w-full rounded-xl px-3 py-2.5 text-left text-sm hover:bg-primary/8" onClick={() => { setSeedBrand(brand); setShowBrandSuggestions(false); }}>{brand}</button>)}</div>}</div>{seeds.length > 0 && <Select value={seedInventoryId || 'none'} onValueChange={(value) => { const next = value === 'none' ? '' : value; setSeedInventoryId(next); const seed = seeds.find((item: any) => item.id === next); if (seed && !variety.trim()) { setVariety(seed.variety || ''); if (!plantKindTouched) setPlantKind(guessPlantKind(seed.variety || '')); } }}><LabeledField label="Fröparti (valfritt)"><SelectTrigger aria-label="Fröparti (valfritt)"><SelectValue placeholder="Koppla till fröparti (valfritt)" /></SelectTrigger></LabeledField><SelectContent><SelectItem value="none">Inget fröparti</SelectItem>{seeds.map((seed: any) => <SelectItem key={seed.id} value={seed.id}>{seed.variety}{seed.brand ? ` · ${seed.brand}` : ''}</SelectItem>)}</SelectContent></Select>}<Select value={plantKind} onValueChange={(v) => { setPlantKind(v); setPlantKindTouched(true); }}><LabeledField label="Typ av växt"><SelectTrigger aria-label="Typ av växt"><SelectValue placeholder="Typ av växt" /></SelectTrigger></LabeledField><SelectContent><SelectItem value="edible">{PLANT_KIND_LABELS.edible}</SelectItem><SelectItem value="ornamental">{PLANT_KIND_LABELS.ornamental}</SelectItem></SelectContent></Select><Select value={bedId} onValueChange={setBedId}><LabeledField label="Odlingsplats (valfritt)"><SelectTrigger><SelectValue placeholder="Välj bädd (valfritt)" /></SelectTrigger></LabeledField><SelectContent>{(beds || []).map((bed) => <SelectItem key={bed.id} value={bed.id}>{bed.name}</SelectItem>)}</SelectContent></Select><LabeledField label="Sådatum"><Input type="date" value={sowDate} onChange={(event) => setSowDate(event.target.value)} /></LabeledField><Select value={type} onValueChange={setType}><LabeledField label="Såsätt"><SelectTrigger><SelectValue /></SelectTrigger></LabeledField><SelectContent><SelectItem value="direct">Direktsådd</SelectItem><SelectItem value="indoor">Förodling</SelectItem></SelectContent></Select><div className="space-y-2"><label className="text-sm font-medium" htmlFor="new-sowing-status">Utvecklingsstadium</label><Select value={normalizeSowingStatus(initialStatus, plantKind)} onValueChange={(value) => setInitialStatus(value as SowingStatus)}><SelectTrigger id="new-sowing-status" aria-label="Utvecklingsstadium"><SelectValue /></SelectTrigger><SelectContent>{getSowingStatusOrder(plantKind).map(status => <SelectItem key={status} value={status}>{SOWING_STATUS_META[status].label}</SelectItem>)}</SelectContent></Select></div><LabeledField label="Anteckningar (valfritt)"><Textarea placeholder="Anteckningar (valfritt)" value={notes} onChange={(event) => setNotes(event.target.value)} /></LabeledField><Button onClick={submitSowing} disabled={!variety.trim() || createMutation.isPending} className="w-full">{createMutation.isPending ? 'Sparar…' : 'Spara sådd'}</Button></fieldset></DialogContent></Dialog>
 
       {/* Redigeringsdialog */}
       <Dialog open={!!editing} onOpenChange={(isOpen) => !isOpen && setEditing(null)}>
@@ -512,4 +576,7 @@ const Sowings = () => {
   );
 };
 
-export default Sowings;
+export default function Sowings() {
+  const { user } = useAuth();
+  return user ? <AccountSowings key={user.id} accountId={user.id} /> : null;
+}

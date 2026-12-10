@@ -88,4 +88,37 @@ describe('retry a photo upload', () => {
     await expect(savePhotoUpload(prepare(), details)).rejects.toThrow('Logga in igen');
     expect(api.storage.from).not.toHaveBeenCalled();
   });
+
+  it('keeps an unconfirmed file and retries the same bytes and record after an empty response', async () => {
+    const attempt = prepare();
+    api.single.mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ error: duplicate });
+    api.maybeSingle.mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: { ...details, photo_url: attempt.path }, error: null });
+    await expect(savePhotoUpload(attempt, details)).rejects.toThrow('kunde inte bekräftas');
+    await expect(savePhotoUpload(attempt, details)).resolves.toEqual({ id: attempt.id });
+    expect(api.storage.upload).toHaveBeenCalledExactlyOnceWith(attempt.path, attempt.file, { contentType: attempt.file.type, upsert: false });
+    expect(api.insert.mock.calls.map(([row]) => row.id)).toEqual([attempt.id, attempt.id]);
+    expect(api.storage.remove).not.toHaveBeenCalled();
+  });
+
+  it('can confirm an empty insert response by reading the same saved photo', async () => {
+    const attempt = prepare();
+    api.single.mockResolvedValueOnce({ data: null, error: null });
+    api.maybeSingle.mockResolvedValueOnce({ data: { ...details, photo_url: attempt.path }, error: null });
+    await expect(savePhotoUpload(attempt, details)).resolves.toEqual({ id: attempt.id });
+    expect(api.storage.remove).not.toHaveBeenCalled();
+  });
+
+  it('does not report success for an unconfirmed caption correction', async () => {
+    const attempt = prepare();
+    const corrected = { ...details, caption: 'Nya blad' };
+    api.single.mockResolvedValueOnce({ error: duplicate }).mockResolvedValueOnce({ data: null, error: null });
+    api.maybeSingle.mockResolvedValueOnce({ data: { ...details, photo_url: attempt.path } });
+    await expect(savePhotoUpload(attempt, corrected)).rejects.toThrow('ändringar kunde inte bekräftas');
+    expect(api.storage.remove).not.toHaveBeenCalled();
+    api.single.mockResolvedValueOnce({ error: duplicate });
+    api.maybeSingle.mockResolvedValueOnce({ data: { ...corrected, photo_url: attempt.path } });
+    await expect(savePhotoUpload(attempt, corrected)).resolves.toEqual({ id: attempt.id });
+    expect(api.update).toHaveBeenCalledTimes(1);
+  });
 });
