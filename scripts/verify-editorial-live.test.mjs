@@ -108,6 +108,7 @@ test('database-only, HTML-only and preview checks stay distinct from live verifi
   assert.equal(live.release_id, release.release_id);
   assert.equal(live.source_commit, release.source_commit);
   assert.equal(live.receipts[0].content_id, row.id);
+  assert.equal(live.receipts[0].http_status, 200);
   assert.equal(live.receipts[0].content_hash, article.sha256);
   assert.equal(live.receipts[0].browser_verified, true);
   assert.ok(JSON.stringify(live.receipts[0]).length < 16000);
