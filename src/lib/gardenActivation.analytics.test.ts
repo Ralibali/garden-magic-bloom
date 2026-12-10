@@ -75,7 +75,8 @@ describe.each(cases)('$event records persisted value', ({ event, prepare }) => {
     mocks.remove.mockResolvedValue({ error: null });
     await expect(prepare()()).rejects.toMatchObject({ message: 'Save rejected' });
     mocks.single.mockResolvedValueOnce({ data: null, error: null });
-    await expect(prepare()()).resolves.toBeNull();
+    if (event === 'garden_photo_uploaded') await expect(prepare()()).rejects.toThrow('kunde inte bekräftas');
+    else await expect(prepare()()).resolves.toBeNull();
     expect(events()).toEqual([]);
   });
 

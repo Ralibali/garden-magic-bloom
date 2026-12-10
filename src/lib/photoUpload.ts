@@ -38,25 +38,26 @@ export async function savePhotoUpload(attempt: ReturnType<typeof preparePhotoUpl
   const hadUnconfirmedInsert = attempt.insertUnconfirmed;
   attempt.insertUnconfirmed = true;
   const inserted = await supabase.from('plant_photos').insert({ id, user_id: accountId, photo_url: path, ...details }).select('id').single();
-  if (!inserted.error) {
-    if (inserted.data) track('Garden Photo Uploaded', {});
+  if (!inserted.error && inserted.data?.id) {
+    track('Garden Photo Uploaded', {});
     return inserted.data;
   }
+  const insertError = inserted.error || new Error('Fotot kunde inte bekräftas som sparat. Försök igen.');
 
   // A retry uses the same primary key. Resolve a lost response and any edits
   // the gardener made before retrying against the original record only.
   const previous = await supabase.from('plant_photos').select('photo_url,caption,taken_at,sowing_id,my_plant_id,bed_id')
     .eq('id', id).eq('user_id', accountId).maybeSingle();
-  if (previous.error) throw inserted.error;
+  if (previous.error) throw insertError;
   if (!previous.data) {
     // Only a definite SQL rejection of our first write leaves a disposable
     // object. A timed-out earlier request may still commit after this read.
-    if (!hadUnconfirmedInsert && /^(22...|23502|23503|23514|42501)$/.test(inserted.error.code)) {
+    if (!hadUnconfirmedInsert && /^(22...|23502|23503|23514|42501)$/.test(inserted.error?.code || '')) {
       attempt.insertUnconfirmed = false;
       attempt.stored = false;
       await storage.remove([path]);
     }
-    throw inserted.error;
+    throw insertError;
   }
   const saved = previous.data;
   if (saved.photo_url !== path) throw new Error('Fotot kunde inte kopplas till den här uppladdningen. Välj din bild igen.');
@@ -64,5 +65,6 @@ export async function savePhotoUpload(attempt: ReturnType<typeof preparePhotoUpl
   const updated = await supabase.from('plant_photos').update(details)
     .eq('id', id).eq('user_id', accountId).eq('photo_url', path).select('id').single();
   if (updated.error) throw updated.error;
+  if (!updated.data?.id) throw new Error('Fotots ändringar kunde inte bekräftas. Försök igen.');
   return updated.data;
 }
