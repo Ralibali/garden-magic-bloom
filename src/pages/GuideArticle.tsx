@@ -23,6 +23,7 @@ import PublicLayout from '@/components/PublicLayout';
 import PublicNotFound from '@/components/PublicNotFound';
 import { extractHeadings, injectHeadingIds, sortRelatedPosts, pickContextualCta } from '@/lib/blogArticle';
 import { hasCuratedGuideLinks, prepareBlogArticleHtml } from '@/lib/blogGuideLinks.mjs';
+import { renderBlogMarkup } from '@/lib/blogMarkup.mjs';
 import { trackEvent } from '@/lib/analytics';
 
 const categoryLabels: Record<string, string> = {
@@ -190,7 +191,7 @@ function PublishedArticle() {
     () => post ? prepareBlogArticleHtml(
       `/blogg/${post.slug}`,
       renderContent(
-        post.content,
+        hasCuratedGuideLinks(post.slug) ? renderBlogMarkup(post.content) : post.content,
         hasCuratedGuideLinks(post.slug) ? undefined : allPosts.filter(p => p.slug !== slug).map(p => ({ title: p.title, slug: p.slug })),
         glossary,
       ) + post.appendixHtml,
