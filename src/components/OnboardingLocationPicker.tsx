@@ -91,6 +91,7 @@ export default function OnboardingLocationPicker({ value, onChange, disabled = f
       {results.length > 0 && <><p className="text-xs text-muted-foreground" role="status">{results.length} {results.length === 1 ? 'ort hittades' : 'orter hittades'}. Välj den som stämmer.</p><ul aria-label="Orter som matchar sökningen" className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
         {results.map(location => <li key={`${location.lat}:${location.lon}:${location.name}`}><button type="button" className="min-h-11 w-full break-words px-3 py-3 text-left text-sm hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2" onClick={() => choose(location)}>{gardenLocationLabel(location)}</button></li>)}
       </ul></>}
+      <p className="text-xs text-muted-foreground">Ortsdata: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline">Open-Meteo</a> och <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer" className="underline">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>.</p>
     </fieldset>
   );
 }

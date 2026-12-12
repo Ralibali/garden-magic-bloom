@@ -34,6 +34,8 @@ MET-cachen är begränsad till respektive serverinstans. Vid större trafik beh�
 
 Nederbördshistorik, ortsökning och äldre fristående push-/briefingflöden har fortfarande sin tidigare Open-Meteo-koppling. De är inte migrerade i denna ändring. Open-Meteos fria drift-API är avsett för icke-kommersiell användning; dessa äldre flöden behöver separat leverantörs- eller licenshantering.
 
+**Uppföljning 12 december 2026:** ett separat, ännu inte publicerat granskningspaket flyttar de äldre prognosflödena till MET och förbereder kommersiell serveråtkomst för historik och ortsökning. Se [leverantörsjämförelse, rättningar och publiceringsvillkor](./vader-leverantorer-2026-12-12.md). Stycket ovan beskriver avgränsningen i PR #84.
+
 ## Primärkällor
 
 - [MET Norway: kommersiell användning, identifiering och API-frågor](https://api.met.no/doc/FAQ)

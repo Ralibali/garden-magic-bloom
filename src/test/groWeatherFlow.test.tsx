@@ -7,7 +7,7 @@ import { webcrypto } from 'node:crypto';
 
 const mocks = vi.hoisted(() => ({
   account: 'grower-a', premium: false, fetch: vi.fn(), session: vi.fn(), consent: vi.fn(), toast: vi.fn(), activity: vi.fn(),
-  forecast: vi.fn(), pulseWeather: vi.fn(),
+  forecast: vi.fn(), pulseWeather: vi.fn(), rain: vi.fn(), pulseRain: vi.fn(),
 }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.account ? { id: mocks.account, subscription_status: mocks.premium ? 'premium' : 'free' } : null }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getSession: mocks.session } } }));
@@ -20,12 +20,12 @@ vi.mock('@/components/AiReportButton', () => ({ default: () => null }));
 vi.mock('@/components/GroProductSuggestion', () => ({ default: () => null }));
 vi.mock('@/lib/api', () => ({ api: {
   getProfile: async () => ({ user_id: mocks.account, climate_zone: 3, onboarding_completed: true, location_lat: 58.51, location_lon: 15.5, preferences: { garden_categories: ['krukvaxter'] } }),
-  getReminderSettingsForAccount: async () => ({ settings: { reminders: [] } }), getRainHistory: async () => null,
+  getReminderSettingsForAccount: async () => ({ settings: { reminders: [] } }), getRainHistory: mocks.rain,
 } }));
 vi.mock('@/lib/cultivationApi', () => ({ getCultivationData: async () => ({ beds: [], sowings: [], plants: [], harvests: [], photos: [], care: [], waterings: [], reminders: [], pests: [] }) }));
 vi.mock('@/lib/diaryApi', () => ({ getDiary: async () => [] }));
 vi.mock('@/lib/gardenWeather', () => ({ getGardenForecast: mocks.forecast, weatherDescription: () => 'Växlande väder' }));
-vi.mock('@/components/GardenPulse', () => ({ default: ({ weather }: { weather: unknown }) => { mocks.pulseWeather(weather); return null; } }));
+vi.mock('@/components/GardenPulse', () => ({ default: ({ weather, rainData }: { weather: unknown; rainData: unknown }) => { mocks.pulseWeather(weather); mocks.pulseRain(rainData); return null; } }));
 vi.mock('@/components/dashboard/DashboardCultivations', () => ({ default: () => null }));
 vi.mock('@/components/dashboard/DashboardDiary', () => ({ default: () => null }));
 vi.mock('@/components/dashboard/DashboardGuide', () => ({ default: () => null }));
@@ -34,7 +34,7 @@ vi.mock('@/components/OnboardingFlow', () => ({ default: () => null }));
 import Dashboard from '@/pages/Dashboard';
 import GardeningCoach from '@/pages/GardeningCoach';
 import { GRO_WEATHER_PROMPT, type GroWeather } from '@/lib/groWeather';
-import { localDateKey } from '@/lib/gardenToday';
+import { addDaysToDateKey, localDateKey } from '@/lib/gardenToday';
 
 const weather: GroWeather = {
   status: 'available', source: 'MET Norway', locationName: 'Ljungsbro', locationSource: 'saved', fetchedAt: '2026-12-10T12:05:00Z',
@@ -68,6 +68,7 @@ beforeEach(() => {
   mocks.consent.mockImplementation(() => undefined);
   mocks.fetch.mockImplementation(async () => reply('Svar för odlingen', weather));
   mocks.forecast.mockResolvedValue({ source: 'MET Norway', location_source: 'saved', location_label: 'Ljungsbro', current: { temperature_2m: 0, weather_code: null }, daily: { time: [], temperature_2m_min: [] } });
+  mocks.rain.mockResolvedValue(null);
   vi.stubGlobal('fetch', mocks.fetch); vi.stubGlobal('crypto', webcrypto);
   Object.defineProperty(HTMLElement.prototype, 'scrollTo', { configurable: true, value: vi.fn() });
 });
@@ -172,6 +173,40 @@ describe('weather to Gro', () => {
     expect(screen.getByText('Ett avbrutet råd')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Väderunderlag' })).toBeVisible();
     expect(localStorage.getItem('gro-daily-usage:grower-a')).toBeNull();
+  });
+});
+
+describe('Dashboard rain account and outage isolation', () => {
+  function rain(rainMm: number) {
+    const today = localDateKey();
+    const days = Array.from({ length: 7 }, (_, index) => ({ date: addDaysToDateKey(today, index - 7), rain_mm: rainMm }));
+    return { source: 'Open-Meteo', data_kind: 'model', location_source: 'saved', from: days[0].date, to: days[6].date,
+      fetched_at: new Date().toISOString(), dryDays: rainMm < 1 ? 7 : 0, totalPrecipitation: rainMm * 7, lastThreeDays: rainMm * 3, days };
+  }
+
+  it('does not reuse another account’s history when both accounts chose the same coordinates', async () => {
+    const old = rain(0);
+    const next = rain(4);
+    mocks.rain.mockResolvedValueOnce(old).mockResolvedValueOnce(next);
+    const { switchAccount } = show('/app', null);
+    await waitFor(() => expect(mocks.pulseRain).toHaveBeenLastCalledWith(old));
+    switchAccount('grower-b');
+    await waitFor(() => expect(mocks.pulseRain).toHaveBeenLastCalledWith(next));
+    expect(mocks.rain).toHaveBeenNthCalledWith(1, 3, { lat: 58.51, lon: 15.5 }, 'grower-a', expect.any(AbortSignal));
+    expect(mocks.rain).toHaveBeenNthCalledWith(2, 3, { lat: 58.51, lon: 15.5 }, 'grower-b', expect.any(AbortSignal));
+  });
+
+  it('removes previously available rain advice when its refresh fails', async () => {
+    const available = rain(0);
+    mocks.rain.mockResolvedValue(available);
+    const { client } = show('/app', null);
+    await waitFor(() => expect(mocks.pulseRain).toHaveBeenLastCalledWith(available));
+    mocks.rain.mockRejectedValue(new Error('weather provider unavailable'));
+    await act(async () => { await client.invalidateQueries({ queryKey: ['rain-history', 'grower-a'] }); });
+    await waitFor(() => expect(mocks.pulseRain).toHaveBeenLastCalledWith(undefined));
+    const area = screen.getByRole('region', { name: 'Väder vid odlingen' });
+    expect(within(area).getByText('0°')).toBeVisible();
+    expect(within(area).getByRole('link', { name: 'Analysera vädret med Gro' })).toBeVisible();
   });
 });
 

@@ -2,6 +2,8 @@
 import { enqueueNativePush } from '../_shared/nativePushServer.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { fetchGardenNotificationForecast, resolveForecastLocation } from '../_shared/gardenForecast.ts';
+import { notificationFrostText, notificationRainHint } from '../_shared/gardenNotificationForecast.ts';
 
 // Manuell "Dagens 3"-briefing för den inloggade användaren.
 // Autentisering: JWT från Authorization-headern. Kringgår cron-dedup så att
@@ -13,25 +15,11 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const FROST_THRESHOLD_C = 2.0;
-const RAIN_HINT_MM = 8;
 const MAX_TASKS = 3;
 
 type Task = { text: string; weight: number };
 
-function coordsForZone(zone: number | null): { lat: number; lon: number } {
-  switch (zone) {
-    case 1: return { lat: 55.60, lon: 13.00 };
-    case 2: return { lat: 57.71, lon: 11.97 };
-    case 3: return { lat: 59.33, lon: 18.07 };
-    case 4: return { lat: 60.67, lon: 15.63 };
-    case 5: return { lat: 62.39, lon: 17.31 };
-    case 6: return { lat: 63.83, lon: 20.26 };
-    case 7: return { lat: 65.58, lon: 17.54 };
-    case 8: return { lat: 67.86, lon: 20.22 };
-    default: return { lat: 59.33, lon: 18.07 };
-  }
-}
+
 
 function stockholmDateKey(date = new Date()): string {
   return new Intl.DateTimeFormat("sv-SE", {
@@ -75,11 +63,16 @@ Deno.serve(async (req) => {
 
   const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-  const { data: profile } = await admin
+  const { data: profile, error: profileError } = await admin
     .from("profiles")
-    .select("climate_zone, location_lat, location_lon, daily_briefing_enabled")
+    .select("climate_zone, location_lat, location_lon, location_name, daily_briefing_enabled")
     .eq("user_id", userId)
     .maybeSingle();
+  if (profileError || !profile) {
+    return new Response(JSON.stringify({ error: "Profilen kunde inte hämtas." }), {
+      status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   const { data: subs } = await admin.from("push_subscriptions")
     .select("endpoint, p256dh, auth").eq("user_id", userId);
@@ -89,39 +82,11 @@ Deno.serve(async (req) => {
   const hasNative = !!nativeDevices?.length;
   const hasSub = (webEnabled && (subs || []).length > 0) || hasNative;
 
-  let lat: number, lon: number;
-  if (profile?.location_lat != null && profile?.location_lon != null) {
-    lat = profile.location_lat; lon = profile.location_lon;
-  } else {
-    const c = coordsForZone(profile?.climate_zone ?? null);
-    lat = c.lat; lon = c.lon;
-  }
-
   const now = new Date();
   const today = stockholmDateKey(now);
 
-  let frostMin: number | null = null;
-  let rainToday = 0;
-  try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m&daily=precipitation_sum&forecast_days=2&timezone=Europe/Stockholm`;
-    const resp = await fetch(url);
-    if (resp.ok) {
-      const data = await resp.json();
-      const times: string[] = data.hourly?.time || [];
-      const temps: number[] = data.hourly?.temperature_2m || [];
-      let min = Infinity;
-      for (let i = 0; i < times.length; i++) {
-        const h = parseInt(times[i].slice(11, 13), 10);
-        if (h >= 18 || h <= 9) {
-          if (temps[i] != null && temps[i] < min) min = temps[i];
-        }
-      }
-      if (isFinite(min)) frostMin = min;
-      rainToday = data.daily?.precipitation_sum?.[0] ?? 0;
-    }
-  } catch (e) {
-    console.error("weather error", e);
-  }
+  const weather = await fetchGardenNotificationForecast(profile, { signal: req.signal });
+  const place = resolveForecastLocation(profile);
 
   const [plantsRes, remindersRes] = await Promise.all([
     admin.from("my_plants")
@@ -136,9 +101,8 @@ Deno.serve(async (req) => {
 
   const tasks: Task[] = [];
 
-  if (frostMin != null && frostMin <= FROST_THRESHOLD_C) {
-    tasks.push({ text: `❄️ Ner mot ${frostMin.toFixed(0)}° inatt — täck känsliga plantor och ta in krukor`, weight: 0 });
-  }
+  const frostText = notificationFrostText(weather, place);
+  if (frostText) tasks.push({ text: `❄️ ${frostText}`, weight: 0 });
 
   const wateringDue = plants
     .map((p: any) => {
@@ -154,7 +118,7 @@ Deno.serve(async (req) => {
   if (wateringDue.length > 0) {
     wateringDue.sort((a, b) => b.overdue - a.overdue);
     const first = wateringDue[0];
-    const rainHint = rainToday >= RAIN_HINT_MM ? " (regn väntas — känn på jorden för det som står ute)" : "";
+    const rainHint = notificationRainHint(weather, place);
     const text = wateringDue.length === 1
       ? `💧 ${first.name} behöver vatten${rainHint}`
       : `💧 ${first.name} och ${wateringDue.length - 1} till behöver vatten${rainHint}`;

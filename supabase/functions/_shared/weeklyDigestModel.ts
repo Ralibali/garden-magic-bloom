@@ -54,6 +54,14 @@ export interface DigestCropLink {
   closing: boolean
 }
 
+export interface DigestForecastContext {
+  source: 'MET Norway'
+  from: string
+  to: string
+  locationName: string
+  locationSource: 'saved' | 'zone' | 'regional'
+}
+
 export interface DigestModelInput {
   profile: DigestProfile
   sowings: DigestSowing[]
@@ -63,6 +71,7 @@ export interface DigestModelInput {
   reminderItems?: DigestReminderItem[]
   photoCountLastWeek?: number
   forecastMinTemp?: number | null
+  forecastContext?: DigestForecastContext
   currentDate?: Date
   currentWeek?: number
   /** Dagens datum i Sverige (YYYY-MM-DD). Räknas från currentDate om det saknas. */
@@ -90,6 +99,7 @@ export interface DigestModel {
   photoCountLastWeek: number
   frostWarning: boolean
   forecastMinTemp: number | null
+  forecastContext?: DigestForecastContext
 }
 
 const subjects = [
@@ -233,7 +243,7 @@ export function buildDigestModel(input: DigestModelInput): DigestModel {
     .slice(0, 7)
   const highlights = calendarHighlights(input.sowings, zone, today)
   const photoCountLastWeek = input.photoCountLastWeek ?? 0
-  const forecastMinTemp = input.forecastMinTemp ?? null
+  const forecastMinTemp = typeof input.forecastMinTemp === 'number' && Number.isFinite(input.forecastMinTemp) && input.forecastMinTemp >= -90 && input.forecastMinTemp <= 65 ? input.forecastMinTemp : null
   const frostWarning = typeof forecastMinTemp === 'number' && forecastMinTemp < 3
 
   const hasContent = Boolean(
@@ -266,5 +276,6 @@ export function buildDigestModel(input: DigestModelInput): DigestModel {
     photoCountLastWeek,
     frostWarning,
     forecastMinTemp,
+    forecastContext: input.forecastContext,
   }
 }

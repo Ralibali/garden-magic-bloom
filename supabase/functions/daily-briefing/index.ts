@@ -2,6 +2,8 @@
 import { enqueueNativePush, nativeRecipientIds, allPushRows } from '../_shared/nativePushServer.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { fetchGardenNotificationForecast, resolveForecastLocation } from '../_shared/gardenForecast.ts';
+import { groupForecastProfiles, notificationFrostText, notificationRainHint } from '../_shared/gardenNotificationForecast.ts';
 
 // Dagens 3 — proaktiv morgonbriefing.
 // Körs via cron (se docs/daily-briefing-cron.sql). Väljer upp till tre
@@ -15,25 +17,11 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
 };
 
-const FROST_THRESHOLD_C = 2.0;
-const RAIN_HINT_MM = 8;
 const MAX_TASKS = 3;
 
 type Task = { text: string; weight: number };
 
-function coordsForZone(zone: number | null): { lat: number; lon: number; name: string } {
-  switch (zone) {
-    case 1: return { lat: 55.60, lon: 13.00, name: "Malmö" };
-    case 2: return { lat: 57.71, lon: 11.97, name: "Göteborg" };
-    case 3: return { lat: 59.33, lon: 18.07, name: "Stockholm" };
-    case 4: return { lat: 60.67, lon: 15.63, name: "Falun" };
-    case 5: return { lat: 62.39, lon: 17.31, name: "Sundsvall" };
-    case 6: return { lat: 63.83, lon: 20.26, name: "Umeå" };
-    case 7: return { lat: 65.58, lon: 17.54, name: "Vilhelmina" };
-    case 8: return { lat: 67.86, lon: 20.22, name: "Kiruna" };
-    default: return { lat: 59.33, lon: 18.07, name: "Stockholm" };
-  }
-}
+
 
 function stockholmDateKey(date = new Date()): string {
   return new Intl.DateTimeFormat("sv-SE", {
@@ -68,7 +56,7 @@ Deno.serve(async (req) => {
 
   let nativeErrors = 0;
   const [profiles, subs, nativeUsers] = await Promise.all([
-    allPushRows(admin, 'profiles', 'user_id, climate_zone, location_lat, location_lon, daily_briefing_enabled', 'daily_briefing_enabled'),
+    allPushRows(admin, 'profiles', 'user_id, climate_zone, location_lat, location_lon, location_name, daily_briefing_enabled', 'daily_briefing_enabled'),
     webEnabled ? allPushRows(admin, 'push_subscriptions', 'user_id, endpoint, p256dh, auth') : Promise.resolve([]),
     nativeRecipientIds(admin).catch(() => { nativeErrors++; console.error('Native recipient lookup failed'); return new Set<string>(); }),
   ]);
@@ -78,21 +66,10 @@ Deno.serve(async (req) => {
     subsByUser.get(s.user_id)!.push(s);
   }
 
-  // Gruppera användare per avrundade koordinater så vädret hämtas en gång per ort.
-  const groups = new Map<string, { lat: number; lon: number; users: any[] }>();
-  for (const p of profiles || []) {
-    if (!subsByUser.has(p.user_id) && !nativeUsers.has(p.user_id)) continue;
-    let lat: number, lon: number;
-    if (p.location_lat != null && p.location_lon != null) {
-      lat = p.location_lat; lon = p.location_lon;
-    } else {
-      const c = coordsForZone(p.climate_zone);
-      lat = c.lat; lon = c.lon;
-    }
-    const key = `${lat.toFixed(1)},${lon.toFixed(1)}`;
-    if (!groups.has(key)) groups.set(key, { lat, lon, users: [] });
-    groups.get(key)!.users.push(p);
-  }
+  const groups = groupForecastProfiles(
+    (profiles || []).filter(p => subsByUser.has(p.user_id) || nativeUsers.has(p.user_id)),
+    resolveForecastLocation,
+  );
 
   const now = new Date();
   const today = stockholmDateKey(now);
@@ -102,29 +79,7 @@ Deno.serve(async (req) => {
   let skippedNoTasks = 0;
 
   for (const grp of groups.values()) {
-    // Väder: nattens minimum (frostrisk) + dagens nederbörd (regnhänsyn vid vattning).
-    let frostMin: number | null = null;
-    let rainToday = 0;
-    try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${grp.lat}&longitude=${grp.lon}&hourly=temperature_2m&daily=precipitation_sum&forecast_days=2&timezone=Europe/Stockholm`;
-      const resp = await fetch(url);
-      if (resp.ok) {
-        const data = await resp.json();
-        const times: string[] = data.hourly?.time || [];
-        const temps: number[] = data.hourly?.temperature_2m || [];
-        let min = Infinity;
-        for (let i = 0; i < times.length; i++) {
-          const h = parseInt(times[i].slice(11, 13), 10);
-          if (h >= 18 || h <= 9) {
-            if (temps[i] != null && temps[i] < min) min = temps[i];
-          }
-        }
-        if (isFinite(min)) frostMin = min;
-        rainToday = data.daily?.precipitation_sum?.[0] ?? 0;
-      }
-    } catch (e) {
-      console.error("weather error", e);
-    }
+    const weather = await fetchGardenNotificationForecast(grp.users[0], { signal: req.signal });
 
     for (const u of grp.users) {
       checked++;
@@ -151,13 +106,10 @@ Deno.serve(async (req) => {
 
         const tasks: Task[] = [];
 
-        // 1. Frost inatt — alltid högst prioritet.
-        if (frostMin != null && frostMin <= FROST_THRESHOLD_C) {
-          tasks.push({
-            text: `❄️ Ner mot ${frostMin.toFixed(0)}° inatt — täck känsliga plantor och ta in krukor`,
-            weight: 0,
-          });
-        }
+        // A complete future night window, labelled with this user's own location and source.
+        const place = resolveForecastLocation(u);
+        const frostText = notificationFrostText(weather, place);
+        if (frostText) tasks.push({ text: `❄️ ${frostText}`, weight: 0 });
 
         // 2. Vattning: due när intervallet passerats, urgent efter +2 dagar.
         const wateringDue = plants
@@ -174,7 +126,7 @@ Deno.serve(async (req) => {
         if (wateringDue.length > 0) {
           wateringDue.sort((a, b) => b.overdue - a.overdue);
           const first = wateringDue[0];
-          const rainHint = rainToday >= RAIN_HINT_MM ? " (regn väntas — känn på jorden för det som står ute)" : "";
+          const rainHint = notificationRainHint(weather, place);
           const text = wateringDue.length === 1
             ? `💧 ${first.name} behöver vatten${rainHint}`
             : `💧 ${first.name} och ${wateringDue.length - 1} till behöver vatten${rainHint}`;

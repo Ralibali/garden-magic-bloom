@@ -46,3 +46,7 @@ verify_jwt = false
 verify_jwt = false
 [functions.send-native-notifications]
 verify_jwt = false
+
+# The function verifies the user JWT with auth.getUser and reads the own profile under RLS.
+[functions.weather-support]
+verify_jwt = false

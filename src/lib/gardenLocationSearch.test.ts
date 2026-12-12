@@ -1,32 +1,36 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { gardenLocationLabel, onboardingLocationPatch, searchGardenLocations } from './gardenLocationSearch';
 
-afterEach(() => vi.unstubAllGlobals());
+const calls = vi.hoisted(() => ({ invoke: vi.fn(), getSession: vi.fn() }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getSession: calls.getSession }, functions: { invoke: calls.invoke } } }));
+const places = (locations: unknown) => ({ data: { source: 'Open-Meteo', locations }, error: null });
+beforeEach(() => {
+  vi.clearAllMocks();
+  calls.getSession.mockResolvedValue({ data: { session: { user: { id: 'account-a' }, access_token: 'test-token' } }, error: null });
+  calls.invoke.mockResolvedValue(places([]));
+});
 
-describe('optional onboarding place search', () => {
-  it('only searches on a useful query and forwards cancellation to the existing provider', async () => {
-    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
-    vi.stubGlobal('fetch', fetcher);
+describe('shared authenticated place search', () => {
+  it('only searches useful queries and forwards cancellation and the starting account JWT to the gateway', async () => {
     await expect(searchGardenLocations(' ')).resolves.toEqual([]);
     await expect(searchGardenLocations('A')).resolves.toEqual([]);
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(calls.invoke).not.toHaveBeenCalled();
     const controller = new AbortController();
-    await searchGardenLocations('  Linköping  ', controller.signal);
-    const [url, options] = fetcher.mock.calls[0];
-    expect(new URL(url).origin).toBe('https://geocoding-api.open-meteo.com');
-    expect(Object.fromEntries(new URL(url).searchParams)).toEqual({ name: 'Linköping', count: '5', language: 'sv' });
-    expect(options.signal).toBe(controller.signal);
+    await searchGardenLocations('  Linköping  ', controller.signal, 'account-a');
+    expect(calls.invoke).toHaveBeenCalledWith('weather-support', {
+      body: { intent: 'search_locations', query: 'Linköping' }, headers: { Authorization: 'Bearer test-token' }, signal: controller.signal, timeout: 15_000,
+    });
   });
 
   it('disambiguates place names and rejects invalid or duplicate coordinates', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ results: [
-      { name: 'Linköping', latitude: 58.41, longitude: 15.62, admin1: 'Östergötland', country: 'Sverige' },
-      { name: 'Linköping', latitude: 58.41, longitude: 15.62 },
-      { name: 'Invalid latitude', latitude: 91, longitude: 15 },
-      { name: 'Invalid longitude', latitude: 58, longitude: -181 },
-      { name: 'Not numbers', latitude: '58.4', longitude: '15.6' },
-      { name: ' ', latitude: 58, longitude: 15 },
-    ] }) }));
+    calls.invoke.mockResolvedValue(places([
+      { name: 'Linköping', lat: 58.41, lon: 15.62, region: 'Östergötland', country: 'Sverige' },
+      { name: 'Linköping', lat: 58.41, lon: 15.62 },
+      { name: 'Invalid latitude', lat: 91, lon: 15 },
+      { name: 'Invalid longitude', lat: 58, lon: -181 },
+      { name: 'Not numbers', lat: '58.4', lon: '15.6' },
+      { name: ' ', lat: 58, lon: 15 },
+    ]));
     const results = await searchGardenLocations('Linköping');
     expect(results).toHaveLength(1);
     expect(gardenLocationLabel(results[0])).toBe('Linköping, Östergötland, Sverige');
@@ -35,10 +39,23 @@ describe('optional onboarding place search', () => {
     expect(onboardingLocationPatch(null)).toEqual({});
   });
 
-  it('treats a failed response as an error rather than an empty result', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+  it('does not turn a provider failure, missing list or malformed results into no matching places', async () => {
+    calls.invoke.mockResolvedValueOnce({ data: null, error: new Error('private upstream URL') });
     await expect(searchGardenLocations('Linköping')).rejects.toThrow('inte tillgänglig');
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ results: 'bad response' }) }));
+    for (const response of [{}, { source: 'Open-Meteo' }, { source: 'Open-Meteo', locations: 'bad response' }, { source: 'unexpected', locations: [] }]) {
+      calls.invoke.mockResolvedValueOnce({ data: response, error: null });
+      await expect(searchGardenLocations('Linköping')).rejects.toThrow('kunde inte läsas');
+    }
+    calls.invoke.mockResolvedValueOnce(places([{ name: 'Bad', lat: null, lon: 15 }]));
     await expect(searchGardenLocations('Linköping')).rejects.toThrow('kunde inte läsas');
+    calls.invoke.mockResolvedValueOnce(places([]));
+    await expect(searchGardenLocations('No match')).resolves.toEqual([]);
+  });
+
+  it('accepts legitimate zero coordinates and limits displayed matches', async () => {
+    calls.invoke.mockResolvedValue(places(Array.from({ length: 8 }, (_, index) => ({ name: `Ort ${index}`, lat: index, lon: 0 }))));
+    const matches = await searchGardenLocations('Orter');
+    expect(matches).toHaveLength(5);
+    expect(matches[0]).toMatchObject({ lat: 0, lon: 0 });
   });
 });

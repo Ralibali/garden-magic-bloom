@@ -15,6 +15,7 @@ import { getDiary } from '@/lib/diaryApi';
 import { localDateKey, type GardenReminder, type GardenActionState } from '@/lib/gardenToday';
 import { getGardenForecast, weatherDescription } from '@/lib/gardenWeather';
 import { getFrostWarning } from '@/lib/frostWarning';
+import { parseRainHistory } from '@/lib/rainHistory';
 import type { GardenCategory } from '@/lib/gardenModules';
 import PublicPlanHandoff from '@/components/PublicPlanHandoff';
 import OnboardingFlow from '@/components/OnboardingFlow';
@@ -86,9 +87,10 @@ export default function Dashboard() {
     refetchInterval: 600_000, refetchOnWindowFocus: true,
   });
   const rain = useQuery({
-    queryKey: ['rain-history', climateZone, lat, lon],
-    queryFn: () => api.getRainHistory(climateZone, { lat, lon }),
-    enabled: profile.isSuccess, staleTime: 600_000, retry: 1,
+    queryKey: ['rain-history', user?.id, climateZone, lat, lon, localDateKey()],
+    queryFn: ({ signal }) => api.getRainHistory(climateZone, { lat, lon }, user?.id, signal),
+    enabled: !!user?.id && profile.isSuccess, staleTime: 600_000, retry: 1,
+    refetchInterval: 600_000, refetchOnWindowFocus: true,
   });
   const items = useMemo(() => garden.data ? buildCultivations(garden.data) : [], [garden.data]);
   const active = items.filter(item => item.status !== 'done');
@@ -128,6 +130,7 @@ export default function Dashboard() {
     : (plantOnly ? 'En liten stund med dina växter.' : 'En liten stund i det gröna.');
   const harvested = garden.data?.harvests.filter(h => h.harvest_date.startsWith(String(year))).reduce((sum, h) => sum + h.weight_grams, 0) ?? 0;
   const currentForecast = weather.isError ? undefined : weather.data;
+  const currentRain = rain.isError ? undefined : parseRainHistory(rain.data) ?? undefined;
   const frost = plantOnly ? null : getFrostWarning(currentForecast);
   const temperature = currentForecast?.current?.temperature_2m;
   const weatherCode = currentForecast?.current?.weather_code;
@@ -215,7 +218,7 @@ export default function Dashboard() {
         <div className="garden-dashboard-main min-w-0 space-y-7">
           <div className="garden-dashboard-card garden-today-panel">
             <div className="garden-section-heading"><h2 id="dashboard-tasks-heading" tabIndex={-1}>Dagens uppgifter</h2><Link to="/app/reminders">Alla påminnelser <ArrowRight aria-hidden="true" /></Link></div>
-          <GardenPulse accountId={user?.id} weather={currentForecast} rainData={rain.data} climateZone={climateZone} remindersData={reminders.data} sowings={garden.data?.sowings} beds={garden.data?.beds} overduePlants={overduePlants} isLoading={garden.isLoading || reminders.isLoading} isError={garden.isError || reminders.isError} compact />
+          <GardenPulse accountId={user?.id} weather={currentForecast} rainData={currentRain} climateZone={climateZone} remindersData={reminders.data} sowings={garden.data?.sowings} beds={garden.data?.beds} overduePlants={overduePlants} isLoading={garden.isLoading || reminders.isLoading} isError={garden.isError || reminders.isError} compact />
           </div>
           <DashboardCultivations key={`cultivations-${user?.id}`} accountId={user?.id} items={items} photos={garden.data?.photos ?? []}
             today={today} plantOnly={plantOnly} loading={garden.isLoading} error={garden.isError} retry={() => void garden.refetch()} />
@@ -241,7 +244,7 @@ export default function Dashboard() {
                 <Link key={prompt} to="/app/gro" state={{ prompt, source: 'dashboard' }} className="garden-gro-prompt">{prompt}<ArrowRight aria-hidden="true" /></Link>)}
             </div>
           </section>
-          {!plantOnly && <WateringAdvice rain={rain.data} temperature={temperature} />}
+          {!plantOnly && <WateringAdvice rain={currentRain} temperature={temperature} />}
           <section className="garden-dashboard-card" aria-labelledby="dashboard-season-heading">
             <div className="garden-section-heading"><h2 id="dashboard-season-heading">Din säsong {year}</h2></div>
             {diary.isSuccess && <SeasonMilestones events={seasonEvents} plantOnly={plantOnly} />}

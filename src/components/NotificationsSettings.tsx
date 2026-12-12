@@ -13,13 +13,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import WeeklyEmailSettings from './WeeklyEmailSettings';
-
-type Geo = { lat: number; lon: number; name: string; country?: string };
+import { gardenLocationLabel, searchGardenLocations, type GardenLocation } from '@/lib/gardenLocationSearch';
 
 export default function NotificationsSettings() {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const { data: profile } = useQuery({ queryKey: ['profile'], queryFn: api.getProfile });
+  const { data: profile } = useQuery({ queryKey: ['profile', user?.id], queryFn: () => api.getProfileForAccount(user!.id), enabled: !!user?.id });
   const { supported, permission, isSubscribed, subscribe, unsubscribe, loading } = usePushNotifications();
 
   const [frostEnabled, setFrostEnabled] = useState<boolean>(true);
@@ -27,8 +26,16 @@ export default function NotificationsSettings() {
   const [weeklyEmailEnabled, setWeeklyEmailEnabled] = useState<boolean>(true);
   const [locationName, setLocationName] = useState('');
   const [search, setSearch] = useState('');
-  const [results, setResults] = useState<Geo[]>([]);
+  const [results, setResults] = useState<GardenLocation[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchStatus, setSearchStatus] = useState<'idle' | 'empty' | 'error'>('idle');
+  const [savingLocation, setSavingLocation] = useState(false);
+  const searchRequest = useRef<AbortController | null>(null);
+  const searchSequence = useRef(0);
+  const locationSave = useRef<symbol | null>(null);
+  const currentAccount = useRef(user?.id);
+  currentAccount.current = user?.id;
+  const mounted = useRef(false);
   const [runningBriefing, setRunningBriefing] = useState(false);
   const preferenceLock = useRef(false);
   const [savingPreference, setSavingPreference] = useState(false);
@@ -42,6 +49,29 @@ export default function NotificationsSettings() {
     pushFailed: number;
     nativeQueued?: number;
   }>(null);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    searchSequence.current += 1;
+    searchRequest.current?.abort();
+    searchRequest.current = null;
+    locationSave.current = null;
+    setResults([]);
+    setSearch('');
+    setSearching(false);
+    setSearchStatus('idle');
+    setSavingLocation(false);
+    setLocationName('');
+    return () => {
+      searchSequence.current += 1;
+      searchRequest.current?.abort();
+      searchRequest.current = null;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (profile) {
@@ -111,28 +141,72 @@ export default function NotificationsSettings() {
     }
   };
 
-  const runSearch = async () => {
-    if (!search.trim()) return;
-    setSearching(true);
-    try {
-      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(search)}&count=5&language=sv`);
-      const j = await r.json();
-      setResults((j.results || []).map((x: any) => ({ lat: x.latitude, lon: x.longitude, name: x.name, country: x.country })));
-    } catch (e: any) {
-      toast({ title: 'Sökfel', description: e.message, variant: 'destructive' });
-    } finally { setSearching(false); }
+  const cancelLocationSearch = () => {
+    searchSequence.current += 1;
+    searchRequest.current?.abort();
+    searchRequest.current = null;
+    setResults([]);
+    setSearching(false);
+    setSearchStatus('idle');
   };
 
-  const pickLocation = async (g: Geo) => {
-    if (!user) return;
-    await supabase.from('profiles').update({
-      location_lat: g.lat, location_lon: g.lon, location_name: g.name,
-    } as any).eq('user_id', user.id);
-    setLocationName(g.name);
+  const runSearch = async () => {
+    if (!user || search.trim().length < 2 || searchRequest.current || locationSave.current) return;
+    const accountId = user.id;
+    const sequence = ++searchSequence.current;
+    const controller = new AbortController();
+    searchRequest.current = controller;
     setResults([]);
-    setSearch('');
-    qc.invalidateQueries({ queryKey: ['profile'] });
-    toast({ title: `Ort satt till ${g.name}` });
+    setSearching(true);
+    setSearchStatus('idle');
+    try {
+      const matches = await searchGardenLocations(search, controller.signal, accountId);
+      if (!mounted.current || sequence !== searchSequence.current || controller.signal.aborted || currentAccount.current !== accountId) return;
+      setResults(matches);
+      setSearchStatus(matches.length ? 'idle' : 'empty');
+    } catch {
+      if (!mounted.current || sequence !== searchSequence.current || controller.signal.aborted || currentAccount.current !== accountId) return;
+      setSearchStatus('error');
+    } finally {
+      if (mounted.current && sequence === searchSequence.current && currentAccount.current === accountId) {
+        searchRequest.current = null;
+        setSearching(false);
+      }
+    }
+  };
+
+  const pickLocation = async (g: GardenLocation) => {
+    if (!user || locationSave.current) return;
+    const accountId = user.id;
+    const operation = Symbol('save location');
+    locationSave.current = operation;
+    setSavingLocation(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!mounted.current || locationSave.current !== operation) return;
+      if (session?.user.id !== accountId || currentAccount.current !== accountId) throw new Error('Account changed');
+      const { data, error } = await supabase.from('profiles').update({
+        location_lat: g.lat, location_lon: g.lon, location_name: g.name,
+      }).eq('user_id', accountId).select('user_id').single();
+      if (error || data?.user_id !== accountId) throw new Error('Location save failed');
+      if (!mounted.current || currentAccount.current !== accountId || locationSave.current !== operation) return;
+      setLocationName(g.name);
+      cancelLocationSearch();
+      setSearch('');
+      await qc.invalidateQueries({ queryKey: ['profile', accountId] });
+      await qc.invalidateQueries({ queryKey: ['garden-forecast', accountId] });
+      await qc.invalidateQueries({ queryKey: ['rain-history', accountId] });
+      if (mounted.current && currentAccount.current === accountId) toast({ title: `Ort satt till ${g.name}` });
+    } catch {
+      if (mounted.current && currentAccount.current === accountId && locationSave.current === operation) {
+        toast({ title: 'Orten kunde inte sparas', description: 'Kontrollera anslutningen och försök igen.', variant: 'destructive' });
+      }
+    } finally {
+      if (mounted.current && currentAccount.current === accountId && locationSave.current === operation) {
+        locationSave.current = null;
+        setSavingLocation(false);
+      }
+    }
   };
 
   return (
@@ -198,20 +272,24 @@ export default function NotificationsSettings() {
             <p className="text-sm font-medium flex items-center gap-1.5"><MapPin className="h-4 w-4" /> Din ort {locationName && <span className="text-xs text-muted-foreground">(nu: {locationName})</span>}</p>
             <p className="text-xs text-muted-foreground mb-2">Mer exakt än klimatzonen. Lämna tomt så används zonen.</p>
             <div className="flex gap-2">
-              <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="t.ex. Linköping" onKeyDown={e => { if (e.key === 'Enter') runSearch(); }} />
-              <Button variant="outline" onClick={runSearch} disabled={searching} className="gap-1"><Search className="h-4 w-4" /> Sök</Button>
+              <Input aria-label="Sök ort" type="search" value={search} maxLength={80} disabled={savingLocation} onChange={e => { cancelLocationSearch(); setSearch(e.target.value); }} placeholder="t.ex. Linköping" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void runSearch(); } }} />
+              <Button type="button" variant="outline" onClick={() => void runSearch()} disabled={searching || savingLocation || search.trim().length < 2 || !user} className="gap-1"><Search className="h-4 w-4" /> Sök</Button>
             </div>
+            {searching && <p role="status" className="mt-2 text-xs text-muted-foreground">Söker efter orter…</p>}
+            {searchStatus === 'empty' && <p role="status" className="mt-2 text-xs text-muted-foreground">Ingen ort hittades. Prova ett annat namn.</p>}
+            {searchStatus === 'error' && <p role="alert" className="mt-2 text-sm text-destructive">Ortsökningen är inte tillgänglig just nu. Försök igen senare.</p>}
             {results.length > 0 && (
               <ul className="mt-2 border border-border rounded-lg divide-y">
                 {results.map((g, i) => (
                   <li key={i}>
-                    <button onClick={() => pickLocation(g)} className="w-full text-left px-3 py-2 text-sm hover:bg-muted">
-                      {g.name}{g.country ? `, ${g.country}` : ''} <span className="text-xs text-muted-foreground">({g.lat.toFixed(2)}, {g.lon.toFixed(2)})</span>
+                    <button type="button" disabled={savingLocation} onClick={() => void pickLocation(g)} className="w-full text-left px-3 py-2 text-sm hover:bg-muted disabled:opacity-60">
+                      {gardenLocationLabel(g)}
                     </button>
                   </li>
                 ))}
               </ul>
             )}
+            <p className="mt-2 text-xs text-muted-foreground">Ortsdata: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="underline">Open-Meteo</a> och <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer" className="underline">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>.</p>
           </div>
         </CardContent>
       </Card>

@@ -45,7 +45,12 @@ export function renderDigestHtml(model: DigestModel): string {
   ]
 
   if (model.frostWarning) {
-    parts.push(`<div style="border:1px solid #f59e0b; background:#fffbeb; border-radius:14px; padding:14px; margin:14px 0;"><strong>Frostrisk:</strong> prognosen visar ner mot ${escapeHtml(String(model.forecastMinTemp))} °C kommande veckan. Skydda känsliga plantor eller vänta med utplantering.</div>`)
+    const context = model.forecastContext
+    const dateTime = (value: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value))
+    const period = context ? `mellan ${dateTime(context.from)} och ${dateTime(context.to)}` : 'i det tillgängliga prognosunderlaget'
+    const place = context ? (context.locationSource === 'saved' ? ` vid ${context.locationName}` : ` i en regional prognos för ${context.locationName}`) : ''
+    const source = context ? ' Källa: <a href="https://www.met.no/">MET Norway</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Timprognosen har sammanställts av Odlingsdagboken.' : ''
+    parts.push(`<div style="border:1px solid #f59e0b; background:#fffbeb; border-radius:14px; padding:14px; margin:14px 0;"><strong>Frostrisk:</strong> prognosen visar ner mot ${escapeHtml(String(model.forecastMinTemp))} °C ${escapeHtml(period + place)}. Skydda känsliga plantor eller vänta med utplantering.${source}</div>`)
   }
 
   if (model.calendarHighlights.length) {

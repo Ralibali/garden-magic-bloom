@@ -64,7 +64,7 @@ jobs:
         run: npm ci
 
       - name: Typecheck edge functions
-        run: deno check --node-modules-dir=auto supabase/functions/gardening-coach/index.ts supabase/functions/analyze-plant-photo/index.ts supabase/functions/get-daily-tip/index.ts supabase/functions/weekly-insights/index.ts supabase/functions/analyze-seed-photo/index.ts supabase/functions/delete-account/index.ts supabase/functions/create-checkout/index.ts supabase/functions/native-push/index.ts supabase/functions/send-native-notifications/index.ts supabase/functions/frost-alert/index.ts supabase/functions/daily-briefing/index.ts supabase/functions/run-my-briefing/index.ts supabase/functions/calendar-feed/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/gardening-coach/index.ts supabase/functions/analyze-plant-photo/index.ts supabase/functions/get-daily-tip/index.ts supabase/functions/weekly-insights/index.ts supabase/functions/analyze-seed-photo/index.ts supabase/functions/delete-account/index.ts supabase/functions/create-checkout/index.ts supabase/functions/native-push/index.ts supabase/functions/send-native-notifications/index.ts supabase/functions/frost-alert/index.ts supabase/functions/daily-briefing/index.ts supabase/functions/run-my-briefing/index.ts supabase/functions/weekly-digest/index.ts supabase/functions/weather-support/index.ts supabase/functions/calendar-feed/index.ts
 
   native-push-database:
     name: Native push ownership and delivery leases

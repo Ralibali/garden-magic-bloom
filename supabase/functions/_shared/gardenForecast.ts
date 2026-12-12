@@ -1,3 +1,5 @@
+import { summarizeNotificationWeather } from './gardenNotificationForecast.ts';
+
 export type ForecastLocationSource = "saved" | "zone" | "regional";
 
 export interface GardenForecastDay {
@@ -36,6 +38,7 @@ type CacheEntry = { forecast: ProviderForecast | null; usable: boolean; fetchedA
 const TIMEZONE = "Europe/Stockholm";
 const HOUR_MS = 3_600_000;
 const MIN_CACHE_MS = 30 * 60_000;
+const GLOBAL_CACHE_MS = 3 * HOUR_MS;
 const MAX_CACHE_ENTRIES = 64;
 const MAX_PROVIDER_AGE_MS = 6 * HOUR_MS;
 export const FORECAST_TIMEOUT_MS = 9_000;
@@ -62,7 +65,7 @@ function object(value: unknown): ObjectValue {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as ObjectValue : {};
 }
 
-function resolveLocation(profile: ForecastProfile): Location & { lat: number; lon: number } {
+export function resolveForecastLocation(profile: ForecastProfile): Location & { lat: number; lon: number } {
   const lat = finiteInRange(profile.location_lat, -90, 90);
   const lon = finiteInRange(profile.location_lon, -180, 180);
   if (lat !== null && lon !== null) {
@@ -186,9 +189,13 @@ function waitForRequest<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T
   });
 }
 
-function nextProviderFetch(response: Response | undefined, checkedAt: Date): number {
+function nextProviderFetch(response: Response | undefined, checkedAt: Date, lat: string, lon: string): number {
   const expires = Date.parse(response?.headers.get("Expires") ?? "");
-  return Math.max(checkedAt.getTime() + MIN_CACHE_MS, Number.isFinite(expires) ? expires : 0);
+  // Conservative inner Nordic area used by this Swedish app, not an official MET boundary.
+  // MET permits 30 min in the Nordic region and 3 h elsewhere. Unknown/border areas get 3 h.
+  const innerNordic = Number(lat) >= 55 && Number(lat) <= 69 && Number(lon) >= 11 && Number(lon) <= 24;
+  const minimum = innerNordic ? MIN_CACHE_MS : GLOBAL_CACHE_MS;
+  return Math.max(checkedAt.getTime() + minimum, Number.isFinite(expires) ? expires : 0);
 }
 
 /** Per-isolate bounded meteorological cache. Never caches a profile, account id or location label. */
@@ -217,7 +224,7 @@ export function createGardenForecastService(options: { fetcher?: typeof fetch; n
       const checkedAt = now();
       return {
         forecast: forecast ?? cached?.forecast ?? null, usable: forecast !== null, fetchedAt: checkedAt,
-        nextFetchAt: nextProviderFetch(response, checkedAt),
+        nextFetchAt: nextProviderFetch(response, checkedAt, lat, lon),
         // A validator belongs to the accepted payload, never to a malformed/error response.
         lastModified: forecast === null ? cached?.lastModified ?? null
           : response.status === 304 ? response.headers.get("Last-Modified") ?? cached?.lastModified ?? null
@@ -226,16 +233,16 @@ export function createGardenForecastService(options: { fetcher?: typeof fetch; n
     } catch {
       signal.throwIfAborted();
       const checkedAt = now();
-      return { forecast: cached?.forecast ?? null, usable: false, fetchedAt: checkedAt, nextFetchAt: nextProviderFetch(response, checkedAt), lastModified: cached?.lastModified ?? null };
+      return { forecast: cached?.forecast ?? null, usable: false, fetchedAt: checkedAt, nextFetchAt: nextProviderFetch(response, checkedAt, lat, lon), lastModified: cached?.lastModified ?? null };
     } finally {
       clearTimeout(timer);
       signal.removeEventListener("abort", abort);
     }
   }
 
-  return async (profile: ForecastProfile, request: { signal?: AbortSignal } = {}): Promise<GardenForecast> => {
+  async function read<T>(profile: ForecastProfile, request: { signal?: AbortSignal }, summarize: (data: ProviderForecast | null, location: Location, now: Date, fetchedAt: Date) => T): Promise<T> {
     request.signal?.throwIfAborted();
-    const location = resolveLocation(profile);
+    const location = resolveForecastLocation(profile);
     // MET requires at most four decimals; equivalent positions share a cache and a single request.
     const lat = location.lat.toFixed(4);
     const lon = location.lon.toFixed(4);
@@ -271,11 +278,16 @@ export function createGardenForecastService(options: { fetcher?: typeof fetch; n
       cache.set(key, entry);
     }
     request.signal?.throwIfAborted();
-    return summarizeForecast(entry.usable ? entry.forecast : null, location, now(), entry.fetchedAt);
-  };
+    return summarize(entry.usable ? entry.forecast : null, location, now(), entry.fetchedAt);
+  }
+  const forecast = (profile: ForecastProfile, request: { signal?: AbortSignal } = {}) => read(profile, request, summarizeForecast);
+  return Object.assign(forecast, {
+    notifications: (profile: ForecastProfile, request: { signal?: AbortSignal } = {}) => read(profile, request, summarizeNotificationWeather),
+  });
 }
 
 export const fetchGardenForecast = createGardenForecastService();
+export const fetchGardenNotificationForecast = fetchGardenForecast.notifications;
 
 export function formatGardenForecast(forecast: GardenForecast): string {
   const provenance = `Källa: ${forecast.source}. Hämtat/kontrollerat: ${forecast.fetchedAt}. Plats: ${JSON.stringify(forecast.locationName)}. Platsunderlag: ${forecast.locationSource === "saved" ? "användarens sparade ort" : "grov regional schablon, inte användarens lokala väder"}.`;

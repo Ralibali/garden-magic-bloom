@@ -1,7 +1,8 @@
 import { readAll } from '@/lib/diaryApi';
 import { assertWebPurchase } from '@/lib/native';
 import { supabase } from '@/integrations/supabase/client';
-import { resolveGardenLocation } from '@/lib/gardenWeather';
+import { invokeWeatherSupport } from '@/lib/weatherSupport';
+import { parseRainHistory, type ModelRainHistory } from '@/lib/rainHistory';
 import { track } from '@/lib/plausible';
 
 // Helper to get current user id
@@ -206,44 +207,17 @@ export async function getSummaryStats() {
 
 // ==================== WEATHER ====================
 
-// Map climate zone to representative coordinates
-function getCoordinatesForZone(zone: number | null): { lat: number; lon: number } {
-  switch (zone) {
-    case 1: return { lat: 55.60, lon: 13.00 }; // Malmö
-    case 2: return { lat: 57.71, lon: 11.97 }; // Göteborg
-    case 3: return { lat: 59.33, lon: 18.07 }; // Stockholm
-    case 4: return { lat: 60.67, lon: 15.63 }; // Falun
-    case 5: return { lat: 62.39, lon: 17.31 }; // Sundsvall
-    case 6: return { lat: 63.83, lon: 20.26 }; // Umeå
-    case 7: return { lat: 65.58, lon: 17.54 }; // Vilhelmina
-    case 8: return { lat: 67.86, lon: 20.22 }; // Kiruna
-    default: return { lat: 59.33, lon: 18.07 }; // Default Stockholm
-  }
-}
-
-export async function getWeather(climateZone?: number | null) {
-  const { lat, lon } = getCoordinatesForZone(climateZone ?? null);
-  const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weathercode&timezone=Europe/Stockholm`);
-  if (!res.ok) throw new Error('Weather fetch failed');
-  return res.json();
-}
-
+/** Compatibility arguments are deliberately not sent: the server reads the authenticated profile. */
 export async function getRainHistory(
-  climateZone?: number | null,
-  location?: { lat?: number | null; lon?: number | null } | null,
-): Promise<import('./wateringAdvice').RainHistory> {
-  const resolved = resolveGardenLocation(climateZone, location);
-  const params = new URLSearchParams({ latitude: String(resolved.lat), longitude: String(resolved.lon), daily: 'precipitation_sum', timezone: 'Europe/Stockholm', past_days: '7', forecast_days: '1' });
-  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal: AbortSignal.timeout(12000) });
-  if (!res.ok) throw new Error('Nederbörden kunde inte hämtas');
-  const json = await res.json();
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(new Date());
-  const times: string[] = json.daily?.time ?? [];
-  const precip = times.map((date, i) => ({ date, value: json.daily?.precipitation_sum?.[i] })).filter(p => p.date < today).slice(-7);
-  if (precip.length !== 7 || precip.some(p => typeof p.value !== 'number' || !Number.isFinite(p.value) || p.value < 0)) throw new Error('Nederbördsunderlaget är ofullständigt');
-  let dryDays = 0;
-  for (let i = precip.length - 1; i >= 0 && precip[i].value < 1; i--) dryDays++;
-  return { dryDays, totalPrecipitation: precip.reduce((sum,p) => sum+p.value,0), lastThreeDays: precip.slice(-3).reduce((sum,p) => sum+p.value,0), location_source: resolved.location_source };
+  _climateZone?: number | null,
+  _location?: { lat?: number | null; lon?: number | null } | null,
+  expectedAccountId?: string,
+  signal?: AbortSignal,
+): Promise<ModelRainHistory> {
+  const data = await invokeWeatherSupport({ intent: 'rain_history' }, { expectedAccountId, signal });
+  const rain = parseRainHistory((data as { rain?: unknown }).rain);
+  if (!rain) throw new Error('Nederbördsunderlaget är ofullständigt eller inaktuellt.');
+  return rain;
 }
 
 // ==================== AI ====================
@@ -361,7 +335,6 @@ export const api = {
   getSeasonSummaries,
   upsertSeasonSummary,
   getSummaryStats,
-  getWeather,
   getRainHistory,
   getDailyTip,
   getPremiumStatus,

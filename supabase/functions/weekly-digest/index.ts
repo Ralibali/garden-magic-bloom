@@ -9,6 +9,7 @@ import {
 } from '../_shared/email.ts'
 import { buildDigestModel, getIsoWeek, stockholmDateKey, type DigestReminder, type DigestReminderItem } from '../_shared/weeklyDigestModel.ts'
 import { renderDigestHtml } from '../_shared/weeklyDigestHtml.ts'
+import { fetchGardenForecast } from '../_shared/gardenForecast.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -23,6 +24,7 @@ interface ProfileRow {
   climate_zone: number | null
   location_lat: number | null
   location_lon: number | null
+  location_name: string | null
   weekly_email_enabled: boolean | null
 }
 
@@ -50,40 +52,6 @@ function json(body: unknown, status = 200) {
   })
 }
 
-
-function zoneCoordinates(zone: number | null): { lat: number; lon: number } {
-  switch (zone) {
-    case 1: return { lat: 55.60, lon: 13.00 }
-    case 2: return { lat: 57.71, lon: 11.97 }
-    case 3: return { lat: 59.33, lon: 18.07 }
-    case 4: return { lat: 60.67, lon: 15.63 }
-    case 5: return { lat: 62.39, lon: 17.31 }
-    case 6: return { lat: 63.83, lon: 20.26 }
-    case 7: return { lat: 65.58, lon: 17.54 }
-    case 8: return { lat: 67.86, lon: 20.22 }
-    default: return { lat: 59.33, lon: 18.07 }
-  }
-}
-
-async function forecastMinTemp(profile: ProfileRow): Promise<number | null> {
-  const coords = profile.location_lat && profile.location_lon
-    ? { lat: profile.location_lat, lon: profile.location_lon }
-    : zoneCoordinates(profile.climate_zone)
-
-  try {
-    const response = await fetch(
-      `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&daily=temperature_2m_min&timezone=Europe%2FStockholm&forecast_days=7`
-    )
-    if (!response.ok) return null
-    const body = await response.json()
-    const temps = Array.isArray(body?.daily?.temperature_2m_min) ? body.daily.temperature_2m_min : []
-    const valid = temps.map(Number).filter(Number.isFinite)
-    return valid.length ? Math.min(...valid) : null
-  } catch (error) {
-    console.error('Failed to fetch weekly digest forecast', { user_id: profile.user_id, error })
-    return null
-  }
-}
 
 function todayDate(): string {
   return stockholmDateKey(new Date())
@@ -148,7 +116,7 @@ Deno.serve(async (req) => {
 
   const { data: profiles, error: profileError } = await admin
     .from('profiles')
-    .select('user_id, email, display_name, climate_zone, location_lat, location_lon, weekly_email_enabled')
+    .select('user_id, email, display_name, climate_zone, location_lat, location_lon, location_name, weekly_email_enabled')
     .eq('weekly_email_enabled', true)
     .not('email', 'is', null)
     .order('created_at', { ascending: true })
@@ -171,7 +139,7 @@ Deno.serve(async (req) => {
       continue
     }
 
-    const [sowingsRes, harvestsRes, photosRes, minTemp, reminderRes] = await Promise.all([
+    const [sowingsRes, harvestsRes, photosRes, weather, reminderRes] = await Promise.all([
       admin
         .from('sowings')
         .select('id, crop_key, plant_kind, variety, status, sow_date, transplant_date, type')
@@ -189,7 +157,7 @@ Deno.serve(async (req) => {
         .select('id')
         .eq('user_id', profile.user_id)
         .gte('created_at', weekStart.toISOString()),
-      forecastMinTemp(profile),
+      fetchGardenForecast(profile, { signal: req.signal }),
       admin
         .from('reminder_settings')
         .select('settings')
@@ -220,7 +188,14 @@ Deno.serve(async (req) => {
       reminderItems: Array.isArray(reminderList) ? (reminderList as DigestReminderItem[]) : [],
       today: todayDate(),
       photoCountLastWeek: (photosRes.data ?? []).length,
-      forecastMinTemp: minTemp,
+      forecastMinTemp: weather.next24Hours?.minC ?? null,
+      forecastContext: weather.next24Hours ? {
+        source: weather.source,
+        from: weather.next24Hours.from,
+        to: weather.next24Hours.to,
+        locationName: weather.locationName,
+        locationSource: weather.locationSource,
+      } : undefined,
       currentDate: now,
       currentWeek: iso.week,
     })
@@ -234,7 +209,7 @@ Deno.serve(async (req) => {
       const token = await getOrCreateUnsubToken(admin, email)
       const html = baseLayout({
         title: 'Din odlingsvecka',
-        preheader: 'Sådd, skörd, påminnelser och frostläge för veckan.',
+        preheader: 'Veckans sådd och skörd, dina påminnelser och aktuell frostprognos.',
         unsubUrl: unsubscribeUrl(token),
         bodyHtml: renderDigestHtml(model),
       })
