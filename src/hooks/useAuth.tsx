@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { authWebOrigin, isNativeApp } from '@/lib/native';
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { captchaOptions } from '@/lib/authCaptcha';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { markLeadConverted, trackEvent } from '@/lib/analytics';
 import { plausibleEvent, track, trackOnce } from '@/lib/plausible';
@@ -21,11 +22,17 @@ interface UserProfile {
   [key: string]: any;
 }
 
+
+export interface RegisterExtras {
+  referralCode?: string;
+  /** Cloudflare Turnstile token, only when CAPTCHA is on. */
+  captchaToken?: string | null;
+}
 interface AuthContextType {
   user: UserProfile | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, name: string) => Promise<any>;
+  login: (email: string, password: string, captchaToken?: string | null) => Promise<void>;
+  register: (email: string, password: string, name: string, extras?: RegisterExtras) => Promise<any>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<UserProfile>;
   isAuthenticated: boolean;
@@ -179,11 +186,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [queryClient]);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, captchaToken?: string | null) => {
     plausibleEvent('Login Started', { method: 'email' });
     void trackEvent('login_started', { email: email.toLowerCase() }).catch(() => undefined);
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword(
+      captchaToken ? { email, password, options: { captchaToken } } : { email, password },
+    );
     if (error) {
       plausibleEvent('Login Error', { reason: authFailureReason(error.message) });
       throw new Error(error.message);
@@ -205,7 +214,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const register = async (email: string, password: string, name: string) => {
+  const register = async (email: string, password: string, name: string, extras: RegisterExtras = {}) => {
     plausibleEvent('Signup Started', { method: 'email' });
     void trackEvent('register_started', { email: email.toLowerCase() }).catch(() => undefined);
 
@@ -213,8 +222,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email,
       password,
       options: {
-        data: { name },
+        // The database records the referral from this and pays it when the address is confirmed.
+        data: extras.referralCode ? { name, referral_code: extras.referralCode } : { name },
         emailRedirectTo: `${authWebOrigin()}/auth/confirm`,
+        ...captchaOptions(extras.captchaToken),
       },
     });
 

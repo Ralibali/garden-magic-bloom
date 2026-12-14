@@ -162,7 +162,7 @@ function AccountGardeningCoach({ accountId, isPremium }: { accountId: string; is
     } catch (error: unknown) {
       if (!ownsRequest()) return false;
       if (!(error instanceof Error && error.name === 'AbortError')) {
-        if (error instanceof GroStreamError && (error.code === 'free_limit_reached' || error.status === 429)) {
+        if (error instanceof GroStreamError && !isPremium && (error.code === 'free_limit_reached' || error.status === 429)) {
           localStorage.setItem(`${COACH_USAGE_KEY}:${accountId}`, JSON.stringify({ count: FREE_DAILY_LIMIT, date: localDateKey() }));
           setRemaining(0);
           const userId = nextMessages[nextMessages.length - 1]?.id;
@@ -180,7 +180,7 @@ function AccountGardeningCoach({ accountId, isPremium }: { accountId: string; is
         setStreamingId(null);
       }
     }
-  }, [accountId, scrollToBottom]);
+  }, [accountId, isPremium, scrollToBottom]);
 
   useEffect(() => {
     const context = linkedContext(location.state, accountId);
