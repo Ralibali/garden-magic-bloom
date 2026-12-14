@@ -2,7 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { CareCompletion, CareDraft, CareOutcome, CareOwnerPass, CareView } from './gardenCare';
 
 // Additive RPCs: keep the generated production schema unchanged until migration.
-type CareRpc = 'create_garden_care_pass' | 'list_garden_care_passes' | 'revoke_garden_care_pass' | 'read_garden_care_pass' | 'complete_garden_care_task';
+type CareRpc = 'create_garden_care_pass' | 'list_garden_care_passes' | 'revoke_garden_care_pass' | 'read_garden_care_pass' | 'complete_garden_care_task' | 'export_garden_care_passes';
 const db = supabase as unknown as { rpc: (name: CareRpc, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> };
 async function call<T>(name: CareRpc, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await db.rpc(name, args);
@@ -18,3 +18,21 @@ export const createGardenCarePass = (draft: CareDraft) => call<{ id: string; tok
 });
 export const completeGardenCareTask = (token: string, taskId: string, day: string, outcome: CareOutcome, note: string) =>
   call<CareCompletion>('complete_garden_care_task', { p_token: token, p_task_id: taskId, p_day: day, p_outcome: outcome, p_note: note.trim() });
+
+export async function exportGardenCareData(expectedAccountId: string): Promise<Record<string, unknown>[]> {
+  const rows: Record<string, unknown>[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || user?.id !== expectedAccountId) throw new Error('Kontot har ändrats. Starta exporten igen.');
+    const page = await call<(Record<string, unknown> & { id: string })[]>('export_garden_care_passes', { p_after: after });
+    const current = await supabase.auth.getUser();
+    if (current.error || current.data.user?.id !== expectedAccountId) throw new Error('Kontot har ändrats. Starta exporten igen.');
+    if (!Array.isArray(page) || page.length > 1) throw new Error('Exporten kunde inte kontrolleras.');
+    if (!page.length) return rows;
+    const id = page[0].id;
+    if (typeof id !== 'string' || (after && id <= after)) throw new Error('Exporten kunde inte läsas i rätt ordning.');
+    rows.push(...page);
+    after = id;
+  }
+}

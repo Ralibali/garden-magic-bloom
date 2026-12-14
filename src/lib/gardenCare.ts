@@ -1,4 +1,5 @@
-export const gardenCareEnabled = import.meta.env.VITE_GARDEN_CARE_ENABLED === 'true';
+// Enabled after the recorded production migration; false remains a build-time off switch.
+export const gardenCareEnabled = (import.meta.env.VITE_GARDEN_CARE_ENABLED ?? 'true') === 'true';
 export const CARE_ROUTE = '/auth/garden-care';
 export const CARE_TIMING = { morning: 'Morgon', evening: 'Kväll' } as const;
 export const CARE_OUTCOME = { watered: 'Vattnat', checked: 'Behövde inte vatten', problem: 'Problem upptäckt' } as const;

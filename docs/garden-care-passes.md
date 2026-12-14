@@ -10,7 +10,9 @@ Länken fungerar utan konto. Den visas en gång när passet skapas och ska spara
 
 ## Databas och behörighet
 
-Migration: `supabase/migrations/20261214220000_garden_care_passes.sql`. Den behöver bara befintliga `auth.users` och `public.beds`. Den är oberoende av den äldre delningsmigrationen och dess byggflagga.
+Grundmigration: `supabase/migrations/20261214220000_garden_care_passes.sql`. Den installerades den 14 december 2026 som `drizzle/migrations/0000_garden_care_passes.sql`. Root verifierade RLS, tabellrättigheter och funktionsrättigheter i den riktiga databasen. Inga provposter skapades. Migrationen behöver bara befintliga `auth.users` och `public.beds`. Den är oberoende av den äldre delningsmigrationen och dess byggflagga.
+
+Tillägget `20261214225000_garden_care_export.sql` ger ägarens befintliga kontoexport hela passhistoriken, en komplett passpost per sida. Ingen länkkod eller hash exporteras. Alla kvitteringar tas med även om de är äldre än de 20 som visas i appen. Exporten avbryter vid kontobyte och flaggar en ofullständig del om ett anrop misslyckas. Tillägget indexerar också kopplingen till odlingsplatsen.
 
 Tre nya tabeller ligger i ett privat schema med RLS och utan direkta rättigheter för `anon` eller `authenticated`. Smala RPC-funktioner kontrollerar ägare, token, datum och uppgift. Endast en hash av länkkoden sparas. Ägaren kan ha högst 20 ännu giltiga pass; varje pass har högst 30 uppgifter. Validering och en låsning per ägare förhindrar att samtidiga anrop går runt gränsen.
 
@@ -22,7 +24,7 @@ Länkkoden ligger i URL-fragmentet och tas bort ur adressfältet när sidan öpp
 
 1. Granska den additiva migrationen och installera den med migrationshistorik i **Odlingsdagbokens** databas `ysonnvbkrwajacvdkqut`, Lovable-projekt `57180308-833a-4411-a64b-9d965797edb1`. Den separata Supabase-anslutningens StayBoost-databas är fel projekt.
 2. Kontrollera funktionernas ägar-/gästbehörighet, återkallande och en provkvittering med separata testkonton. Lägg inte till öppna tabellpolicyer för att göra RPC-anropen åtkomliga.
-3. Bygg webbappen med `VITE_GARDEN_CARE_ENABLED=true` och publicera det verifierade bygget. Utan flaggan visas ingen ny kontroll i appen och gästsidan förklarar att funktionen inte är öppnad. Koden gör då inga passanrop.
+3. Installera även exportmigrationen med historik innan publicering. Webbappen har nu funktionen på som standard efter den verifierade grundinstallationen. `VITE_GARDEN_CARE_ENABLED=false` stänger den vid ett nytt bygge. Med avstängd flagga visas ingen ny kontroll i appen och gästsidan förklarar att funktionen inte är öppnad. Ägarens dataexport finns kvar även när vyn är avstängd.
 4. Kontrollera skapande, öppning i en annan webbläsare, kvittering, omladdning och återkallande på den publicerade domänen.
 
 Återställning: stäng byggflaggan och bygg om. Då döljs ägarfunktionen och hjälparen får ett tydligt besked. Radera inte befintliga pass eller historik. För att omedelbart stänga ett specifikt pass använder ägaren återkallande. Det kräver inget nytt webbbygge.

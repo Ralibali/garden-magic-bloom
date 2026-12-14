@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { exportGardenCareData } from '@/lib/gardenCareApi';
 
 type ExportQuery = { select(columns: '*'): ExportQuery; eq(column: 'user_id', value: string): ExportQuery; order(column: string): ExportQuery; range(from: number, to: number): PromiseLike<{ data: unknown[] | null; error: unknown }> };
 const exportClient = supabase as unknown as { from(table: string): ExportQuery };
@@ -102,6 +103,10 @@ export async function downloadAccountData() {
     }
     sections[table] = rows;
   }
+  try { sections.garden_care_passes = await exportGardenCareData(user.id); }
+  catch { unavailable.push('garden_care_passes'); }
+  const current = await supabase.auth.getUser();
+  if (current.error || current.data.user?.id !== user.id) throw new Error('Kontot har ändrats. Starta exporten igen.');
   const output = { exported_at: new Date().toISOString(), account: { id: user.id, email: user.email, created_at: user.created_at, user_metadata: user.user_metadata }, sections, unavailable,
     note: 'Exporten innehåller uppgifter som ditt konto kan läsa. Kontakta verksamheten för registerutdrag som även omfattar leverantörsdata, interna loggar och uppgifter i andra system.' };
   const blob = new Blob([JSON.stringify(output, null, 2)], { type: 'application/json;charset=utf-8' });

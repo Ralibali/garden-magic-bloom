@@ -47,6 +47,7 @@ beforeAll(async () => {
     grant all on public.beds to authenticated;
   `);
   await db.exec(await readFile(new URL('../../supabase/migrations/20261214220000_garden_care_passes.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../supabase/migrations/20261214225000_garden_care_export.sql', import.meta.url), 'utf8'));
   today = (await db.query<{ today: string }>("select ((now() at time zone 'Europe/Stockholm')::date)::text as today")).rows[0].today;
 }, 30000);
 beforeEach(async () => {
@@ -145,4 +146,28 @@ it('removes a deleted bed from future caretaker tasks while retaining the ownerâ
   const rows = (await db.query<{ passes: { recent_rounds: unknown[] }[] }>('select list_garden_care_passes() as passes')).rows[0].passes;
   expect(rows[0].recent_rounds).toHaveLength(1);
   await db.query('insert into beds(id,user_id,name) values($1,$2,$3)', [BED, OWNER, 'Tomater']);
+});
+
+it('exports every owned round in bounded pass pages without exposing capability hashes or another owner', async () => {
+  const first = await create(), second = await create();
+  const task = (await read(first.token))!.tasks[0].id;
+  await db.exec('reset role');
+  await db.query('insert into garden_care_private.rounds(pass_id,task_id,care_day,outcome,note) select $1,$2,$3::date-n,\'checked\',\'Historik\' from generate_series(0,24) n', [first.id, task, today]);
+  await actor(OWNER);
+  const all: { id: string; rounds: unknown[] }[] = [];
+  let cursor: string | null = null;
+  for (;;) {
+    const page = (await db.query<{ rows: { id: string; rounds: unknown[] }[] }>('select export_garden_care_passes($1) as rows', [cursor])).rows[0].rows;
+    if (!page.length) break;
+    expect(page).toHaveLength(1);
+    all.push(...page); cursor=page[0].id;
+  }
+  expect(all.map(pass => pass.id).sort()).toEqual([first.id,second.id].sort());
+  expect(all.find(pass => pass.id===first.id)?.rounds).toHaveLength(25);
+  expect(JSON.stringify(all)).not.toContain('token_hash');
+  expect(JSON.stringify(all)).not.toContain(first.token);
+  await actor(OTHER);
+  expect((await db.query<{ rows: unknown[] }>('select export_garden_care_passes() as rows')).rows[0].rows).toEqual([]);
+  await actor();
+  await expect(db.query('select export_garden_care_passes()')).rejects.toThrow();
 });
