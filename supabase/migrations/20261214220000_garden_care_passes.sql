@@ -1,4 +1,4 @@
-begin;
+-- The managed migration runner supplies the transaction boundary.
 
 -- Caretakers receive a short-lived capability, never garden membership.
 create schema if not exists garden_care_private;
@@ -190,4 +190,3 @@ grant execute on function public.create_garden_care_pass(text,date,date,text,tex
   public.list_garden_care_passes(), public.revoke_garden_care_pass(uuid) to authenticated;
 grant execute on function public.read_garden_care_pass(text),
   public.complete_garden_care_task(text,uuid,date,text,text) to anon, authenticated;
-commit;
