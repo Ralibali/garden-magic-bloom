@@ -2106,6 +2106,27 @@ export type Database = {
         Args: { p_hash: string; p_id: string; p_user: string }
         Returns: Json
       }
+      complete_garden_care_task: {
+        Args: {
+          p_day: string
+          p_note: string
+          p_outcome: string
+          p_task_id: string
+          p_token: string
+        }
+        Returns: Json
+      }
+      create_garden_care_pass: {
+        Args: {
+          p_contact: string
+          p_ends_on: string
+          p_instructions: string
+          p_starts_on: string
+          p_tasks: Json
+          p_title: string
+        }
+        Returns: Json
+      }
       create_seed_sowing_plan: {
         Args: { p_id: string; p_plan: Json; p_seed: string }
         Returns: string
@@ -2172,6 +2193,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      list_garden_care_passes: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       mark_public_leads_converted: {
         Args: { _email: string; _user_id: string }
         Returns: number
@@ -2197,6 +2222,7 @@ export type Database = {
           read_ct: number
         }[]
       }
+      read_garden_care_pass: { Args: { p_token: string }; Returns: Json }
       register_native_push: {
         Args: {
           p_app_id: string
@@ -2226,6 +2252,10 @@ export type Database = {
       resolve_garden_billing_email: {
         Args: { p_email: string }
         Returns: string
+      }
+      revoke_garden_care_pass: {
+        Args: { p_pass_id: string }
+        Returns: undefined
       }
       save_reviewed_seed: {
         Args: { p_fields: Json; p_import: string; p_reviewed: boolean }

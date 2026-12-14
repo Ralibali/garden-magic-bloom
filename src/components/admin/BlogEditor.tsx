@@ -18,6 +18,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import DOMPurify from 'dompurify';
+import { isBlogAffiliateLink } from '@/lib/blogAffiliateLinks.mjs';
 
 /** Render content for preview – supports HTML and Markdown */
 function isHtmlContent(content: string): boolean {
@@ -39,7 +40,7 @@ function renderPreview(md: string): string {
     .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-foreground">$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/\[(.+?)\]\((.+?)\)/g, (_, text, url) => {
-      const isAffiliate = url.includes('adtraction') || url.includes('awin') || url.includes('tradedoubler') || url.includes('partner') || text.includes('→') || text.toLowerCase().includes('köp');
+      const isAffiliate = isBlogAffiliateLink(url);
       if (isAffiliate) {
         return `<a href="${url}" target="_blank" rel="noopener sponsored" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity no-underline">${text}</a>`;
       }
@@ -516,7 +517,7 @@ function PostForm({ post, onBack }: { post?: BlogPost; onBack: () => void }) {
                   <>
                     <Textarea value={content} onChange={e => setContent(e.target.value)} placeholder="Skriv din artikel här... Använd **fetstil**, *kursiv*, ## rubriker, [länktext](url) eller klistra in HTML." rows={16} className="rounded-xl font-mono text-sm" />
                     <p className="text-[10px] text-muted-foreground mt-1">
-                      Tips: Använd [Köp här →](https://din-affiliate-länk.se) för affiliate-länkar. Du kan även klistra in ren HTML.
+                      Tips: Använd vanliga Markdown-länkar för källor och interna guider. Annonslänkar kan anges i HTML med rel="sponsored" och tydlig annonsinformation.
                     </p>
                   </>
                 )}

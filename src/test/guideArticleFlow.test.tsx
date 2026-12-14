@@ -6,6 +6,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import GuideArticle from '@/pages/GuideArticle';
 import wateringArticle from '../../content/editorial/articles/vattningsvakt-checklista-tradgard.json';
 import type { loadPublicBlogPost } from '@/lib/publicBlog';
+import { renderBlogContent } from '../../scripts/blog-content.mjs';
 
 const { readPost } = vi.hoisted(() => ({ readPost: vi.fn() }));
 vi.mock('@/lib/publicBlog', () => ({
@@ -77,6 +78,64 @@ describe('reading a published article', () => {
     open();
     expect(await screen.findByRole('img', { name: 'Röda tomater' })).toHaveAttribute('title', 'Vår skörd');
     expect(screen.getByRole('link', { name: 'Basilika' })).toHaveAttribute('href', '/vaxter/basilika');
+  });
+
+  it.each(['testartikel', 'odla-tomater-guide'])('keeps link sponsorship consistent with prerender for %s', async slug => {
+    const links = [
+      { label: 'Köp frön →', href: '/blogg/froinventering-infor-nasta-sasong', sponsored: false },
+      { label: 'Partnerguiden', href: 'https://www.rhs.org.uk/partners', sponsored: false },
+      { label: 'Läs om Awin', href: 'https://www.awin.com/gb/publishers', sponsored: false },
+      { label: 'Falsk nätverksadress', href: 'https://at.adtraction.com.example.org/t/t?a=123&as=456', sponsored: false },
+      { label: 'Din Trädgård', href: 'https://addrevenue.io/t?a=985743&c=3467735', sponsored: true },
+      { label: 'Läs erbjudandet', href: 'https://www.awin1.com/cread.php?awinmid=1234&awinaffid=9999', sponsored: true },
+    ];
+    const content = links.map(({ label, href }) => `[${label}](${href})`).join('\n\n');
+    readPost.mockResolvedValue({ ...article, slug, content });
+    open(slug);
+    await screen.findByRole('heading', { name: article.title });
+    const firstResponse = document.createElement('div');
+    firstResponse.innerHTML = renderBlogContent(content);
+    for (const { label, href, sponsored } of links) {
+      const browserLink = screen.getByRole('link', { name: label }) as HTMLAnchorElement;
+      const firstLink = [...firstResponse.querySelectorAll('a')].find(link => link.textContent === label)!;
+      expect(browserLink).toHaveAttribute('href', href);
+      expect(firstLink).toHaveAttribute('href', href);
+      expect(browserLink.relList.contains('sponsored')).toBe(sponsored);
+      expect(firstLink.relList.contains('sponsored')).toBe(sponsored);
+    }
+  });
+
+  it('preserves explicit editorial link relations and HTML tables while removing unsafe content', async () => {
+    const content = '<h2>Material</h2><table><tbody><tr><th>Antal</th><td>3</td></tr></tbody></table>'
+      + '<p><a href="https://merchant.example/tool" rel="sponsored nofollow ugc">Verktyg</a></p>'
+      + '<p><a href="/blogg/kop-froer" rel="noopener">Köp frön →</a></p>'
+      + '<img src="/seed.jpg" alt="Fröer" onerror="alert(1)"><script>alert(1)</script>'
+      + '<a href="javascript:alert(1)">Osäker länk</a>';
+    readPost.mockResolvedValue({ ...article, content });
+    const { container } = open();
+    await screen.findByRole('heading', { name: article.title });
+    const firstResponse = document.createElement('div');
+    firstResponse.innerHTML = renderBlogContent(content);
+    for (const body of [container.querySelector('#garden-article .prose-custom')!, firstResponse]) {
+      expect(body.querySelector('a[href="https://merchant.example/tool"]')).toHaveAttribute('rel', 'sponsored nofollow ugc');
+      expect(body.querySelector('a[href="/blogg/kop-froer"]')).toHaveAttribute('rel', 'noopener');
+      expect(body.querySelector('table td')).toHaveTextContent('3');
+      expect(body.querySelector('img')).toHaveAttribute('alt', 'Fröer');
+      expect(body.querySelector('script, [onerror], [href^="javascript:"]')).toBeNull();
+    }
+  });
+
+  it('does not turn unsafe Markdown destinations into usable links in either rendering', async () => {
+    const content = '[Fel protokoll](javascript:alert%281%29)\n\n[Bilddata](data:text/html,unsafe)';
+    readPost.mockResolvedValue({ ...article, content });
+    const { container } = open();
+    await screen.findByRole('heading', { name: article.title });
+    const firstResponse = document.createElement('div');
+    firstResponse.innerHTML = renderBlogContent(content);
+    for (const body of [container.querySelector('#garden-article .prose-custom')!, firstResponse]) {
+      expect(body).toHaveTextContent('Fel protokoll');
+      expect(body.querySelector('[href^="javascript:"], [href^="data:"], [rel~="sponsored"]')).toBeNull();
+    }
   });
   it.each([
     {
