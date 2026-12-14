@@ -16,7 +16,10 @@ const brand=theme.channel, hen=brand==="hons", garden=brand==="odling";
 const key="aurora.shop.1."+brand;
 const money=(ore:number)=>new Intl.NumberFormat("sv-SE",{style:"currency",currency:"SEK",minimumFractionDigits:0,maximumFractionDigits:2}).format(ore/100);
 
-class RequestError extends Error{constructor(message:string,readonly status:number){super(message);}}
+class RequestError extends Error{
+  readonly status:number;
+  constructor(message:string,status:number){super(message);this.status=status;}
+}
 async function request<T>(action:string,data:object={}):Promise<T>{
   const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...data,action,channel:brand}),signal:AbortSignal.timeout(18000)});
   const v=await r.json();if(!r.ok||v.error)throw new RequestError(v.error||"Försök igen om en stund.",r.status);return v;
