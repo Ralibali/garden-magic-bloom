@@ -28,6 +28,7 @@ import Funktioner from "./pages/Funktioner";
 import HurDetFungerar from "./pages/HurDetFungerar";
 
 // Lazy: everything behind auth
+const ShopPublic = React.lazy(() => import("./butik/Store"));
 const AppLayout = React.lazy(() => import("./components/AppLayout"));
 const FieldJournal = React.lazy(() => import('./pages/FieldJournal'));
 const DeleteAccountInfo = React.lazy(() => import('./pages/DeleteAccountInfo'));
@@ -191,6 +192,7 @@ const AppRoutes = () => (
     <ErrorBoundary>
       <Suspense fallback={<LoadingFallback />}>
         <Routes>
+          <Route path="/butik" element={<ShopPublic />} />
           <Route path="/" element={isNativeApp() ? <NativeStart loadingScreen={<LoadingFallback />} /> : <GrowthHome />} />
           <Route path="/faltdagbok" element={<FieldJournal />} />
           <Route path="/radera-konto" element={<DeleteAccountInfo />} />
