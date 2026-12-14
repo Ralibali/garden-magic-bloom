@@ -2148,6 +2148,7 @@ export type Database = {
         }
         Returns: number
       }
+      export_garden_care_passes: { Args: { p_after?: string }; Returns: Json }
       get_recent_user_activity: {
         Args: { _limit?: number; _user_id?: string }
         Returns: {
