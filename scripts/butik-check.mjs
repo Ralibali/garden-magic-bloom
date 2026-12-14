@@ -8,7 +8,7 @@ await writeFile('index.html','<meta name="viewport" content="width=device-width,
 await writeFile('check.tsx','import {createRoot} from "react-dom/client"; import Store from "./src/butik/Store"; createRoot(document.querySelector("#root")!).render(<Store/>);');
 const server=await createServer({esbuild:{jsx:'automatic'},server:{host:'127.0.0.1'}});
 await server.listen();
-const browser=await chromium.launch({channel:'chrome'});
+const browser=await chromium.launch(process.env.CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH}:{channel:'chrome'});
 try{
   for(const width of [375,1440]){
     const p=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
@@ -53,16 +53,20 @@ try{
     await p.route('**/butik',async route=>{
       const payload=route.request().postDataJSON();
       actions.push(payload);
-      await route.fulfill({json:payload.action==='catalog'?{opened:true,products:theme.products,test:true,settings:{shipping:3900,free:99900}}:{error:'Kontrollerat stopp i testkassan'}});
+      await route.fulfill({status:payload.action==='catalog'?200:409,json:payload.action==='catalog'?{opened:true,products:theme.products,test:true,settings:{shipping:3900,free:99900,version:"test-v1"}}:{error:'Kontrollerat stopp i testkassan'}});
     });
     await p.goto(server.resolvedUrls.local[0]);
     await p.locator('.shelf').waitFor();
     await p.getByRole('button',{name:'Varukorg, 0 varor'}).waitFor();
     const idx=theme.channel==='odling'?2:0;
     await p.locator('article .copy>button').nth(idx).click();
+    await p.getByLabel('Jag har läst och godkänner köpvillkoren').check();
     await p.getByText('Till kassan',{exact:false}).click();
     await p.getByRole('alert').waitFor();
-    assert.deepEqual(actions.map(a=>a.action),['catalog','checkout']);
+    await p.getByText('Till kassan',{exact:false}).waitFor();
+    assert.deepEqual(actions.map(a=>a.action),['catalog','checkout','catalog']);
+    assert.equal(actions[1].accepted,true);
+    assert.equal(actions[1].termsVersion,'test-v1');
     assert.ok(actions.every(a=>a.channel===theme.channel));
     assert.equal(actions[1].total,theme.products[idx].price_ore+3900);
     assert.equal(actions[1].lines.length,1);

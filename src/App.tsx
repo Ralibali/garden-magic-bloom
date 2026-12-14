@@ -193,6 +193,9 @@ const AppRoutes = () => (
       <Suspense fallback={<LoadingFallback />}>
         <Routes>
           <Route path="/butik" element={<ShopPublic />} />
+          <Route path="/butik/angra" element={<ShopPublic />} />
+          <Route path="/butik/integritet" element={<ShopPublic />} />
+          <Route path="/butik/villkor" element={<ShopPublic />} />
           <Route path="/" element={isNativeApp() ? <NativeStart loadingScreen={<LoadingFallback />} /> : <GrowthHome />} />
           <Route path="/faltdagbok" element={<FieldJournal />} />
           <Route path="/radera-konto" element={<DeleteAccountInfo />} />
