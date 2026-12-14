@@ -37,6 +37,7 @@
         adsConfigured = true;
       }
       function marketingConsented() {
+        if (/^\/auth\/garden-care\/?$/.test(window.location.pathname)) return false;
         try {
           var v2 = localStorage.getItem('cookie-consent-ga4-v2');
           if (v2) { try { var state=JSON.parse(v2); var age=Date.now()-Date.parse(state.updatedAt); return state.version===2 && state.marketing===true && Number.isFinite(age) && age>=0 && age<365*24*60*60*1000; } catch(e) { return false; } }

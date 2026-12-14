@@ -33,6 +33,7 @@ const FieldJournal = React.lazy(() => import('./pages/FieldJournal'));
 const DeleteAccountInfo = React.lazy(() => import('./pages/DeleteAccountInfo'));
 const Dashboard = React.lazy(() => import("./pages/Dashboard"));
 const Beds = React.lazy(() => import("./pages/Beds"));
+const GardenCarePass = React.lazy(() => import('./pages/GardenCarePass'));
 const Sowings = React.lazy(() => import("./pages/Sowings"));
 const Harvests = React.lazy(() => import("./pages/Harvests"));
 const Statistics = React.lazy(() => import("./pages/Statistics"));
@@ -196,6 +197,7 @@ const AppRoutes = () => (
           <Route path="/radera-konto" element={<DeleteAccountInfo />} />
           <Route path="/login" element={<Login />} />
           <Route path="/auth/garden-invite" element={<GardenInvite />} />
+          <Route path="/auth/garden-care" element={<GardenCarePass />} />
           <Route path="/auth/connect" element={<ConnectAccount />} />
           <Route path="/auth/confirm" element={<ConfirmEmail />} />
           <Route path="/villkor" element={<Navigate to="/terms" replace />} />
