@@ -64,7 +64,7 @@ function campaignParameters(): Record<string, string> {
 }
 
 export function canSendAnalytics(): boolean {
-  return typeof window !== 'undefined' && !!config && allowed && config.hosts.includes(window.location.hostname) && /^G-[A-Z0-9]+$/.test(config.measurementId);
+  return typeof window !== 'undefined' && !/^\/auth\/garden-care\/?$/.test(window.location.pathname) && !!config && allowed && config.hosts.includes(window.location.hostname) && /^G-[A-Z0-9]+$/.test(config.measurementId);
 }
 
 export function sendAnalyticsEvent(name: string, options: EventOptions = {}): void {

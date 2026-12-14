@@ -12,7 +12,9 @@ Orderlänken `/butik#order=UUID` leder till samma ångerformulär med ordernumre
 
 ## Beroende och aktivering
 
-Aurora Medias separata kanal-PR behöver installeras enligt `commerce/README.md` där. Den innehåller en ny, ännu ej installerad Lovable-migration för mejlkön. Före öppning måste den driftsatta klienten klara villkorsgodkännande, privata orderlänkar och ånger vid stängd butik. Först därefter får operatören lägga till kanalnamnet i serverns `BUTIK_CLIENT_READY_CHANNELS`. Den flaggan öppnar ingen katalog på egen hand.
+Aurora Medias kanalversion behöver vara driftsatt enligt `commerce/README.md` där. Mejlkömigrationen är installerad via Lovable och versionsförd som Drizzle 0002 i Aurora Media. Före öppning måste den driftsatta klienten klara villkorsgodkännande, privata orderlänkar och ånger vid stängd butik. Först därefter får operatören lägga till kanalnamnet i serverns `BUTIK_CLIENT_READY_CHANNELS`. Den flaggan öppnar ingen katalog på egen hand.
+
+Integrationen med main `1428cc600e27e37bc2e0678dd3bf72efa3791eb7` bevarar vattningspassen, `/auth/garden-care`, privat GA4-hantering, kontoexport och migrationshistoriken 0000/0001. Butikens fyra publika rutter ligger kvar utanför inloggningsskyddet. Footerlänken kräver fortfarande `VITE_AURORA_BUTIK=true`; ingen öppningsflagga har ändrats.
 
 Butikens befintliga synlighetsflagga lämnas oförändrad. Denna PR utför ingen publicering, migration, betalning eller e-postleverans.
 

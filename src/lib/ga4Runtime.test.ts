@@ -18,6 +18,14 @@ beforeEach(async () => {
 });
 afterEach(() => { history.pushState = originalPush; history.replaceState = originalReplace; });
 describe('GA4 transport', () => {
+  it('does not load analytics or send events on a caretaker capability page, even with consent', () => {
+    history.replaceState({}, '', '/auth/garden-care/#pass=' + 'a'.repeat(64));
+    runtime.setAnalyticsConsent(true);
+    runtime.sendAnalyticsEvent('Caretaker Task');
+    expect(runtime.canSendAnalytics()).toBe(false);
+    expect(events()).toEqual([]);
+    expect(document.querySelector('script[src*="googletagmanager"]')).toBeNull();
+  });
   it('does not load Google or queue any events before consent', () => {
     runtime.sendAnalyticsEvent('Signup Completed', { props: { source: 'landing' } });
     expect(events()).toEqual([]);

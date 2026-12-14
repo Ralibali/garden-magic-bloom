@@ -24,6 +24,7 @@ import PublicNotFound from '@/components/PublicNotFound';
 import { extractHeadings, injectHeadingIds, sortRelatedPosts, pickContextualCta } from '@/lib/blogArticle';
 import { hasCuratedGuideLinks, prepareBlogArticleHtml } from '@/lib/blogGuideLinks.mjs';
 import { renderBlogMarkup } from '@/lib/blogMarkup.mjs';
+import { isBlogAffiliateLink } from '@/lib/blogAffiliateLinks.mjs';
 import { trackEvent } from '@/lib/analytics';
 
 const categoryLabels: Record<string, string> = {
@@ -66,7 +67,7 @@ function renderMarkdown(md: string): string {
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/\[(.+?)\]\((.+?)\)/g, (_, text, url) => {
-      const isAffiliate = url.includes('adtraction') || url.includes('awin') || url.includes('tradedoubler') || url.includes('partner') || text.includes('→') || text.toLowerCase().includes('köp');
+      const isAffiliate = isBlogAffiliateLink(url);
       if (isAffiliate) return `<a href="${escapeAttribute(url)}" target="_blank" rel="noopener sponsored" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity no-underline">${text}</a>`;
       return `<a href="${escapeAttribute(url)}" target="_blank" rel="noopener">${text}</a>`;
     })
