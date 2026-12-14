@@ -1,0 +1,97 @@
+{
+  "channel": "odling",
+  "name": "Odlingsdagboken",
+  "font": "https://fonts.googleapis.com/css2?family=Arimo:wght@400&family=Tinos:wght@400&display=swap",
+  "hero": "https://images.tryjuice.ai/assets/gen_V0X3YLCy28e0FGrTb1yZVfTP/5.jpg",
+  "band": "https://images.tryjuice.ai/assets/gen_V0X3YLCy28e0FGrTb1yZVfTP/1.jpg",
+  "title": "Från första frö till egen skörd",
+  "intro": "Så i ett fönster, på balkongen eller i kökslandet. Här hittar du tillbehören för nästa odling.",
+  "focus": "Minns du vad du sådde här?",
+  "caption": "Märk dina sorter redan när du sår.",
+  "products": [
+    {
+      "sku": "odling-0",
+      "variant": "",
+      "group": "",
+      "description": "Skriv sortnamnen i den ordning du vill ha dem, en rad per skylt.",
+      "sort_order": 0,
+      "featured": true,
+      "name": "Växtskyltar i koppar och trä",
+      "category": "Märkning",
+      "price_ore": 11000,
+      "images": [
+        "https://images.tryjuice.ai/assets/gen_V0X3YLCy28e0FGrTb1yZVfTP/10.jpg"
+      ],
+      "prompt": "Växtnamn, ett per rad",
+      "lead": "Tillverkas på beställning",
+      "mode": "print",
+      "stock": 6,
+      "related": [
+        "odling-1"
+      ]
+    },
+    {
+      "sku": "odling-1",
+      "variant": "",
+      "group": "",
+      "description": "En liten samling sommarblommor till rabatt eller kruka.",
+      "sort_order": 1,
+      "featured": true,
+      "name": "Fröpåsar för sommarblommor",
+      "category": "Sådd",
+      "price_ore": 12500,
+      "images": [
+        "https://images.tryjuice.ai/assets/gen_V0X3YLCy28e0FGrTb1yZVfTP/11.jpg"
+      ],
+      "prompt": "",
+      "lead": "Lagervara",
+      "mode": "stock",
+      "stock": 6,
+      "related": [
+        "odling-0"
+      ]
+    },
+    {
+      "sku": "odling-2",
+      "variant": "",
+      "group": "",
+      "description": "Fyra terrakottakrukor för omplantering.",
+      "sort_order": 2,
+      "featured": true,
+      "name": "Odlingskrukor i terrakotta",
+      "category": "Krukor",
+      "price_ore": 39500,
+      "images": [
+        "https://images.tryjuice.ai/assets/gen_V0X3YLCy28e0FGrTb1yZVfTP/12.jpg"
+      ],
+      "prompt": "",
+      "lead": "Lagervara",
+      "mode": "stock",
+      "stock": 6,
+      "related": [
+        "odling-3"
+      ]
+    },
+    {
+      "sku": "odling-3",
+      "variant": "",
+      "group": "",
+      "description": "Ge varje planta ett eget utrymme i brättet.",
+      "sort_order": 3,
+      "featured": true,
+      "name": "Såbricka med pluggbrätte",
+      "category": "Sådd",
+      "price_ore": 19900,
+      "images": [
+        "https://images.tryjuice.ai/assets/gen_V0X3YLCy28e0FGrTb1yZVfTP/13.jpg"
+      ],
+      "prompt": "",
+      "lead": "Lagervara",
+      "mode": "stock",
+      "stock": 6,
+      "related": [
+        "odling-2"
+      ]
+    }
+  ]
+}
