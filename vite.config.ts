@@ -133,7 +133,7 @@ export default defineConfig(({ mode }) => ({
         ],
       },
     }),
-    mode !== "native" && visualizer({ filename: "bundle-stats.html", gzipSize: true, brotliSize: true, open: false }),
+    mode !== "native" && (visualizer({ filename: "bundle-stats.html", gzipSize: true, brotliSize: true, open: false }) as unknown as Plugin),
     stampPublishId(),
     mode !== "native" && prerenderOnBuild(),
   ].filter(Boolean),
