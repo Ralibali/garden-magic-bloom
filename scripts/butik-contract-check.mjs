@@ -100,4 +100,48 @@ try{
     await page.getByRole("status").filter({hasText:"Test av ångerfunktionen. Inget skickades."}).waitFor();assert.equal(actions.length,count);
     assert.deepEqual(errors,[]);await page.close();console.log(theme.channel,width,"versioned terms and public withdrawal contract OK");
   }
+  // Production builds must never accept the preview query as a catalog source.
+  // This is a real Vite production bundle, not the development fixture server.
+  const {build,preview:serveProduction}=await import("vite");
+  // createServer set NODE_ENV=development earlier; match the production CLI.
+  process.env.NODE_ENV="production";
+  await build({configFile:false,esbuild:{jsx:"automatic"},build:{outDir:"production-contract",emptyOutDir:true}});
+  const production=await serveProduction({configFile:false,build:{outDir:"production-contract"},preview:{host:"127.0.0.1",port:0}});
+  const productionLocal=production.resolvedUrls.local[0],productionOrigin=new URL(productionLocal).origin;
+  const productionPage=await browser.newPage({viewport:{width:375,height:900}}),productionActions=[];
+  productionPage.setDefaultTimeout(7500);
+  try{
+    await productionPage.route("**/*",async route=>{
+      const req=route.request(),url=new URL(req.url());
+      if(url.origin===productionOrigin)return route.continue();
+      if(url.hostname==="cyymcdqkpvcvwjoqxbco.functions.supabase.co"&&url.pathname==="/butik"){
+        const body=req.postDataJSON();productionActions.push(body);assert.equal(body.channel,theme.channel);
+        if(body.action==="catalog")return route.fulfill({json:{opened:false}});
+        if(body.action==="withdraw")return route.fulfill({json:{ok:true,at:Date.UTC(2026,11,14,12,30,0),sent:false}});
+        throw Error("Unexpected production API action "+body.action);
+      }
+      return route.abort();
+    });
+    await productionPage.goto(productionLocal+"butik?forhandsvisa=1");
+    await productionPage.getByRole("heading",{name:"Butiken är stängd"}).waitFor();
+    assert.deepEqual(productionActions.map(action=>action.action),["catalog"]);
+    assert.equal(await productionPage.locator(".product-card").count(),0);
+    assert.equal(await productionPage.getByText("Förhandsvisning",{exact:false}).count(),0);
+    await productionPage.goto(productionLocal+"butik/angra?forhandsvisa=1");
+    const form=productionPage.locator("form.withdraw");await form.waitFor();
+    await form.getByLabel("Namn",{exact:true}).fill("Testkund");
+    await form.getByLabel("Ordernummer",{exact:true}).fill("109");
+    await form.getByLabel("E-post från beställningen").fill("test@example.org");
+    await form.getByLabel("Varor som du ångrar").fill("En redan beställd vara");
+    await form.getByRole("button",{name:"Granska uppgifterna"}).click();
+    await productionPage.getByRole("button",{name:"Bekräfta att jag ångrar köpet"}).click();
+    await productionPage.getByRole("status").filter({hasText:"Mottagningsbevis för ånger"}).waitFor();
+    assert.equal(productionActions.filter(action=>action.action==="withdraw").length,1);
+    assert.equal(await productionPage.getByText("Test av ångerfunktionen. Inget skickades.",{exact:false}).count(),0);
+    assert.equal(await productionPage.locator(".product-card").count(),0);
+    console.log(theme.channel,"production query cannot reveal fixtures or simulate withdrawal");
+  }finally{
+    await productionPage.close();
+    await new Promise((resolve,reject)=>production.httpServer.close(error=>error?reject(error):resolve()));
+  }
 }finally{await browser.close();await server.close();}

@@ -76,7 +76,7 @@ try{
   }
   // A downloadable review copy for owners without access to the hosting provider.
   const {build:bundle}=await import('esbuild');
-  const compiled=await bundle({entryPoints:['check.tsx'],bundle:true,format:'iife',jsx:'automatic',platform:'browser',write:false,outdir:'out',minify:true,define:{'process.env.NODE_ENV':'"production"'},plugins:[{
+  const compiled=await bundle({entryPoints:['check.tsx'],bundle:true,format:'iife',jsx:'automatic',platform:'browser',write:false,outdir:'out',minify:true,define:{'process.env.NODE_ENV':'"production"','import.meta.env.DEV':'true'},plugins:[{
     name:"shop-style",setup(build){
       build.onLoad({filter:/\.css$/},async args=>args.suffix==='?raw'?{loader:'text',contents:await readFile(args.path,'utf8')}:undefined);
     }
