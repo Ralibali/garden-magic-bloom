@@ -36,6 +36,12 @@ function PremiumContent() {
   const isPremium = user?.subscription_status === 'premium';
   const ownsBilling = user?.can_manage_subscription === true;
   const canOrder = !isPremium || user?.access_type === 'trial';
+  // Innan abonnemanget är kontrollerat vet vi inte om kortet ska visa beställning
+  // eller kundportal. Visa då inget av dem, så att rutan inte byter innehåll.
+  const accessKnown = user?.access_type != null;
+  const canStartOrder = accessKnown && canOrder && !ownsBilling;
+  const consentBox = useRef<HTMLInputElement>(null);
+  const [rechecking, setRechecking] = useState(false);
   const checkoutReturn = searchParams.get('success') === 'true';
 
   useEffect(() => {
@@ -86,6 +92,20 @@ function PremiumContent() {
     }
   };
 
+  const recheckAccess = async () => {
+    setRechecking(true);
+    try { await refreshProfile(); }
+    catch (error) { toast({ title: 'Abonnemanget kunde inte kontrolleras', description: error instanceof Error ? error.message : 'Försök igen.', variant: 'destructive' }); }
+    finally { setRechecking(false); }
+  };
+
+  const continueToPayment = () => {
+    if (withdrawalConsent) { void checkout(); return; }
+    consentBox.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    consentBox.current?.focus({ preventScroll: true });
+    toast({ title: 'Bekräfta ditt val', description: 'Kryssa i rutan i kortet ovan innan du fortsätter till betalning.' });
+  };
+
   const openPortal = async () => {
     const accountId = user?.id;
     if (!accountId || isNativeApp() || portalLoading || !ownsBilling) return;
@@ -133,7 +153,12 @@ function PremiumContent() {
                 <span className="text-muted-foreground"> kr/år</span>
               </div>
               <p className="text-xs text-muted-foreground mb-4">Motsvarar cirka 8 kr per månad. Priset inkluderar moms.</p></>}
-              {ownsBilling ? (
+              {!accessKnown ? (
+                <div className="mt-4 space-y-3" role="status">
+                  <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Hämtar ditt abonnemang…</p>
+                  <Button variant="ghost" size="sm" onClick={() => void recheckAccess()} disabled={rechecking}>Kontrollera igen</Button>
+                </div>
+              ) : ownsBilling ? (
                 <Button variant="outline" className="w-full h-11" onClick={openPortal} disabled={portalLoading}>
                   {portalLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Hantera abonnemang
                 </Button>
@@ -146,6 +171,7 @@ function PremiumContent() {
                 <>
                   <label className="flex items-start gap-2 text-left text-[11px] text-muted-foreground leading-relaxed mb-4 cursor-pointer">
                     <input
+                      ref={consentBox}
                       type="checkbox"
                       checked={withdrawalConsent}
                       onChange={(event) => setWithdrawalConsent(event.target.checked)}
@@ -187,12 +213,12 @@ function PremiumContent() {
         </div>
       </section>
 
-      {canOrder && !checkoutReturn && (
+      {canStartOrder && !checkoutReturn && (
         <section className="rounded-3xl bg-primary text-primary-foreground p-6 sm:p-9 text-center">
           <h2 className="font-serif text-3xl mb-3">Testa hela upplevelsen i 14 dagar</h2>
           <p className="text-primary-foreground/80 max-w-xl mx-auto mb-3">Börja med din egen odling och avgör sedan om historiken, Gro och statistiken ger dig tillräckligt värde.</p>
           <p className="text-primary-foreground/70 text-xs max-w-xl mx-auto mb-5">Efter 14 dagar debiteras 99 kr/år via Stripe. Du kan avsluta när som helst från kundportalen. Bekräfta samtycket i kortet ovan innan du fortsätter till betalning.</p>
-          <Button variant="secondary" size="lg" onClick={checkout} disabled={loading || !withdrawalConsent}>
+          <Button variant="secondary" size="lg" onClick={continueToPayment} disabled={loading}>
             {loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Fortsätt till betalning
           </Button>
         </section>

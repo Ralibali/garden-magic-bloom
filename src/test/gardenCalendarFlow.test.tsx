@@ -207,7 +207,7 @@ describe('Odlingskalender', () => {
     // Tomat är förvald eftersom den finns i sålogg. Bara skördestarten ligger kvar framför oss i maj.
     expect(within(dialog).getByRole('button', { name: /^Tomat$/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(within(dialog).getByRole('button', { name: /^Morot$/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Lägg in 2 påminnelser' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lägg in 2 påminnelser för 2026' }));
     await waitFor(() => expect(mocks.addReminder).toHaveBeenCalledTimes(2));
     expect(mocks.addReminder).toHaveBeenCalledWith(expect.objectContaining({ title: 'Skördetid för tomat – kolla mognaden', date: '2026-08-03', source_action_id: 'season-plan:2026:Tomat:skorda' }));
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Säsongen är planerad 🌱' })));

@@ -224,7 +224,8 @@ ${seasonHistory}`;
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${lovableApiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "google/gemini-2.5-pro", messages, max_tokens: 1800, stream: true }),
+      // Gemini 2.5 Pro spends part of max_tokens on thinking before it writes; 1800 left too little for the answer.
+      body: JSON.stringify({ model: "google/gemini-2.5-pro", messages, max_tokens: 8000, stream: true }),
       signal: deadline.controller.signal,
     });
 

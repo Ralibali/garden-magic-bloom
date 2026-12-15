@@ -75,6 +75,18 @@ describe('Gro SSE transport', () => {
     expect(onDelta).toHaveBeenCalledWith('Ett halvt svar');
   });
 
+  it('rejects an answer the token limit stopped, even though the stream ended with [DONE]', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(delta('1. Vattna tomaterna') + event({ choices: [{ delta: {}, finish_reason: 'length' }] }) + 'data: [DONE]\n\n')));
+    const onDelta = vi.fn();
+    await expect(run({ onDelta })).rejects.toMatchObject({ code: 'answer_cut_off', message: expect.stringContaining('klipptes av') });
+    expect(onDelta).toHaveBeenCalledWith('1. Vattna tomaterna');
+  });
+
+  it('accepts a normal stop reason', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(delta('Klart svar') + event({ choices: [{ delta: {}, finish_reason: 'stop' }] }) + 'data: [DONE]\n\n')));
+    await expect(run()).resolves.toBeUndefined();
+  });
+
   it('ignores malformed optional metadata without losing the normal answer', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(event({ type: 'weather_context', weather: { ...weather, fetchedAt: 'bad' } }) + delta('Vanligt svar') + 'data: [DONE]\n\n')));
     const onWeather = vi.fn(); const onDelta = vi.fn();

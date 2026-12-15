@@ -118,7 +118,7 @@ describe("Gro grounded chat", () => {
     expect(queries.every(query => query.filters.some(([field, value]) => field === "user_id" && value === "actual-owner"))).toBe(true);
     expect(queries.find(query => query.table === "sowings")?.selected).toContain("crop_key, plant_kind, sow_date, transplant_date");
     const sent = JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
-    expect(sent).toMatchObject({ model: "google/gemini-2.5-pro", max_tokens: 1800, stream: true });
+    expect(sent).toMatchObject({ model: "google/gemini-2.5-pro", max_tokens: 8000, stream: true });
     const context = sent.messages[0].content;
     expect(context).toContain("Ringblomma");
     expect(context).toContain("ornamental");

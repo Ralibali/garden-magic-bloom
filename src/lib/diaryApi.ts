@@ -2,6 +2,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { DiaryNoteConflict } from '@/lib/diaryDraft';
 import { buildDiary, validateDiaryNote } from '@/lib/diary';
 import { track } from '@/lib/plausible';
+import { withDeadline } from '@/lib/deadline';
+
+/** Hur länge dagboken väntar på svar innan den ger upp och låter odlaren försöka igen. */
+export const DIARY_SAVE_TIMEOUT_MS = 20_000;
+const SLOW_SAVE = 'Det tog för lång tid att spara. Din text finns kvar – försök igen.';
+const SLOW_DELETE = 'Det tog för lång tid att ta bort anteckningen. Försök igen.';
 
 interface Page<T> { data: T[] | null; error: { message: string } | null }
 // Supabase caps individual reads. Page through history rather than silently
@@ -35,7 +41,15 @@ async function userId(accountId: string) {
   return user.id;
 }
 
-export async function saveDiaryNote({ id, clientId, note, date, accountId }: { id?: string; clientId?: string; note: string; date: string; accountId: string }) {
+type DiaryNoteInput = { id?: string; clientId?: string; note: string; date: string; accountId: string };
+
+// Ett nytt försök med samma clientId känner igen en sparning som hann bli klar,
+// så det är säkert att sluta vänta och låta odlaren trycka igen.
+export function saveDiaryNote(input: DiaryNoteInput) {
+  return withDeadline(saveDiaryNoteNow(input), DIARY_SAVE_TIMEOUT_MS, SLOW_SAVE);
+}
+
+async function saveDiaryNoteNow({ id, clientId, note, date, accountId }: DiaryNoteInput) {
   const validation = validateDiaryNote(note, date);
   if (validation) throw new Error(validation);
   const user_id = await userId(accountId);
@@ -67,7 +81,11 @@ export async function saveDiaryNote({ id, clientId, note, date, accountId }: { i
   throw new DiaryNoteConflict();
 }
 
-export async function deleteDiaryNote(id: string, accountId: string) {
+export function deleteDiaryNote(id: string, accountId: string) {
+  return withDeadline(deleteDiaryNoteNow(id, accountId), DIARY_SAVE_TIMEOUT_MS, SLOW_DELETE);
+}
+
+async function deleteDiaryNoteNow(id: string, accountId: string) {
   const user_id = await userId(accountId);
   const { data, error } = await supabase.from('plant_logs').delete().eq('id', id).eq('user_id', user_id).is('plant_id', null).eq('log_type', 'note').select('id').single();
   if (error) throw new Error(error.message);

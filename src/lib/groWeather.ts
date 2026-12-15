@@ -136,6 +136,7 @@ export async function streamGroChat({ url, apiKey, messages, accessToken, onDelt
   let eventName = '';
   let finished = false;
   let receivedText = false;
+  let cutOff = false;
   const cancel = () => { void reader.cancel().catch(() => undefined); };
   signal.addEventListener('abort', cancel, { once: true });
 
@@ -159,6 +160,9 @@ export async function streamGroChat({ url, apiKey, messages, accessToken, onDelt
     const choice = Array.isArray(parsed.choices) && parsed.choices[0];
     const delta = record(choice) && record(choice.delta) ? choice.delta.content : undefined;
     if (typeof delta === 'string' && delta) { receivedText = true; onDelta(delta); }
+    // The gateway still sends [DONE] when the token limit stops the answer, so the reason is the only sign it is unfinished.
+    const reason = record(choice) && typeof choice.finish_reason === 'string' ? choice.finish_reason.toLowerCase() : '';
+    if (reason === 'length' || reason === 'max_tokens') cutOff = true;
   };
   const line = (value: string) => {
     if (value.endsWith('\r')) value = value.slice(0, -1);
@@ -182,6 +186,7 @@ export async function streamGroChat({ url, apiKey, messages, accessToken, onDelt
     if (signal.aborted) throw aborted();
     if (!receivedText) throw new GroStreamError('Gro gav inget svar. Försök igen.');
     if (!finished) throw new GroStreamError('Svaret från Gro avbröts innan det blev klart. Försök igen.');
+    if (cutOff) throw new GroStreamError('Svaret blev för långt och klipptes av. Be Gro fortsätta, eller ställ en kortare fråga.', undefined, 'answer_cut_off');
   } finally {
     signal.removeEventListener('abort', cancel);
     cancel();

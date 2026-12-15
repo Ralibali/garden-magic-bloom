@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BellPlus, BookOpen, Camera, Carrot, Check, ChevronDown, Flower2, Leaf, Loader2, MapPin, NotebookPen, Pencil, Plus, Search, Shovel, Sprout, X } from 'lucide-react';
@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { localDateKey } from '@/lib/gardenToday';
 import { DIARY_LABELS, filterDiary, validateDiaryNote, type DiaryEvent, type DiaryFilters, type DiaryKind } from '@/lib/diary';
 import { deleteDiaryNote, getDiary, getDiaryPhotoUrl, saveDiaryNote } from '@/lib/diaryApi';
+import { DeadlineError } from '@/lib/deadline';
 import { DiaryNoteConflict, readDiaryDraft, storeDiaryDraft, type DiaryNoteDraft } from '@/lib/diaryDraft';
 import gardenImage from '@/assets/hero-harvest-hands.jpg';
 
@@ -106,6 +107,8 @@ function AccountDiary({ accountId }: { accountId: string }) {
   const [linkNotice, setLinkNotice] = useState('');
   const [discardConfirm, setDiscardConfirm] = useState(false);
   const [originalDraft, setOriginalDraft] = useState({ note: '', date: '' });
+  const editorOpen = useRef(false);
+  useEffect(() => { editorOpen.current = !!editor; }, [editor]);
   const updateFilter = (patch: Partial<DiaryFilters>) => { setFilters(value => ({ ...value, ...patch })); setLimit(30); };
   const clearFilters = () => { setFilters(INITIAL_FILTERS); setLimit(30); };
   const openEditor = useCallback((event?: DiaryEvent, taskTitle?: unknown) => {
@@ -181,7 +184,8 @@ function AccountDiary({ accountId }: { accountId: string }) {
         setPendingDraft(null);
       }
       setSaveConflict(false);
-      setEditor(null);
+      // Stäng bara rutan om den visar det som just sparades.
+      setEditor(current => current && (draft.id ? current.id === draft.id : !current.id && current.clientId === draft.clientId) ? null : current);
       clearFilters();
       toast({ title: 'Sparat i din dagbok' });
       void queryClient.invalidateQueries({ queryKey: ['garden-diary', accountId], exact: true }).then(() => {
@@ -189,19 +193,27 @@ function AccountDiary({ accountId }: { accountId: string }) {
         setTargetEvent(`note-${saved.id}`);
       });
     },
-    onError: error => {
+    onError: (error, draft) => {
       const conflict = error instanceof DiaryNoteConflict;
       setSaveConflict(conflict);
-      setFormError(conflict ? error.message : 'Anteckningen kunde inte sparas. Din text finns kvar – försök igen.');
+      setFormError(conflict || error instanceof DeadlineError ? error.message : 'Anteckningen kunde inte sparas. Din text finns kvar – försök igen.');
+      // Stängde odlaren rutan medan den sparade? Öppna den igen med texten kvar.
+      if (!editorOpen.current) {
+        setEditor(draft);
+        setDiscardConfirm(false);
+      }
     },
   });
   const remove = useMutation({
     mutationFn: (id: string) => deleteDiaryNote(id, accountId),
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['garden-diary', accountId], exact: true }); setEditor(null); toast({ title: 'Anteckningen är borttagen' }); },
-    onError: () => setFormError('Anteckningen kunde inte tas bort. Försök igen.'),
+    onError: error => setFormError(error instanceof DeadlineError ? error.message : 'Anteckningen kunde inte tas bort. Försök igen.'),
   });
   const closeEditor = () => {
-    if (save.isPending || remove.isPending) return;
+    // Medan den sparar går rutan att stänga. Utkastet finns kvar, och
+    // rutan öppnas igen om sparningen misslyckas.
+    if (save.isPending) { setEditor(null); return; }
+    if (remove.isPending) return;
     if (editor && (editor.note !== originalDraft.note || editor.date !== originalDraft.date)) { setDiscardConfirm(true); return; }
     setEditor(null);
   };

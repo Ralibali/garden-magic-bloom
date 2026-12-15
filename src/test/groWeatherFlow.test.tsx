@@ -63,7 +63,7 @@ function show(path = '/app/gro', state: unknown = defaultState()) {
   return { ...view, client, switchAccount: (account: string) => { mocks.account = account; view.rerender(<App />); } };
 }
 beforeEach(() => {
-  vi.clearAllMocks(); localStorage.clear(); mocks.account = 'grower-a'; mocks.premium = false;
+  vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); mocks.account = 'grower-a'; mocks.premium = false;
   mocks.session.mockImplementation(async () => ({ data: { session: { user: { id: mocks.account }, access_token: `token-${mocks.account}` } } }));
   mocks.consent.mockImplementation(() => undefined);
   mocks.fetch.mockImplementation(async () => reply('Svar för odlingen', weather));
@@ -229,5 +229,63 @@ describe('Gro account and request isolation', () => {
     expect(screen.getByRole('textbox', { name: 'Fråga till Gro' })).toHaveValue('');
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
     expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('Gro answers that stop early, and reloads', () => {
+  it('marks an answer the token limit stopped as unfinished instead of showing it as complete', async () => {
+    mocks.fetch.mockResolvedValue(new Response(textEvent('Täck jordgubbarna först') + event({ choices: [{ delta: {}, finish_reason: 'length' }] }) + 'data: [DONE]\n\n'));
+    show(); fireEvent.click(screen.getByRole('button', { name: 'Skicka fråga' }));
+    expect(await screen.findByText('Svaret avbröts. Du kan ställa frågan igen.')).toBeVisible();
+    expect(screen.getByText('Täck jordgubbarna först')).toBeVisible();
+    expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringContaining('klipptes av') }));
+    expect(localStorage.getItem('gro-daily-usage:grower-a')).toBeNull();
+  });
+
+  it('keeps the conversation after a reload and does not ask for a new welcome', async () => {
+    mocks.fetch.mockResolvedValue(reply('Välkommen, vattna tomaterna', weather));
+    const first = show('/app/gro', null);
+    expect(await screen.findByText('Välkommen, vattna tomaterna')).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Fråga till Gro' })).not.toBeDisabled());
+    first.unmount();
+    show('/app/gro', null);
+    expect(screen.getByText('Välkommen, vattna tomaterna')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Väderunderlag' })).toBeVisible();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+  });
+
+  it('never shows another account its saved conversation', async () => {
+    mocks.fetch.mockResolvedValue(reply('Privat råd för A'));
+    const view = show('/app/gro', null);
+    expect(await screen.findByText('Privat råd för A')).toBeVisible();
+    mocks.fetch.mockResolvedValue(reply('Välkommen B'));
+    view.switchAccount('grower-b');
+    expect(await screen.findByText('Välkommen B')).toBeVisible();
+    expect(screen.queryByText('Privat råd för A')).not.toBeInTheDocument();
+  });
+
+  it('shows a way forward instead of an empty view when the welcome fails', async () => {
+    mocks.fetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Gro tog för lång tid på sig. Försök igen.' }), { status: 504 }))
+      .mockResolvedValueOnce(reply('Det viktigaste nu är att täcka rabatterna'));
+    show('/app/gro', null);
+    const retry = await screen.findByRole('button', { name: 'Vad är viktigast just nu?' });
+    expect(screen.getByText('Fråga Gro om din odling')).toBeVisible();
+    fireEvent.click(retry);
+    expect(await screen.findByText('Det viktigaste nu är att täcka rabatterna')).toBeVisible();
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(mocks.fetch.mock.calls[1][1].body)).toEqual({ messages: [] });
+  });
+
+  it('starts a new conversation on request and forgets the old one', async () => {
+    mocks.fetch.mockResolvedValue(reply('Gammalt råd'));
+    const first = show('/app/gro', null);
+    expect(await screen.findByText('Gammalt råd')).toBeVisible();
+    fireEvent.click(await screen.findByRole('button', { name: 'Nytt samtal' }));
+    expect(screen.queryByText('Gammalt råd')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Vad är viktigast just nu?' })).toBeVisible();
+    first.unmount();
+    show('/app/gro', null);
+    expect(screen.queryByText('Gammalt råd')).not.toBeInTheDocument();
   });
 });

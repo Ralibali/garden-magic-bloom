@@ -55,6 +55,7 @@ serve(async (req) => {
       customer_email: customerId ? undefined : user.email,
       line_items: [{ price: priceId, quantity: 1 }],
       mode: "subscription",
+      locale: "sv",
       client_reference_id: user.id,
       subscription_data: { metadata: { user_id: user.id, app: "odlingsdagboken" } },
       success_url: `${ALLOWED_ORIGINS.includes(req.headers.get("origin") || "") ? req.headers.get("origin") : ALLOWED_ORIGINS[0]}/app/premium?success=true`,

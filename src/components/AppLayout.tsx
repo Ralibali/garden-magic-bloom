@@ -7,7 +7,7 @@ import { MobileNav } from './MobileNav';
 import PublicPlanHandoff from './PublicPlanHandoff';
 import { consumeIntentNavigation } from '@/lib/productIntent';
 import { Bell, Menu, Sprout } from 'lucide-react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import AppPageTransition from './AppPageTransition';
 import { Button } from '@/components/ui/button';
 import { NavLink } from '@/components/NavLink';
 import BrandMark from '@/components/BrandMark';
@@ -70,12 +70,6 @@ function getRouteMeta(pathname: string) {
   return routeMeta.find(item => pathname.startsWith(item.path)) || { title: 'Odlingsdagboken', subtitle: 'Planera, följ upp och lär' };
 }
 
-const pageVariants = {
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -6 },
-};
-
 function ContentLoader() {
   return <div className="flex items-center justify-center py-28"><div className="premium-panel flex flex-col items-center gap-3 px-8 py-7"><div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center"><Sprout className="h-6 w-6 text-primary animate-pulse" /></div><p className="text-sm text-muted-foreground">Förbereder din odling…</p></div></div>;
 }
@@ -83,7 +77,6 @@ function ContentLoader() {
 export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const reduceMotion = useReducedMotion();
   const mainRef = useRef<HTMLElement>(null);
   const previousPath = useRef(location.pathname);
   const { plan, dismiss } = useSavedPublicPlan();
@@ -123,12 +116,10 @@ export default function AppLayout() {
           <main id="app-main-content" ref={mainRef} tabIndex={-1} className="flex-1 px-4 py-6 sm:p-6 lg:p-8 pb-28 md:pb-10 relative z-10">
             <div className="w-full max-w-[1216px] mx-auto">
               <Suspense fallback={<ContentLoader />}>
-                <AnimatePresence mode="wait">
-                  <motion.div key={location.pathname} variants={pageVariants} initial={reduceMotion ? false : "initial"} animate="animate" exit={reduceMotion ? { opacity: 1 } : "exit"} transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }} className="space-y-6">
-                    {plan && location.pathname !== '/app' && <PublicPlanHandoff plan={plan} onNavigate={(path, state) => navigate(path, state ? { state } : undefined)} onDismiss={dismiss} />}
-                    <Outlet />
-                  </motion.div>
-                </AnimatePresence>
+                <AppPageTransition>
+                  {plan && location.pathname !== '/app' && <PublicPlanHandoff plan={plan} onNavigate={(path, state) => navigate(path, state ? { state } : undefined)} onDismiss={dismiss} />}
+                  <Outlet />
+                </AppPageTransition>
               </Suspense>
             </div>
           </main>

@@ -1,15 +1,26 @@
 import type { GardenForecast } from "./gardenForecast.ts";
 
-/** One deadline covers both the gateway request and consumption of its response body. */
-export function coachRequestDeadline(requestSignal: AbortSignal, timeoutMs = 60_000) {
+/**
+ * Stops the gateway request if it goes quiet for `idleMs`, or runs past `totalMs`.
+ * Each chunk from the gateway resets the quiet timer, so a long answer that keeps
+ * arriving is not cut off. The total stays below the 150 s edge-function limit.
+ */
+export function coachRequestDeadline(requestSignal: AbortSignal, idleMs = 60_000, totalMs = 140_000) {
   const controller = new AbortController();
   const abort = () => controller.abort(requestSignal.reason);
   if (requestSignal.aborted) abort();
   else requestSignal.addEventListener("abort", abort, { once: true });
-  const timer = setTimeout(() => controller.abort(new DOMException("Gro timed out", "TimeoutError")), timeoutMs);
+  const timeout = () => controller.abort(new DOMException("Gro timed out", "TimeoutError"));
+  let idle = setTimeout(timeout, idleMs);
+  const total = setTimeout(timeout, totalMs);
   return {
     controller,
-    dispose() { clearTimeout(timer); requestSignal.removeEventListener("abort", abort); },
+    touch() {
+      if (controller.signal.aborted) return;
+      clearTimeout(idle);
+      idle = setTimeout(timeout, idleMs);
+    },
+    dispose() { clearTimeout(idle); clearTimeout(total); requestSignal.removeEventListener("abort", abort); },
   };
 }
 
@@ -45,7 +56,7 @@ export function withWeatherContext(
         const { done, value } = await reader.read();
         if (closed) return;
         if (done) { finish(); controller.close(); }
-        else controller.enqueue(value);
+        else { deadline.touch(); controller.enqueue(value); }
       } catch (error) {
         if (closed) return;
         finish();

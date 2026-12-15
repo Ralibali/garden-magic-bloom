@@ -6,11 +6,13 @@ import Premium from '@/pages/Premium';
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(), refreshSession: vi.fn(), toast: vi.fn(), trackEvent: vi.fn(), native: vi.fn(),
+  user: { id: 'gardener', subscription_status: 'free', access_type: 'free' } as Record<string, unknown>,
+  refreshProfile: vi.fn(),
 }));
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: { functions: { invoke: mocks.invoke }, auth: { refreshSession: mocks.refreshSession } },
 }));
-vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'gardener', subscription_status: 'free' } }) }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.user, refreshProfile: mocks.refreshProfile }) }));
 vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/lib/analytics', () => ({ trackEvent: mocks.trackEvent }));
 vi.mock('@/lib/plausible', () => ({ track: vi.fn(), trackOnce: vi.fn() }));
@@ -40,6 +42,7 @@ beforeEach(() => {
   mocks.invoke.mockReset().mockResolvedValue({ data: { url: CHECKOUT_URL }, error: null });
   mocks.refreshSession.mockReset();
   mocks.native.mockReturnValue(false);
+  mocks.user = { id: 'gardener', subscription_status: 'free', access_type: 'free' };
   localStorage.clear();
   Object.defineProperty(window, 'location', { configurable: true, value: { href: 'http://localhost/app/premium' } });
 });
@@ -155,5 +158,35 @@ describe('Plus checkout customer flow', () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
     expect(mocks.refreshSession).not.toHaveBeenCalled();
     expect(mocks.trackEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('Plus page states', () => {
+  it('waits for the checked subscription instead of switching from consent to the portal', () => {
+    mocks.user = { id: 'gardener', subscription_status: 'free' };
+    show();
+    expect(screen.getByText('Hämtar ditt abonnemang…')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fortsätt till betalning' })).not.toBeInTheDocument();
+  });
+
+  it('shows only the portal for an account that already pays through Stripe', () => {
+    mocks.user = { id: 'gardener', subscription_status: 'premium', access_type: 'stripe_trial', can_manage_subscription: true };
+    show();
+    expect(screen.getByRole('button', { name: 'Hantera abonnemang' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Fortsätt till betalning' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Bekräfta samtycket i kortet ovan/)).not.toBeInTheDocument();
+  });
+
+  it('never leaves the lower payment button locked: it points to the consent box first', async () => {
+    show();
+    const lower = screen.getByRole('button', { name: 'Fortsätt till betalning' });
+    expect(lower).toBeEnabled();
+    fireEvent.click(lower);
+    expect(screen.getByRole('checkbox')).toHaveFocus();
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(lower);
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledOnce());
   });
 });

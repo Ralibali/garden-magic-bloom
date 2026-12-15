@@ -66,6 +66,28 @@ describe("Gro weather SSE forwarding", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("lets a long answer keep streaming while chunks arrive, but still stops at the total limit", async () => {
+    let upstreamController: ReadableStreamDefaultController<Uint8Array>;
+    const cancel = vi.fn();
+    const upstream = new ReadableStream<Uint8Array>({ start(controller) { upstreamController = controller; }, cancel });
+    const deadline = coachRequestDeadline(new AbortController().signal);
+    const reader = withWeatherContext(upstream, weather, deadline).getReader();
+    await reader.read();
+    for (let second = 0; second < 120; second += 40) {
+      await vi.advanceTimersByTimeAsync(40_000);
+      const reading = reader.read();
+      upstreamController!.enqueue(encode(`data: {"choices":[{"delta":{"content":"del ${second}"}}]}\n\n`));
+      expect(new TextDecoder().decode((await reading).value)).toContain(`del ${second}`);
+    }
+    expect(deadline.controller.signal.aborted).toBe(false);
+    const reading = reader.read();
+    const rejection = expect(reading).rejects.toMatchObject({ name: "TimeoutError" });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await rejection;
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("does not report upstream failure as successful end of stream", async () => {
     let upstreamController: ReadableStreamDefaultController<Uint8Array>;
     const upstream = new ReadableStream<Uint8Array>({ start(controller) { upstreamController = controller; } });

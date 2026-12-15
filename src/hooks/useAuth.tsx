@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { markLeadConverted, trackEvent } from '@/lib/analytics';
 import { plausibleEvent, track, trackOnce } from '@/lib/plausible';
+import { clearGroConversations } from '@/lib/groConversation';
 
 interface UserProfile {
   id: string;
@@ -260,6 +261,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     activeUserId.current = null;
     setUser(null);
     sessionStorage.removeItem('_sid');
+    clearGroConversations();
   };
 
   return (

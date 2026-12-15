@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { deleteDiaryNote, saveDiaryNote } from '@/lib/diaryApi';
+import { DIARY_SAVE_TIMEOUT_MS, deleteDiaryNote, saveDiaryNote } from '@/lib/diaryApi';
 import { getSeasonSummaries, upsertSeasonSummary } from '@/lib/api';
 import { DiaryNoteConflict } from '@/lib/diaryDraft';
 
@@ -91,5 +91,20 @@ describe('season reflections', () => {
     await expect(getSeasonSummaries(undefined, 'previous-user')).rejects.toThrow();
     await expect(upsertSeasonSummary({ bed_id: 'bed', year: 2024, learnings: 'Mer stöd' }, 'previous-user')).rejects.toThrow();
     expect(http).not.toHaveBeenCalled();
+  });
+});
+
+describe('diary save time limit', () => {
+  it('stops waiting after the time limit so the gardener can try again', async () => {
+    vi.useFakeTimers();
+    try {
+      http.mockImplementation(() => new Promise(() => {}));
+      const pending = saveDiaryNote(draft);
+      const result = expect(pending).rejects.toThrow('Det tog för lång tid att spara');
+      await vi.advanceTimersByTimeAsync(DIARY_SAVE_TIMEOUT_MS);
+      await result;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

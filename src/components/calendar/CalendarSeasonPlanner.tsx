@@ -40,10 +40,13 @@ export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today,
 
   const plan = useMemo(() => (includeCurrentWindows ? buildPlanWithCurrentWindows : buildSeasonPlan)([...selected], zone, year, today), [selected, zone, year, today, includeCurrentWindows]);
   const fresh = useMemo(() => plan.filter((item) => !existingKeys.has(item.key)), [plan, existingKeys]);
+  // Dates in the chosen season that are already behind us are left out; say so instead of switching year quietly.
+  const passed = useMemo(() => buildSeasonPlan([...selected], zone, year, '0000-01-01').filter((item) => item.date < today).length, [selected, zone, year, today]);
+  const seasonOver = selected.size > 0 && passed > 0 && plan.length === 0;
   const byMonth = useMemo(() => {
-    const groups = new Map<number, SeasonPlanItem[]>();
+    const groups = new Map<string, SeasonPlanItem[]>();
     for (const item of fresh) {
-      const month = Number(item.date.slice(5, 7));
+      const month = item.date.slice(0, 7);
       groups.set(month, [...(groups.get(month) ?? []), item]);
     }
     return [...groups.entries()];
@@ -77,7 +80,7 @@ export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today,
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2" role="group" aria-label="Säsong">
           <span className="text-sm font-medium">Säsong</span>
           {[thisYear, thisYear + 1].map((y) => (
             <button
@@ -122,14 +125,18 @@ export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today,
 
         <div className="rounded-2xl border border-border/70 bg-muted/25 p-3">
           <p className="text-sm font-semibold">
-            {fresh.length ? `${fresh.length} ${fresh.length === 1 ? 'ny påminnelse' : 'nya påminnelser'}` : selected.size ? 'Inget nytt att lägga in' : 'Välj minst en gröda'}
+            {fresh.length ? `${fresh.length} ${fresh.length === 1 ? 'ny påminnelse' : 'nya påminnelser'} för säsong ${year}` : seasonOver ? `Säsong ${year} är redan förbi för de valda grödorna` : selected.size ? 'Inget nytt att lägga in' : 'Välj minst en gröda'}
             {plan.length > fresh.length && <span className="font-normal text-muted-foreground"> · {plan.length - fresh.length} finns redan</span>}
           </p>
+          {passed > 0 && !seasonOver && <p className="mt-1 text-xs text-muted-foreground">{passed} datum i säsong {year} har redan passerat och läggs inte in.</p>}
+          {seasonOver && year === thisYear && (
+            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setYear(thisYear + 1)}>Planera {thisYear + 1} i stället</Button>
+          )}
           {byMonth.length > 0 && (
             <div className="mt-2 max-h-56 space-y-2 overflow-y-auto pr-1">
               {byMonth.map(([month, items]) => (
                 <div key={month}>
-                  <p className="text-[11px] font-semibold first-letter:uppercase text-muted-foreground">{MONTHS_SV[month - 1]}</p>
+                  <p className="text-[11px] font-semibold first-letter:uppercase text-muted-foreground">{MONTHS_SV[Number(month.slice(5, 7)) - 1]} {month.slice(0, 4)}</p>
                   <ul className="mt-1 space-y-0.5">
                     {items.map((item) => (
                       <li key={item.key} className="flex items-center gap-2 text-xs">
@@ -148,7 +155,7 @@ export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today,
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={progress !== null}>Avbryt</Button>
           <Button onClick={() => void create()} disabled={!fresh.length || progress !== null} className="gap-2">
-            {progress !== null ? <><Loader2 className="h-4 w-4 animate-spin" /> Sparar {progress}/{fresh.length}</> : <>{fresh.length === 1 ? 'Lägg in 1 påminnelse' : `Lägg in ${fresh.length || ''} påminnelser`}</>}
+            {progress !== null ? <><Loader2 className="h-4 w-4 animate-spin" /> Sparar {progress}/{fresh.length}</> : <>{fresh.length === 1 ? `Lägg in 1 påminnelse för ${year}` : `Lägg in ${fresh.length || ''} påminnelser för ${year}`}</>}
           </Button>
         </DialogFooter>
       </DialogContent>

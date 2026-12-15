@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DiaryEvent } from '@/lib/diary';
+import { DeadlineError } from '@/lib/deadline';
 const mocks = vi.hoisted(() => ({ accountId: 'gardener', getDiary: vi.fn(), saveDiaryNote: vi.fn(), deleteDiaryNote: vi.fn(), toast: vi.fn(), getSeasonSummaries: vi.fn(), upsertSeasonSummary: vi.fn() }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: mocks.accountId } }) }));
 vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
@@ -160,6 +161,21 @@ describe('diary interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Spara i dagboken' }));
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Sparat i din dagbok' })));
     expect(screen.queryByLabelText('Vad hände i odlingen?')).not.toBeInTheDocument();
+  });
+  it('can be closed while a slow save is running and reopens with the text if the save gives up', async () => {
+    let giveUp: (error: Error) => void = () => {};
+    mocks.saveDiaryNote.mockImplementationOnce(() => new Promise((_, reject) => { giveUp = reject; }));
+    show(<Timeline />);
+    fireEvent.click(screen.getByRole('button', { name: 'Skriv i dagboken' }));
+    fireEvent.change(screen.getByLabelText('Vad hände i odlingen?'), { target: { value: 'Första gurkan.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Spara i dagboken' }));
+    expect(await screen.findByRole('button', { name: 'Sparar…' })).toBeDisabled();
+    fireEvent.keyDown(screen.getByLabelText('Vad hände i odlingen?'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByLabelText('Vad hände i odlingen?')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Fortsätt med utkast' })).toBeInTheDocument();
+    giveUp(new DeadlineError('Det tog för lång tid att spara. Din text finns kvar – försök igen.'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Det tog för lång tid att spara');
+    expect(screen.getByLabelText('Vad hände i odlingen?')).toHaveValue('Första gurkan.');
   });
 });
 

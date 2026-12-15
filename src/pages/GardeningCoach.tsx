@@ -15,14 +15,15 @@ import { recordProductActivity } from '@/lib/analytics';
 import { localDateKey } from '@/lib/gardenToday';
 import { approximateDataUrlBytes, compressImageFile, isImageDataUrl } from '@/lib/images';
 import GroWeatherContext from '@/components/garden/GroWeatherContext';
-import { GroStreamError, streamGroChat, type GroMessage, type GroWeather } from '@/lib/groWeather';
+import { GroStreamError, streamGroChat, type GroWeather } from '@/lib/groWeather';
+import { readGroConversation, storeGroConversation, type GroConversationMessage } from '@/lib/groConversation';
 
 const FREE_DAILY_LIMIT = 3;
 const COACH_USAGE_KEY = 'gro-daily-usage';
 const COACH_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/gardening-coach`;
 const MAX_IMAGE_BYTES = 1_500_000;
 
-type Msg = GroMessage & { interrupted?: boolean };
+type Msg = GroConversationMessage;
 
 function getDailyUsage(userId: string): { count: number; date: string } {
   try {
@@ -88,7 +89,7 @@ function AccountGardeningCoach({ accountId, isPremium }: { accountId: string; is
   const navigate = useNavigate();
   const location = useLocation();
   const initialContext = linkedContext(location.state, accountId);
-  const [messages, setMessages] = useState<Msg[]>([]);
+  const [messages, setMessages] = useState<Msg[]>(() => readGroConversation(accountId));
   const [input, setInput] = useState(initialContext?.prompt || '');
   const [contextPrompt, setContextPrompt] = useState(initialContext ? initialContext.prompt || 'Bilden kommer från din fotodagbok.' : '');
   const [contextSource, setContextSource] = useState(initialContext?.source || 'gro');
@@ -101,7 +102,8 @@ function AccountGardeningCoach({ accountId, isPremium }: { accountId: string; is
   const fileRef = useRef<HTMLInputElement>(null);
   const active = useRef(true);
   const request = useRef<{ id: string; controller: AbortController } | null>(null);
-  const welcome = useRef<'pending' | 'started' | 'suppressed'>(hasLinkedState(location.state) ? 'suppressed' : 'pending');
+  // A saved conversation from before a reload replaces the welcome, so it is not asked for again.
+  const welcome = useRef<'pending' | 'started' | 'suppressed'>(hasLinkedState(location.state) || messages.length ? 'suppressed' : 'pending');
   const scrollTimer = useRef<number>();
   const focusTimer = useRef<number>();
 
@@ -122,6 +124,11 @@ function AccountGardeningCoach({ accountId, isPremium }: { accountId: string; is
       window.clearTimeout(focusTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    // The answer being written is saved once it is done; a reload mid-answer keeps the question.
+    storeGroConversation(accountId, streamingId ? messages.filter(message => message.id !== streamingId) : messages);
+  }, [accountId, messages, streamingId]);
 
   const sendMessages = useCallback(async (nextMessages: Msg[]) => {
     if (!active.current || request.current) return false;
@@ -253,6 +260,17 @@ function AccountGardeningCoach({ accountId, isPremium }: { accountId: string; is
     }
   };
 
+  const askForPriorities = () => {
+    if (loading || request.current || !active.current) return;
+    welcome.current = 'started';
+    void sendMessages([]);
+  };
+
+  const startNewConversation = () => {
+    if (loading || request.current) return;
+    setMessages([]);
+  };
+
   const clearLinkedContext = () => {
     setContextPrompt('');
     setContextSource('gro');
@@ -265,13 +283,22 @@ function AccountGardeningCoach({ accountId, isPremium }: { accountId: string; is
       <FadeIn>
         <header className="botanical-panel flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
           <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08]"><Leaf className="h-5 w-5 text-lime-200" /></div><div><h1 className="font-serif text-xl text-white">Gro</h1><p className="text-xs text-white/55">Din odling, din historik, konkreta nästa steg</p></div></div>
-          {!isPremium && <div className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-[10px] font-semibold text-white/70">{remaining} frågor kvar idag</div>}
+          <div className="flex items-center gap-2">
+            {!!messages.length && !loading && <button type="button" onClick={startNewConversation} className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-[10px] font-semibold text-white/80 hover:bg-white/[0.12]">Nytt samtal</button>}
+            {!isPremium && <div className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1.5 text-[10px] font-semibold text-white/70">{remaining} frågor kvar idag</div>}
+          </div>
         </header>
       </FadeIn>
 
       {!isPremium && remaining <= 0 && <GroUpsell />}
 
       <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-4 scroll-smooth sm:p-5">
+        {!messages.length && !loading && welcome.current !== 'pending' && <div className="mx-auto max-w-sm py-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-xl">🌿</div>
+          <h2 className="mt-3 font-serif text-lg">Fråga Gro om din odling</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Skriv en fråga nedan, eller låt Gro gå igenom vad som är viktigast i din odling just nu.</p>
+          <Button type="button" variant="outline" className="mt-4" onClick={askForPriorities}><Sparkles className="h-4 w-4" /> Vad är viktigast just nu?</Button>
+        </div>}
         {messages.map((message, index) => (
           <div key={message.id || index} className={`flex items-end gap-2 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             {message.role === 'assistant' && <div className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10"><span className="text-sm">🌿</span></div>}

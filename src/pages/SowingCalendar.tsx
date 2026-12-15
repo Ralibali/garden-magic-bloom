@@ -288,7 +288,9 @@ export default function SowingCalendar() {
     }
     await queryClient.invalidateQueries({ queryKey: ['reminder-settings'] });
     if (created === items.length) {
-      toast({ title: `Säsongen är planerad 🌱`, description: `${created} påminnelser ligger nu i kalendern och påminnelselistan.` });
+      const first = items.reduce((earliest, item) => item.date < earliest ? item.date : earliest, items[0]?.date ?? today);
+      const firstLabel = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${first}T12:00:00`));
+      toast({ title: `Säsongen är planerad 🌱`, description: `${created} påminnelser ligger nu i kalendern och påminnelselistan. Den första gäller ${firstLabel}.` });
     } else {
       toast({ title: 'Planen sparades bara delvis', description: `${created} av ${items.length} påminnelser sparades. Försök igen – det som redan finns läggs inte in två gånger.`, variant: 'destructive' });
     }

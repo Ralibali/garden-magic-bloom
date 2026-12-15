@@ -1,7 +1,7 @@
 import LabeledField from '@/components/LabeledField';
 import QueryErrorState from '@/components/QueryErrorState';
 import { isNativeApp } from '@/lib/native';
-import { localDateKey } from '@/lib/gardenToday';
+import { addDaysToDateKey, localDateKey } from '@/lib/gardenToday';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -311,12 +311,11 @@ const AccountSowings = ({ accountId }: { accountId: string }) => {
 
   const reminderMutation = useMutation({
     mutationFn: async (sowing: any) => {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
       const payload = reminderFromSowing(sowing, {
         title: `Kontrollera skördeläget för ${sowing.variety}`,
         type: 'other',
-        date: tomorrow.toISOString().slice(0, 10),
+        // Local date: toISOString() is UTC and gave today instead of tomorrow late in the evening.
+        date: addDaysToDateKey(localDateKey(), 1),
       });
       const ok = await addReminder({
         ...payload,
