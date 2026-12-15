@@ -28,11 +28,13 @@ import Funktioner from "./pages/Funktioner";
 import HurDetFungerar from "./pages/HurDetFungerar";
 
 // Lazy: everything behind auth
+const ShopPublic = React.lazy(() => import("./butik/Store"));
 const AppLayout = React.lazy(() => import("./components/AppLayout"));
 const FieldJournal = React.lazy(() => import('./pages/FieldJournal'));
 const DeleteAccountInfo = React.lazy(() => import('./pages/DeleteAccountInfo'));
 const Dashboard = React.lazy(() => import("./pages/Dashboard"));
 const Beds = React.lazy(() => import("./pages/Beds"));
+const GardenCarePass = React.lazy(() => import('./pages/GardenCarePass'));
 const Sowings = React.lazy(() => import("./pages/Sowings"));
 const Harvests = React.lazy(() => import("./pages/Harvests"));
 const Statistics = React.lazy(() => import("./pages/Statistics"));
@@ -191,11 +193,16 @@ const AppRoutes = () => (
     <ErrorBoundary>
       <Suspense fallback={<LoadingFallback />}>
         <Routes>
+          <Route path="/butik" element={<ShopPublic />} />
+          <Route path="/butik/angra" element={<ShopPublic />} />
+          <Route path="/butik/integritet" element={<ShopPublic />} />
+          <Route path="/butik/villkor" element={<ShopPublic />} />
           <Route path="/" element={isNativeApp() ? <NativeStart loadingScreen={<LoadingFallback />} /> : <GrowthHome />} />
           <Route path="/faltdagbok" element={<FieldJournal />} />
           <Route path="/radera-konto" element={<DeleteAccountInfo />} />
           <Route path="/login" element={<Login />} />
           <Route path="/auth/garden-invite" element={<GardenInvite />} />
+          <Route path="/auth/garden-care" element={<GardenCarePass />} />
           <Route path="/auth/connect" element={<ConnectAccount />} />
           <Route path="/auth/confirm" element={<ConfirmEmail />} />
           <Route path="/villkor" element={<Navigate to="/terms" replace />} />

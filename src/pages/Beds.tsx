@@ -3,6 +3,8 @@ import QueryErrorState from '@/components/QueryErrorState';
 import { GardenHensCycle } from '../../packages/app-foundation/src/GardenHensCycle';
 import { gardenExpansionEnabled } from '@/lib/gardenFeatures';
 import GardenPlanner from '@/components/garden/GardenPlanner';
+import GardenCareManager from '@/components/garden/GardenCareManager';
+import { gardenCareEnabled } from '@/lib/gardenCare';
 import { isNativeApp } from '@/lib/native';
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -118,6 +120,7 @@ const Beds = () => {
 
       <GardenHensCycle action={<Button variant="outline" onClick={()=>navigate('/app/gro',{state:{prompt:'Jag vill planera näring till mina bäddar med kompost eller komposterad hönsgödsel. Fråga vad jag har, vilka grödor jag odlar och hur bäddarna ser ut innan du ger råd.'}})}>Fråga Gro om näring till bäddarna</Button>} />
       {gardenExpansionEnabled && !isLoading && !isError && <GardenPlanner beds={beds ?? []} onCreate={() => setOpen(true)} />}
+      {gardenCareEnabled && !isLoading && !isError && <GardenCareManager beds={beds ?? []} />}
 
       {isError ? <QueryErrorState title="Odlingsplatserna kunde inte hämtas" onRetry={() => void refetch()} retrying={isFetching} /> : isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">{[1, 2, 3].map(item => <Skeleton key={item} className="h-64 rounded-[1.35rem]" />)}</div>
