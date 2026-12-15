@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { ZONE_FACTS, ZONE_RULES_PROMPT, invertedZoneClaims } from "../_shared/swedishZoneFacts.ts";
+import { ZONE_FACTS, ZONE_RULES_PROMPT, zoneValidationErrors } from "../_shared/swedishZoneFacts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -53,17 +53,6 @@ function validateSwedishContent(generated: any): { valid: boolean; errors: strin
   ];
   for (const term of forbiddenTerms) {
     if (text.includes(term)) errors.push(`Förbjuden term: ${term.trim()}`);
-  }
-
-  for (const claim of invertedZoneClaims(JSON.stringify(generated))) {
-    errors.push(`Omvänd zon (zon 1 är mildast, zon 8 kallast): ${claim.slice(0, 160)}`);
-  }
-
-  if (generated.zone_min != null && (generated.zone_min < 1 || generated.zone_min > 8)) {
-    errors.push(`zone_min utanför svenska systemet: ${generated.zone_min}`);
-  }
-  if (generated.zone_max != null && (generated.zone_max < 1 || generated.zone_max > 8)) {
-    errors.push(`zone_max utanför svenska systemet: ${generated.zone_max}`);
   }
 
   // Strukturkontroller — generösare gränser eftersom LLM:s inte räknar tecken exakt
@@ -249,12 +238,12 @@ function monthPrompt(monthName: string, monthNumber: number): string {
 
 Krav:
 - intro: 150–200 ord
-- content_html: HTML med sektionerna "Så här" (uppdelat i inomhus/utomhus), "Skörda" och "Skötsel"
+- content_html: HTML med fyra h2-rubriker för sådd inomhus, sådd utomhus, skörd och skötsel
 - tasks: 5–10 konkreta trädgårdssysslor
 - frost_risk: bedöm för Sverige generellt
 - avg_temp_south/middle/north: typiska medeltemperaturer i °C
 - daylight_hours_avg: genomsnittliga dagsljustimmar
-- faq: minst 5 par med riktiga svenska söksträngar (t.ex. "Vad ska man så i ${monthName}?", "Vad kan man skörda i ${monthName}?")
+- faq: minst 6 par med riktiga svenska söksträngar (t.ex. "Vad ska man så i ${monthName}?", "Vad kan man skörda i ${monthName}?")
 
 Anropa save_month_content med resultatet.`;
 }
@@ -267,8 +256,8 @@ Krav:
 - typical_regions: lista svenska orter/landskap som tillhör zonen
 - suitable_categories: vilka kategorier som passar (grönsak, frukt, bär, krydda, blomma, rotfrukt)
 - Klimatdata: frostfria dagar (min/max), första/sista frost, lägsta vintertemperatur
-- content_html: HTML med utmaningar och tips för zonen
-- faq: minst 5 par (t.ex. "Vilka växter passar i zon ${zoneNumber}?", "När är sista frost i zon ${zoneNumber}?")
+- content_html: HTML med minst fyra h2-rubriker om klimat, växtval, utmaningar och tips för zonen
+- faq: minst 6 par (t.ex. "Vilka växter passar i zon ${zoneNumber}?", "När är sista frost i zon ${zoneNumber}?")
 
 Exempelorter för zon ${zoneNumber}: ${ZONE_FACTS[zoneNumber - 1].places.join(", ")}.
 
@@ -351,6 +340,27 @@ async function logGeneration(
   }
 }
 
+// En felvänd zon får inte ersätta en publicerad sida med ett felaktigt utkast.
+// Spara i genereringsloggen och låt adminvyn visa felet för både batch och enstaka anrop.
+async function rejectInvalidZones(
+  adminClient: Parameters<typeof logGeneration>[0],
+  type: string,
+  slug: string,
+  prompt: string,
+  result: Record<string, unknown>,
+) {
+  const errors = zoneValidationErrors(result);
+  if (!errors.length) return null;
+  await logGeneration(adminClient, {
+    type, target_slug: slug, input_prompt: prompt, output_json: result,
+    validation_errors: errors, status: "failed",
+  });
+  return new Response(JSON.stringify({
+    success: false, type, slug, validation: { valid: false, errors },
+    error: `Zonfel. Inget sparades på sidan. ${errors[0]}`,
+  }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+}
+
 // ---------- Main handler ----------
 
 serve(async (req) => {
@@ -393,6 +403,8 @@ serve(async (req) => {
       let validation = { valid: true, errors: [] as string[] };
       try {
         result = await callAI(prompt, PLANT_TOOL, "save_plant_content");
+        const rejection = await rejectInvalidZones(adminClient, type, slug, prompt, result);
+        if (rejection) return rejection;
         validation = validateSwedishContent(result);
       } catch (err: any) {
         await logGeneration(adminClient, {
@@ -465,6 +477,8 @@ serve(async (req) => {
       let validation = { valid: true, errors: [] as string[] };
       try {
         result = await callAI(prompt, MONTH_TOOL, "save_month_content");
+        const rejection = await rejectInvalidZones(adminClient, type, monthName, prompt, result);
+        if (rejection) return rejection;
         validation = validateSwedishContent(result);
       } catch (err: any) {
         await logGeneration(adminClient, {
@@ -509,13 +523,15 @@ serve(async (req) => {
     }
 
     if (type === "zone") {
-      if (!zoneNumber || zoneNumber < 1 || zoneNumber > 8) throw new Error("zoneNumber 1-8 krävs");
+      if (!zoneNumber || !Number.isInteger(zoneNumber) || zoneNumber < 1 || zoneNumber > 8) throw new Error("zoneNumber 1-8 krävs");
       const zoneSlug = `zon-${zoneNumber}`;
       const prompt = zonePrompt(zoneNumber);
       let result: any = null;
       let validation = { valid: true, errors: [] as string[] };
       try {
         result = await callAI(prompt, ZONE_TOOL, "save_zone_content");
+        const rejection = await rejectInvalidZones(adminClient, type, zoneSlug, prompt, result);
+        if (rejection) return rejection;
         validation = validateSwedishContent(result);
       } catch (err: any) {
         await logGeneration(adminClient, {
