@@ -17,6 +17,7 @@ import { valueForHarvest, pricePerKgFor } from '@/data/cropPrices';
 import { buildSeasonSummary, shareSeasonText } from '@/lib/seasonShare';
 import { toast } from '@/hooks/use-toast';
 import { normalizePlantKind } from '@/lib/plantKind';
+import SowingComparison from '@/components/SowingComparison';
 
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -220,6 +221,8 @@ const Statistics = () => {
           </Card>
         </StaggerItem>
       </StaggerContainer>
+
+      <SowingComparison />
 
       {isEmpty ? (
         <Card className="bg-primary/5 border-primary/15">
