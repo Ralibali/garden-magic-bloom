@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { ZONE_FACTS, ZONE_RULES_PROMPT, zoneValidationErrors } from "../_shared/swedishZoneFacts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,16 +9,11 @@ const corsHeaders = {
 
 const SYSTEM_PROMPT = `Du är en erfaren svensk trädgårdsmästare som skriver för Odlingsdagboken.com — en svensk odlingsapp för svenska hobbyodlare.
 
-VIKTIGA REGLER OM ZONER:
-- Använd ENBART det svenska odlingszonsystemet (zon 1 till zon 8).
-- I det svenska systemet är LÄGRE zonnummer = KALLARE klimat (zon 1 är fjällnära, zon 8 är mildast, t.ex. Skånes kustband).
-- Detta är MOTSATT USDA hardiness zones — nämn ALDRIG USDA-zoner, "hardiness zone" eller amerikanska zonnummer.
-- Referera till konkreta svenska regioner: zon 1 (Kiruna, Gällivare), zon 2 (Arjeplog, norra Norrland), zon 3 (Östersund, norra Värmland), zon 4 (Sundsvall, Dalarna), zon 5 (Gävle, Mälardalen exkl. kust), zon 6 (Stockholm, Göteborg, Linköping), zon 7 (Skåne inland, Öland, Gotland), zon 8 (Skånes och Hallands kust, Bohuskusten).
+${ZONE_RULES_PROMPT}
 
 KLIMAT OCH SÄSONG:
-- Sista frost varierar: zon 1–2 ≈ mitten/slut juni, zon 3–4 ≈ slutet maj/början juni, zon 5–6 ≈ mitten/slutet maj, zon 7–8 ≈ början/mitten maj.
-- Första frost: zon 1–2 ≈ slutet augusti, zon 3–4 ≈ mitten september, zon 5–6 ≈ början oktober, zon 7–8 ≈ slutet oktober/november.
-- Växtsäsongen är kortare ju lägre zonnummer.
+- Sista frost och säsongens slut följer veckorna ovan. Säsongen är längst i zon 1 och kortast i zon 8.
+- Frosten varierar mellan år och mellan lägen på samma ort. Skriv veckor och månader som ungefärliga.
 
 SPRÅK OCH TERMINOLOGI:
 - Skriv på korrekt svenska, aldrig "svengelska".
@@ -57,13 +53,6 @@ function validateSwedishContent(generated: any): { valid: boolean; errors: strin
   ];
   for (const term of forbiddenTerms) {
     if (text.includes(term)) errors.push(`Förbjuden term: ${term.trim()}`);
-  }
-
-  if (generated.zone_min != null && (generated.zone_min < 1 || generated.zone_min > 8)) {
-    errors.push(`zone_min utanför svenska systemet: ${generated.zone_min}`);
-  }
-  if (generated.zone_max != null && (generated.zone_max < 1 || generated.zone_max > 8)) {
-    errors.push(`zone_max utanför svenska systemet: ${generated.zone_max}`);
   }
 
   // Strukturkontroller — generösare gränser eftersom LLM:s inte räknar tecken exakt
@@ -127,8 +116,8 @@ const PLANT_TOOL = {
         water_requirement: { type: "string", enum: ["låg", "medel", "hög"] },
         soil_ph_min: { type: "number" },
         soil_ph_max: { type: "number" },
-        zone_min: { type: "integer", minimum: 1, maximum: 8 },
-        zone_max: { type: "integer", minimum: 1, maximum: 8 },
+        zone_min: { type: "integer", minimum: 1, maximum: 8, description: "Mildaste zonen där växten odlas, oftast 1" },
+        zone_max: { type: "integer", minimum: 1, maximum: 8, description: "Kallaste zonen där växten klarar sig (8 = fjällen)" },
         companion_plants: { type: "array", items: { type: "string" } },
         avoid_plants: { type: "array", items: { type: "string" } },
         name_alternatives: { type: "array", items: { type: "string" } },
@@ -249,12 +238,12 @@ function monthPrompt(monthName: string, monthNumber: number): string {
 
 Krav:
 - intro: 150–200 ord
-- content_html: HTML med sektionerna "Så här" (uppdelat i inomhus/utomhus), "Skörda" och "Skötsel"
+- content_html: HTML med fyra h2-rubriker för sådd inomhus, sådd utomhus, skörd och skötsel
 - tasks: 5–10 konkreta trädgårdssysslor
 - frost_risk: bedöm för Sverige generellt
 - avg_temp_south/middle/north: typiska medeltemperaturer i °C
 - daylight_hours_avg: genomsnittliga dagsljustimmar
-- faq: minst 5 par med riktiga svenska söksträngar (t.ex. "Vad ska man så i ${monthName}?", "Vad kan man skörda i ${monthName}?")
+- faq: minst 6 par med riktiga svenska söksträngar (t.ex. "Vad ska man så i ${monthName}?", "Vad kan man skörda i ${monthName}?")
 
 Anropa save_month_content med resultatet.`;
 }
@@ -267,11 +256,10 @@ Krav:
 - typical_regions: lista svenska orter/landskap som tillhör zonen
 - suitable_categories: vilka kategorier som passar (grönsak, frukt, bär, krydda, blomma, rotfrukt)
 - Klimatdata: frostfria dagar (min/max), första/sista frost, lägsta vintertemperatur
-- content_html: HTML med utmaningar och tips för zonen
-- faq: minst 5 par (t.ex. "Vilka växter passar i zon ${zoneNumber}?", "När är sista frost i zon ${zoneNumber}?")
+- content_html: HTML med minst fyra h2-rubriker om klimat, växtval, utmaningar och tips för zonen
+- faq: minst 6 par (t.ex. "Vilka växter passar i zon ${zoneNumber}?", "När är sista frost i zon ${zoneNumber}?")
 
-Zonöversikt:
-Zon 1 = Skåne/varmaste, Zon 2 = Västkust, Zon 3 = Mälardalen, Zon 4 = Mellansverige, Zon 5 = Norrlandskust, Zon 6 = Norrlands inland, Zon 7–8 = Lappland/kallaste.
+Exempelorter för zon ${zoneNumber}: ${ZONE_FACTS[zoneNumber - 1].places.join(", ")}.
 
 Anropa save_zone_content med resultatet.`;
 }
@@ -352,6 +340,27 @@ async function logGeneration(
   }
 }
 
+// En felvänd zon får inte ersätta en publicerad sida med ett felaktigt utkast.
+// Spara i genereringsloggen och låt adminvyn visa felet för både batch och enstaka anrop.
+async function rejectInvalidZones(
+  adminClient: Parameters<typeof logGeneration>[0],
+  type: string,
+  slug: string,
+  prompt: string,
+  result: Record<string, unknown>,
+) {
+  const errors = zoneValidationErrors(result);
+  if (!errors.length) return null;
+  await logGeneration(adminClient, {
+    type, target_slug: slug, input_prompt: prompt, output_json: result,
+    validation_errors: errors, status: "failed",
+  });
+  return new Response(JSON.stringify({
+    success: false, type, slug, validation: { valid: false, errors },
+    error: `Zonfel. Inget sparades på sidan. ${errors[0]}`,
+  }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+}
+
 // ---------- Main handler ----------
 
 serve(async (req) => {
@@ -394,6 +403,8 @@ serve(async (req) => {
       let validation = { valid: true, errors: [] as string[] };
       try {
         result = await callAI(prompt, PLANT_TOOL, "save_plant_content");
+        const rejection = await rejectInvalidZones(adminClient, type, slug, prompt, result);
+        if (rejection) return rejection;
         validation = validateSwedishContent(result);
       } catch (err: any) {
         await logGeneration(adminClient, {
@@ -466,6 +477,8 @@ serve(async (req) => {
       let validation = { valid: true, errors: [] as string[] };
       try {
         result = await callAI(prompt, MONTH_TOOL, "save_month_content");
+        const rejection = await rejectInvalidZones(adminClient, type, monthName, prompt, result);
+        if (rejection) return rejection;
         validation = validateSwedishContent(result);
       } catch (err: any) {
         await logGeneration(adminClient, {
@@ -510,13 +523,15 @@ serve(async (req) => {
     }
 
     if (type === "zone") {
-      if (!zoneNumber || zoneNumber < 1 || zoneNumber > 8) throw new Error("zoneNumber 1-8 krävs");
+      if (!zoneNumber || !Number.isInteger(zoneNumber) || zoneNumber < 1 || zoneNumber > 8) throw new Error("zoneNumber 1-8 krävs");
       const zoneSlug = `zon-${zoneNumber}`;
       const prompt = zonePrompt(zoneNumber);
       let result: any = null;
       let validation = { valid: true, errors: [] as string[] };
       try {
         result = await callAI(prompt, ZONE_TOOL, "save_zone_content");
+        const rejection = await rejectInvalidZones(adminClient, type, zoneSlug, prompt, result);
+        if (rejection) return rejection;
         validation = validateSwedishContent(result);
       } catch (err: any) {
         await logGeneration(adminClient, {
