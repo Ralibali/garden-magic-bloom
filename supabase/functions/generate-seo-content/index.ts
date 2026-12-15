@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { ZONE_FACTS, ZONE_RULES_PROMPT, invertedZoneClaims } from "../_shared/swedishZoneFacts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,16 +9,11 @@ const corsHeaders = {
 
 const SYSTEM_PROMPT = `Du är en erfaren svensk trädgårdsmästare som skriver för Odlingsdagboken.com — en svensk odlingsapp för svenska hobbyodlare.
 
-VIKTIGA REGLER OM ZONER:
-- Använd ENBART det svenska odlingszonsystemet (zon 1 till zon 8).
-- I det svenska systemet är LÄGRE zonnummer = KALLARE klimat (zon 1 är fjällnära, zon 8 är mildast, t.ex. Skånes kustband).
-- Detta är MOTSATT USDA hardiness zones — nämn ALDRIG USDA-zoner, "hardiness zone" eller amerikanska zonnummer.
-- Referera till konkreta svenska regioner: zon 1 (Kiruna, Gällivare), zon 2 (Arjeplog, norra Norrland), zon 3 (Östersund, norra Värmland), zon 4 (Sundsvall, Dalarna), zon 5 (Gävle, Mälardalen exkl. kust), zon 6 (Stockholm, Göteborg, Linköping), zon 7 (Skåne inland, Öland, Gotland), zon 8 (Skånes och Hallands kust, Bohuskusten).
+${ZONE_RULES_PROMPT}
 
 KLIMAT OCH SÄSONG:
-- Sista frost varierar: zon 1–2 ≈ mitten/slut juni, zon 3–4 ≈ slutet maj/början juni, zon 5–6 ≈ mitten/slutet maj, zon 7–8 ≈ början/mitten maj.
-- Första frost: zon 1–2 ≈ slutet augusti, zon 3–4 ≈ mitten september, zon 5–6 ≈ början oktober, zon 7–8 ≈ slutet oktober/november.
-- Växtsäsongen är kortare ju lägre zonnummer.
+- Sista frost och säsongens slut följer veckorna ovan. Säsongen är längst i zon 1 och kortast i zon 8.
+- Frosten varierar mellan år och mellan lägen på samma ort. Skriv veckor och månader som ungefärliga.
 
 SPRÅK OCH TERMINOLOGI:
 - Skriv på korrekt svenska, aldrig "svengelska".
@@ -57,6 +53,10 @@ function validateSwedishContent(generated: any): { valid: boolean; errors: strin
   ];
   for (const term of forbiddenTerms) {
     if (text.includes(term)) errors.push(`Förbjuden term: ${term.trim()}`);
+  }
+
+  for (const claim of invertedZoneClaims(JSON.stringify(generated))) {
+    errors.push(`Omvänd zon (zon 1 är mildast, zon 8 kallast): ${claim.slice(0, 160)}`);
   }
 
   if (generated.zone_min != null && (generated.zone_min < 1 || generated.zone_min > 8)) {
@@ -127,8 +127,8 @@ const PLANT_TOOL = {
         water_requirement: { type: "string", enum: ["låg", "medel", "hög"] },
         soil_ph_min: { type: "number" },
         soil_ph_max: { type: "number" },
-        zone_min: { type: "integer", minimum: 1, maximum: 8 },
-        zone_max: { type: "integer", minimum: 1, maximum: 8 },
+        zone_min: { type: "integer", minimum: 1, maximum: 8, description: "Mildaste zonen där växten odlas, oftast 1" },
+        zone_max: { type: "integer", minimum: 1, maximum: 8, description: "Kallaste zonen där växten klarar sig (8 = fjällen)" },
         companion_plants: { type: "array", items: { type: "string" } },
         avoid_plants: { type: "array", items: { type: "string" } },
         name_alternatives: { type: "array", items: { type: "string" } },
@@ -270,8 +270,7 @@ Krav:
 - content_html: HTML med utmaningar och tips för zonen
 - faq: minst 5 par (t.ex. "Vilka växter passar i zon ${zoneNumber}?", "När är sista frost i zon ${zoneNumber}?")
 
-Zonöversikt:
-Zon 1 = Skåne/varmaste, Zon 2 = Västkust, Zon 3 = Mälardalen, Zon 4 = Mellansverige, Zon 5 = Norrlandskust, Zon 6 = Norrlands inland, Zon 7–8 = Lappland/kallaste.
+Exempelorter för zon ${zoneNumber}: ${ZONE_FACTS[zoneNumber - 1].places.join(", ")}.
 
 Anropa save_zone_content med resultatet.`;
 }
