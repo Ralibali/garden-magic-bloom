@@ -40,8 +40,24 @@ export async function deleteBed(id: string) {
 
 // ==================== SOWINGS ====================
 
+async function readSowings(accountId?: string) {
+  return readAll((from, to) => {
+    let query = supabase.from('sowings').select('*, beds(name)');
+    if (accountId) query = query.eq('user_id', accountId);
+    return query.order('sow_date', { ascending: false }).order('id').range(from, to);
+  });
+}
+
 export async function getSowings() {
-  return readAll((from,to)=>supabase.from('sowings').select('*, beds(name)').order('sow_date',{ascending:false}).order('id').range(from,to));
+  return readSowings();
+}
+
+export async function getSowingsForAccount(accountId: string) {
+  if (!accountId) throw new Error('Logga in för att läsa dina sådder.');
+  await getUserId(accountId);
+  const rows = await readSowings(accountId);
+  await getUserId(accountId);
+  return rows;
 }
 
 export async function createSowing(record: {
@@ -78,8 +94,24 @@ export async function deleteSowing(id: string) {
 
 // ==================== HARVESTS ====================
 
+async function readHarvests(accountId?: string) {
+  return readAll((from, to) => {
+    let query = supabase.from('harvests').select('*, beds(name), sowings(variety)');
+    if (accountId) query = query.eq('user_id', accountId);
+    return query.order('harvest_date', { ascending: false }).order('id').range(from, to);
+  });
+}
+
 export async function getHarvests() {
-  return readAll((from,to)=>supabase.from('harvests').select('*, beds(name), sowings(variety)').order('harvest_date',{ascending:false}).order('id').range(from,to));
+  return readHarvests();
+}
+
+export async function getHarvestsForAccount(accountId: string) {
+  if (!accountId) throw new Error('Logga in för att läsa dina skördar.');
+  await getUserId(accountId);
+  const rows = await readHarvests(accountId);
+  await getUserId(accountId);
+  return rows;
 }
 
 export async function createHarvest(record: {
@@ -347,10 +379,12 @@ export const api = {
   updateBed,
   deleteBed,
   getSowings,
+  getSowingsForAccount,
   createSowing,
   updateSowing,
   deleteSowing,
   getHarvests,
+  getHarvestsForAccount,
   createHarvest,
   updateHarvest,
   deleteHarvest,
