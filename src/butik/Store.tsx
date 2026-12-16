@@ -1,8 +1,9 @@
 import {useCallback,useEffect,useRef,useState, type ReactNode} from "react";
 import {createPortal} from "react-dom";
-import {Heart,ShoppingBag,Search,X,ArrowRight,Plus,Minus,Check} from "lucide-react";
+import {Heart,ShoppingBag,Search,X,ArrowRight,Plus,Minus,Check,ArrowDownRight,LayoutGrid,List,SlidersHorizontal} from "lucide-react";
 import {searchShopProducts,shopSearchSuggestions,type ShopSort} from "../lib/shop/search";
 import theme from "./theme.json";
+import catalogStyle from "./catalog.css?raw";
 import design from "./juice.css?raw";
 import layout from "./store.css?raw";
 
@@ -49,7 +50,7 @@ export default function Store(){
     const robots=document.createElement("meta");robots.name="robots";robots.content="noindex,follow";document.head.append(robots);
     return ()=>{link.remove();robots.remove();document.title=old;};
   },[]);
-  return <div ref={mount}>{shadow&&createPortal(<><style>{design+layout}</style><Shop/></>,shadow)}</div>;
+  return <div ref={mount}>{shadow&&createPortal(<><style>{design+layout+catalogStyle}</style><Shop/></>,shadow)}</div>;
 }
 function Withdrawal({number,preview,done}:{number?:number;preview:boolean;done:()=>void}){
   const [detail,review]=useState(false),[name,who]=useState(""),[email,address]=useState(""),[order,identify]=useState(String(number||""));
@@ -132,9 +133,49 @@ function Shop(){
   },[orderId,cartKey,preview]);
   const products=data?.products||[];
   const s:Settings=data?.settings||{shipping:0,free:0};
-  const go=(focus=false)=>{shelf.current?.scrollIntoView({block:"start"});if(focus)input.current?.focus({preventScroll:true});};
-  function reset(){favorites(false);filter("all");search("");sortBy("featured");}
-  const filtered=searchShopProducts(onlySaved?products.filter(p=>saved.includes(p.sku)):products,query,category,sort);
+  const [cap,setCap]=useState("");
+  const [inStock,setInStock]=useState(false);
+  const [listView,setListView]=useState(false);
+  const [filtersOpen,setFiltersOpen]=useState(false);
+  const [limit,setLimit]=useState(24);
+  const categories=Array.from(new Set(products.map(p=>p.category).filter(Boolean)));
+  const maxPrice=products.reduce((max,p)=>Math.max(max,Math.ceil(p.price_ore/100)),1);
+  const go=(focus=false)=>{
+    if(focus) input.current?.focus({preventScroll:true});
+    requestAnimationFrame(()=>shelf.current?.scrollIntoView({block:"start"}));
+  };
+  function reset(){
+    favorites(false);filter("all");search("");sortBy("featured");
+    setInStock(false);setCap("");setLimit(24);setFiltersOpen(false);
+  }
+  function browse(c:string){reset();filter(c);go();}
+  function chooseCategory(c:string){filter(c);setLimit(24);go();}
+  function changeSearch(value:string){
+    search(value);setLimit(24);
+    if(value&&shelf.current&&Math.abs(shelf.current.getBoundingClientRect().top-105)>65)go();
+  }
+  const facets=products.filter(p=>(!onlySaved||saved.includes(p.sku))
+    &&(!inStock||p.stock>0)&&(!cap||p.price_ore<=Math.round(Number(cap)*100)));
+  const allMatches=searchShopProducts(facets,query,"all",sort);
+  const filtered=category==="all"?allMatches:allMatches.filter(p=>p.category===category);
+  const hasFilters=onlySaved||query.trim()||category!=="all"||cap||inStock;
+  const filterCount=Number(category!=="all")+Number(!!cap)+Number(inStock);
+  const categoryChoices=<>
+    <div className="shop-cats" role="group" aria-label="Kategorier">
+      {["all",...categories].map(c=><button key={c} aria-pressed={category===c} onClick={()=>{chooseCategory(c);setFiltersOpen(false);}}>
+        {c==="all"?"Alla kategorier":c}
+        <span>{c==="all"?allMatches.length:allMatches.filter(p=>p.category===c).length}</span>
+      </button>)}
+    </div>
+    <div className="shop-price">
+      <label htmlFor="shop-max">Maxpris i kr</label>
+      <input id="shop-max" type="number" step="any" min={0} placeholder={String(maxPrice)} value={cap}
+        onChange={e=>{setCap(e.target.value===""?"":String(Math.max(0,Math.min(maxPrice,e.target.valueAsNumber))));setLimit(24);}}/>
+      <input aria-label="Maxpris" type="range" min={0} max={maxPrice} value={cap===""?maxPrice:Math.min(Number(cap),maxPrice)}
+        onChange={e=>{setCap(e.target.valueAsNumber===maxPrice?"":e.target.value);setLimit(24);}}/>
+      <label className="shop-check"><input type="checkbox" checked={inStock} onChange={e=>{setInStock(e.target.checked);setLimit(24);}}/>Kan beställas</label>
+    </div>
+  </>;
   const stock=(p:Product)=>p.stock-cart.reduce((n,l)=>n+(l.sku===p.sku?l.quantity:0),0);
   const subtotal=cart.reduce((a,l)=>a+(products.find(p=>p.sku===l.sku)?.price_ore||0)*l.quantity,0);
   const shipping=s.free>0&&subtotal>=s.free?0:s.shipping;
@@ -151,6 +192,7 @@ function Shop(){
     if(p.prompt&&!text.trim()){open(p,addon);return;}
     const same=cart.find(l=>l.sku===p.sku&&l.text===text.trim());
     if(same&&same.quantity+q>50){fail("Högst 50 per rad.");return;}
+    if(!same&&cart.length>=30){fail("Varukorgen rymmer 30 olika rader.");return;}
     change(same?cart.map(l=>l===same?{...l,quantity:l.quantity+q}:l):[...cart,{sku:p.sku,text:text.trim(),quantity:q,extra:addon}]);
     setPanel("cart");
   }
@@ -173,7 +215,7 @@ function Shop(){
     if(!matches.length)return null;
     return <aside className="pair"><h3>Passar ihop med ditt val</h3>{matches.slice(0,2).map(p=><div className="line" key={p.sku}>
       <button className="thumb" onClick={()=>open(p,true)}>{photo(p)}</button><button className="read" onClick={()=>open(p,true)}>{p.name}<small>{money(p.price_ore)}</small></button>
-      <button className="outline" aria-label={"Lägg till "+p.name} onClick={()=>add(p,1,"",true)}>{p.prompt?"Anpassa":"+ Lägg till"}</button></div>)}</aside>;
+      <button className="outline" aria-label={"Lägg till "+p.name} onClick={()=>p.prompt||p.group?open(p,true):add(p,1,"",true)}>{p.prompt?"Anpassa":p.group?"Välj variant":"+ Lägg till"}</button></div>)}</aside>;
   }
   async function checkout(){
     if(!cart.length||stale||busy||(!preview&&(!accepted||!s.version)))return;
@@ -198,52 +240,103 @@ function Shop(){
   const status:Record<string,string>={reserved:"Inväntar betalningsbekräftelse",paid:"Betald",making:"Under tillverkning",packing:"Packas",sent:"Skickad",done:"Slutförd",return:"Retur registrerad",refunded:"Återbetald",expired:"Reservationen har löpt ut",review:"Kontrolleras"};
   if(!["order","terms","privacy","withdraw"].includes(panel)&&!data?.opened)return <div className={"store "+brand}><div className="waiting"><a href="/">← {theme.name}</a><h1>{error||(!data?"Hämtar butiken …":"Butiken är stängd")}</h1>{error&&<button className="primary" onClick={()=>location.reload()}>Försök igen</button>}<div className="foot"><button onClick={withdraw}>Ångra köp</button><button onClick={terms}>Köpvillkor och retur</button><button onClick={privacy}>Integritet</button></div></div></div>;
   const title=s.hero||theme.title;
+  const cover=s.cover||theme.hero;
   return <div className={"store "+brand}>
-    {banner&&<div className="notice">{banner}</div>}
-    <header className="top">
-      <nav><button onClick={()=>{reset();go();}}>Butik</button><button onClick={()=>go(true)}>Sök</button><button onClick={terms}>Leverans & retur</button></nav>
-      <a className={brand==="agility"?"nav-wordmark":"wordmark"} href="/">{hen?theme.name:garden?theme.name.toUpperCase():"agility manager"}</a>
-      <div className="actions">
-        <button className="tool" aria-pressed={onlySaved} aria-label="Favoriter" onClick={()=>{reset();favorites(!onlySaved);go();}}><Heart fill={onlySaved?"currentColor":"none"}/></button>
-        <button className="tool" aria-label={"Varukorg, "+count+" varor"} onClick={()=>setPanel("cart")}><ShoppingBag/><span>{count}</span></button>
-      </div>
+    {banner&&<div className="notice">{banner}{!preview&&!data?.test&&s.free>0&&s.delivery&&<span> · {s.delivery}</span>}</div>}
+    <header className="shop-bar">
+      <a className="shop-brand" href="/">{theme.name}</a>
+      {data?.opened&&<form className="shop-find" role="search" onSubmit={e=>{e.preventDefault();go();input.current?.blur();}}>
+        <Search size={19} aria-hidden="true"/>
+        <input ref={input} type="search" aria-label="Sök i butiken" placeholder={hen?"Sök bland hönstillbehör…":garden?"Sök i odlingsbutiken…":"Sök bland hundtillbehör…"} list="suggest" value={query} onChange={e=>changeSearch(e.target.value)}/>
+        <datalist id="suggest">{shopSearchSuggestions(allMatches,category).map(n=><option key={n} value={n}/>)}</datalist>
+        <button aria-label="Visa sökresultat"><ArrowRight size={18}/></button>
+      </form>}
+      <nav aria-label="Butiksmeny">
+        <button className="shop-help" onClick={terms}>Leverans & retur</button>
+        <button aria-pressed={onlySaved} aria-label="Favoriter" onClick={()=>{reset();favorites(!onlySaved);go();}}><Heart fill={onlySaved?"currentColor":"none"} size={21}/>{saved.length>0&&<b>{saved.length}</b>}</button>
+        <button aria-label={"Varukorg, "+count+" varor"} onClick={()=>setPanel("cart")}><ShoppingBag size={21}/><b>{count}</b>{count>0&&<span>{money(subtotal)}</span>}</button>
+      </nav>
     </header>
     {data?.opened&&<>
-    <section className="hero is-loaded">
-      {garden?<><div className="hero__media"><img className="hero__img is-loaded" src={s.cover||theme.hero} alt=""/></div>
-        <div className="hero__copy"><p className="hero__eyebrow is-loaded">Odlingsbutiken</p><h1 className="hero__title">{title}</h1><p className="hero__body is-loaded">{s.intro||theme.intro}</p>
-          <div className="hero__cta-wrap is-loaded"><button className="pill pill--black" onClick={()=>go()}>SE SORTIMENTET</button></div></div></>:
-      <><img className="hero-img" src={s.cover||theme.hero} alt=""/>
-      {hen?<div className="hero-content"><div className="hero-title-mask"><h1 className="display-heading hero-title">{title}</h1></div>{s.intro&&<p style={{color:"white",margin:8}}>{s.intro}</p>}
-        <div className="hero-cta-wrap"><button className="btn btn-hero" onClick={()=>go()}>Till butiken</button></div></div>:
-        <><div className="hero-scrim"/><div className="hero-text"><h1>{title}</h1><p>{s.intro||theme.intro}</p><div className="hero-actions"><button className="btn btn-dark" onClick={()=>go()}>VISA ALLT</button>{personal&&<button className="btn btn-outline-white" onClick={()=>open(personal)}>PERSONALISERA</button>}</div></div></>}
-      </>}
-    </section>
-    <section className="shelf" ref={shelf} aria-label="Sortiment">
-      <h2 className={hen?"display-heading":""}>{onlySaved?"Dina favoriter":"I butiken"}</h2>
-      <div className="filters">
-        <label><Search size={18}/><input ref={input} type="search" aria-label="Sök i butiken" placeholder="Sök i butiken" list="suggest" value={query} onChange={e=>search(e.target.value)}/></label>
-        <datalist id="suggest">{shopSearchSuggestions(products,category).map(n=><option key={n} value={n}/>)}</datalist>
-        <select aria-label="Kategori" value={category} onChange={e=>filter(e.target.value)}><option value="all">Alla kategorier</option>{[...new Set(products.map(p=>p.category))].map(c=><option key={c}>{c}</option>)}</select>
-        <select aria-label="Sortera" value={sort} onChange={e=>sortBy(e.target.value as ShopSort)}><option value="featured">Utvalt</option><option value="price_asc">Lägst pris</option><option value="price_desc">Högst pris</option></select>
+    <section className={"shop-cover"+(!cover?" no-photo":"")}>
+      {cover&&<img src={cover} alt="" referrerPolicy="no-referrer"/>}
+      <div>
+        <h1>{title}</h1>
+        <p>{s.intro||theme.intro}</p>
+        <button onClick={()=>browse("all")}>Se sortimentet <ArrowRight size={17}/></button>
+        {personal&&<button onClick={()=>open(personal)}>Anpassa en vara</button>}
       </div>
-      {!filtered.length&&<p role="status">Inga varor att visa. <button className="under" onClick={reset}>Visa hela sortimentet</button></p>}
-      <div className={(hen?"product-grid-4":garden?"product-grid":"bestsellers-grid")+" shelf-grid"}>
-      {filtered.map((p,i)=><article key={p.sku} className={"product-card is-visible "+(hen?["bg-lilac","bg-peach","bg-ivory","bg-sage"][i%4]:"")}>
-        <button className={(hen?"card-photo-wrap":garden?"product-card__media":"product-photo-wrap")+" view"} onClick={()=>open(p)}>{photo(p)}</button>
-        <button className="like tool" aria-label={"Spara "+p.name} aria-pressed={saved.includes(p.sku)} onClick={()=>like(p)}><Heart size={18} fill={saved.includes(p.sku)?"currentColor":"none"}/></button>
-        <div className={(hen?"card-body":garden?"product-card__info":"product-info")+" copy"}>
-          <small>{p.variant||p.category}</small>
-          <h3 className={hen?"card-title":garden?"product-card__name":"product-name"}><button onClick={()=>open(p)}>{p.name}</button></h3>
-          <span>{money(p.price_ore)}</span>
-          <button className={hen?"btn-card":garden?"pill pill--black":"product-add-btn"} disabled={stock(p)<=0} onClick={()=>p.prompt||p.group?open(p):add(p)}>{!p.stock?"Slutsåld":stock(p)<=0?"Alla i korgen":p.prompt?"Anpassa":p.group?"Välj variant":"Lägg i varukorg"}</button>
+    </section>
+    <nav className="shop-paths" aria-label="Genvägar i sortimentet">
+      {categories.slice(0,6).map(c=><button key={c} aria-pressed={category===c} onClick={()=>browse(c)}>
+        {c}<ArrowDownRight size={15}/>
+      </button>)}
+      {categories.length>6&&<button onClick={()=>{setFiltersOpen(true);go();}}>Alla kategorier <SlidersHorizontal size={15}/></button>}
+    </nav>
+    <section className="shop-catalog" ref={shelf} aria-label="Sortiment">
+      <div className="shop-toolbox">
+        <h2>{onlySaved?"Favoriter":query.trim()?"Sökresultat":category==="all"?"Sortiment":category}
+          <small role="status">{filtered.length} {filtered.length===1?"vara":"varor"}</small>
+        </h2>
+        <button className="shop-toggle" aria-expanded={filtersOpen} aria-controls="shop-filters" onClick={()=>setFiltersOpen(!filtersOpen)}>
+          <SlidersHorizontal size={16}/> Filter{filterCount>0?" ("+filterCount+")":""}
+        </button>
+        <select aria-label="Sortera" value={sort} onChange={e=>{sortBy(e.target.value as ShopSort);setLimit(24);}}>
+          <option value="featured">{query.trim()?"Relevans":"Utvalt"}</option><option value="price_asc">Lägst pris</option><option value="price_desc">Högst pris</option>
+        </select>
+        <div className="shop-view" role="group" aria-label="Visningsläge">
+          <button aria-label="Rutnät" aria-pressed={!listView} onClick={()=>setListView(false)}><LayoutGrid size={18}/></button>
+          <button aria-label="Lista" aria-pressed={listView} onClick={()=>setListView(true)}><List size={20}/></button>
         </div>
-      </article>)}</div>
+      </div>
+      {hasFilters&&<div className="shop-active">
+        {category!=="all"&&<button onClick={()=>chooseCategory("all")}>{category}<X size={14}/></button>}
+        {query.trim()&&<button onClick={()=>changeSearch("")}>“{query}”<X size={14}/></button>}
+        {cap&&<button onClick={()=>setCap("")}>Upp till {money(Math.round(Number(cap)*100))}<X size={14}/></button>}
+        {inStock&&<button onClick={()=>setInStock(false)}>Kan beställas<X size={14}/></button>}
+        {onlySaved&&<button onClick={()=>favorites(false)}>Favoriter<X size={14}/></button>}
+        <button className="under" onClick={reset}>Rensa allt</button>
+      </div>}
+      <div className="shop-split">
+        <aside id="shop-filters" aria-label="Filtrera sortiment" className={filtersOpen?"expanded":""}>
+          {categoryChoices}
+          <button className="shop-apply" onClick={()=>{setFiltersOpen(false);go();}}>Visa {filtered.length} {filtered.length===1?"vara":"varor"}</button>
+        </aside>
+        <div>
+          
+          {error&&!panel&&<p role="alert">{error}</p>}
+          {!filtered.length&&<div className="shop-empty" role="status">
+            <h3>{onlySaved&&!saved.length?"Inga favoriter ännu":products.length?"Inga träffar":"Inga varor just nu"}</h3>
+            {onlySaved&&!saved.length&&<p>Tryck på hjärtat vid en vara för att spara den här.</p>}
+            {products.length>0&&<button className="under" onClick={reset}>Visa hela sortimentet</button>}
+          </div>}
+          <div className={"shop-results"+(listView?" as-list":"")}>
+            {filtered.slice(0,limit).map(p=><article key={p.sku} className="shop-item">
+              <button className="shop-photo" onClick={()=>open(p)}>{photo(p)}</button>
+              <button className="shop-heart" aria-label={"Spara "+p.name} aria-pressed={saved.includes(p.sku)} onClick={()=>like(p)}><Heart size={18} fill={saved.includes(p.sku)?"currentColor":"none"}/></button>
+              <div className="shop-info">
+                <small>{p.category}{p.variant?" · "+p.variant:""}</small>
+                <h3><button onClick={()=>open(p)}>{p.name}</button></h3>
+                {listView&&<p>{p.description.split("\n")[0]}</p>}
+              </div>
+              <div className="shop-quick">
+                <strong>{money(p.price_ore)}</strong>
+                <button disabled={stock(p)<=0} onClick={()=>p.prompt||p.group?open(p):add(p)}
+                  aria-label={(!p.stock?"Slutsåld":stock(p)<=0?"Alla i korgen":p.prompt?"Anpassa":p.group?"Välj variant":"Lägg i varukorg")+" · "+p.name}>
+                  {!!p.stock&&stock(p)>0&&!p.group&&!p.prompt&&<Plus size={16}/>}
+                  {!p.stock?"Slutsåld":stock(p)<=0?"Alla i korgen":p.prompt?"Anpassa":p.group?"Välj variant":"Lägg till"}
+                </button>
+              </div>
+            </article>)}
+          </div>
+          {filtered.length>limit&&<button className="shop-more" onClick={()=>setLimit(n=>n+24)}>Visa fler · {filtered.length-limit} kvar</button>}
+        </div>
+      </div>
     </section>
     {personal&&<section className="feature"><img loading="lazy" src={theme.band} alt=""/><div><h2 className={hen?"display-heading":""}>{preview?theme.focus:personal.name}</h2><p>{preview?theme.caption:personal.prompt}</p><button className="primary" onClick={()=>open(personal)}>Gör den personlig <ArrowRight size={17}/></button></div></section>}
     </>}
     <footer className="foot"><a href="/">← {theme.name}</a><button onClick={terms}>Köpvillkor och retur</button>{s.email&&<a href={"mailto:"+s.email}>{s.email}</a>}<button onClick={privacy}>Integritet</button><button onClick={withdraw}>Ångra köp</button></footer>
-    {panel==="product"&&product&&<Dialog label={product.category} close={close} wide>
+    {panel==="product"&&product&&<Dialog key={product.sku} label={product.category} close={close} wide>
       <div className="detail"><div><img className="large" src={product.images[image]} alt={product.name}/>
         {product.images.length>1&&product.images.map((src,i)=><button className="thumb" key={src} onClick={()=>showImage(i)} aria-label={"Bild "+(i+1)}><img alt="" src={src}/></button>)}</div>
         <div><h2>{product.name}</h2><p>{money(product.price_ore)} inkl. moms</p><p className="pre">{product.description}</p>
@@ -270,14 +363,15 @@ function Shop(){
           <button aria-label="Öka" disabled={!p||stock(p)<=0||l.quantity>=50} onClick={()=>step(i,1)}><Plus size={16}/></button>
           <button className="under" onClick={()=>step(i,-l.quantity)}>Ta bort</button></div></div>
         <span>{p&&money(p.price_ore*l.quantity)}</span></div>;})}
-      {recommendations(products.filter(p=>cart.some(l=>l.sku===p.sku)))}
       <div className="summary"><p>Varor <span>{money(subtotal)}</span></p><p>Frakt <span>{money(shipping)}</span></p><p><strong>Totalt inkl. moms</strong><strong>{money(total)}</strong></p>
       <small>{s.delivery}</small><button className="under" onClick={terms}>Leverans, köpvillkor och retur</button>
       {!preview&&<><small>{s.seller} · {s.reg} · {s.email}{s.phone?" · "+s.phone:""}</small><label className="approval"><input type="checkbox" required checked={accepted} onChange={e=>accept(e.target.checked)}/> Jag har läst och godkänner köpvillkoren</label></>}
       {stale&&<p role="alert">En vara har ändrats. Minska antalet eller ta bort varan och välj igen.</p>}
       {error&&<p role="alert">{error}</p>}
       <button className="primary" disabled={busy||stale||(!preview&&(!accepted||!s.version))} onClick={checkout}>{busy?"Öppnar …":preview?"Prova kassan":"Till kassan"} · {money(total)} <ArrowRight size={18}/></button>
-      <button className="continue" onClick={close}>Fortsätt handla</button></div></fieldset>}
+      <button className="continue" onClick={close}>Fortsätt handla</button></div>
+      {recommendations(products.filter(p=>cart.some(l=>l.sku===p.sku)))}
+      </fieldset>}
     </Dialog>}
     {panel==="demo"&&<Dialog label="Provkassa" close={()=>setPanel("cart")}><h2>Din beställning</h2><p>Förhandsvisning. Inget skickas och inga pengar dras.</p>
       {cart.map((l,i)=><p key={i}>{l.quantity} × {products.find(p=>p.sku===l.sku)?.name} {l.text}</p>)}<p>Totalt med frakt {money(total)}</p>
