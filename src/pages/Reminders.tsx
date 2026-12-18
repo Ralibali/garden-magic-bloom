@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { hasGroReminder, readGroDraft } from '@/lib/groWeekPlan';
 import { diaryFollowUpSource, readDiaryFollowUp, reminderDestination } from '@/lib/diaryFollowUp';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -60,10 +61,12 @@ function AccountReminders({ accountId }: { accountId: string }) {
   const location = useLocation();
   const navigate = useNavigate();
   const followUp = location.state?.sourceAccountId === accountId ? readDiaryFollowUp(location.state?.followUp) : null;
-  const [open, setOpen] = useState(Boolean(followUp));
-  const [newTitle, setNewTitle] = useState(() => followUp ? ('Följ upp ' + followUp.title).slice(0, 300) : '');
-  const [newType, setNewType] = useState<Reminder['type']>(followUp ? 'other' : 'sowing');
-  const [newDate, setNewDate] = useState(() => addDaysToDateKey(localDateKey(), followUp ? 1 : 0));
+  const [groDraft, setGroDraft] = useState(() => !followUp && location.state?.sourceAccountId === accountId
+    ? readGroDraft(location.state?.groDraft, localDateKey()) : null);
+  const [open, setOpen] = useState(Boolean(followUp || groDraft));
+  const [newTitle, setNewTitle] = useState(() => followUp ? ('Följ upp ' + followUp.title).slice(0, 300) : groDraft?.title ?? '');
+  const [newType, setNewType] = useState<Reminder['type']>(followUp || groDraft ? 'other' : 'sowing');
+  const [newDate, setNewDate] = useState(() => groDraft?.date ?? addDaysToDateKey(localDateKey(), followUp ? 1 : 0));
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
 
   const { data: settingsData, isLoading, error: loadError, refetch } = useQuery({ queryKey: ['reminder-settings', accountId], queryFn: () => api.getReminderSettingsForAccount(accountId) });
@@ -137,10 +140,15 @@ function AccountReminders({ accountId }: { accountId: string }) {
     setNewTitle('');
     setNewType('sowing');
     setNewDate(localDateKey());
-    if (followUp) navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+    if (followUp || groDraft) navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+    setGroDraft(null);
   };
   const handleAdd = () => {
     if (!newTitle.trim() || !newDate || saveSettings.isPending) return;
+    if (groDraft && hasGroReminder({ title: newTitle.trim(), date: newDate }, reminders)) {
+      toast({ title: 'Påminnelsen finns redan' });
+      return;
+    }
     saveSettings.mutate({ action: 'add', item: { id: newId, title: newTitle.trim(), type: newType, date: newDate, done: false, completed_at: null, ...(followUp && { source_action_id: diaryFollowUpSource(followUp.eventId) }) } }, {
       onSuccess: () => { closeEditor(); toast({ title: 'Påminnelse sparad' }); },
     });
