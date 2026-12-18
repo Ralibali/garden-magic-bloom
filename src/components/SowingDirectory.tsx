@@ -9,6 +9,7 @@ import {
   cropSlug,
   guideSeasonYear,
   SATIDER_PATH,
+  SOWING_DIARY_INTRO as diary,
   ZONE_REGION,
   zoneCalendarLinks,
   ZONES,
@@ -102,6 +103,15 @@ export default function SowingDirectory({ zone, setZone }: { zone: number; setZo
             <a href={calendar.google} target="_blank" rel="noopener noreferrer" className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Google Kalender</a>
             <a href={calendar.webcal} className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Apple Kalender / iPhone</a>
             <a href={calendar.https} className="rounded-full border border-border/70 px-3 py-1.5 hover:border-primary/40">Ladda ner .ics</a>
+          </div>
+        </section>
+
+        <section aria-labelledby="diary-heading" className="mt-8 max-w-2xl">
+          <h2 id="diary-heading" className="mb-2 font-serif text-xl text-foreground">{diary.title}</h2>
+          <p className="mb-3 text-sm leading-relaxed text-muted-foreground">{diary.text}</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-primary underline-offset-4">
+            <Link to={diary.guidePath} className="underline">{diary.guideLabel}</Link>
+            <Link to="/priser" className="underline">{diary.priceLabel}</Link>
           </div>
         </section>
 
