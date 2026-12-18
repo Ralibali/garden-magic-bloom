@@ -7,9 +7,17 @@
 import { sowingMatrix, ZONE_LAST_FROST_WEEK, type CropEntry, type CropTiming } from '@/data/sowingMatrix';
 import profiles from '@/data/zone-profiles.json';
 import { addDays, buildIcs, FROST_SENSITIVE_CROPS, isoWeekMonday, MONTHS_SV, type CalendarEvent } from '@/lib/gardenCalendar';
-import { cropSlug, guideSeasonYear, POPULAR_CROP_NAMES, queryName, SATIDER_PATH, VERB, verbFor } from '@/lib/guideRoutes';
+import { cropSlug, guideSeasonYear, POPULAR_CROP_NAMES, queryName, satiderHref, SATIDER_PATH, VERB, verbFor } from '@/lib/guideRoutes';
 
 export { cropSlug, guideSeasonYear, queryName, SATIDER_PATH, verbFor };
+
+export const SOWING_DIARY_INTRO = {
+  title: 'När sådde du tomaterna?',
+  text: 'Såkalendern föreslår lämpliga veckor. I dagboken kan du skriva in dagen du sådde tomaterna, följa plantorna med foton och logga skörden. Med ett gratis konto får du plats med upp till tre bäddar och totalt tio sådder.',
+  guidePath: satiderHref('Tomat'),
+  guideLabel: 'Se såtider för tomater i zon 1–8',
+  priceLabel: 'Jämför Gratis och Plus',
+};
 
 export const LOCAL_ZONE_EXAMPLE = {
   title: 'Vilken zon ska jag välja i Linköping?',

@@ -82,11 +82,13 @@ function localZoneMarkup(lib) {
 }
 
 export function indexPageMarkup(lib, year) {
+  const diary = lib.SOWING_DIARY_INTRO;
   const groups = lib.buildSowingGuideIndex(year, lib.REFERENCE_ZONE).map((group) => {
     const items = group.crops.map((crop) => `<li><a href="${lib.SATIDER_PATH}/${esc(crop.slug)}">Såtider för ${esc(crop.name.toLowerCase())}</a> – zon 3: ${esc(crop.summary)}</li>`).join('');
     return `<h2>${esc(group.title)}</h2><ul>${items}</ul>`;
   }).join('');
-  return `<h2 id="satider">Såtider gröda för gröda</h2><p>Välj din odlingszon och se när du ska förodla, så, plantera ut och skörda – vecka för vecka med datum. Tiderna kommer från samma såmatris som Odlingsdagbokens kalender.</p>${groups}${subscribeMarkup(lib, lib.REFERENCE_ZONE)}`;
+  return `<h2 id="satider">Såtider gröda för gröda</h2><p>Välj din odlingszon och se när du ska förodla, så, plantera ut och skörda – vecka för vecka med datum. Tiderna kommer från samma såmatris som Odlingsdagbokens kalender.</p>${groups}${subscribeMarkup(lib, lib.REFERENCE_ZONE)}`
+    + `<section><h2>${esc(diary.title)}</h2><p>${esc(diary.text)}</p><p><a href="${esc(diary.guidePath)}">${esc(diary.guideLabel)}</a> · <a href="/priser">${esc(diary.priceLabel)}</a></p></section>`;
 }
 
 /** Prerender-sidor för alla grödor. `published` styr länkar till befintliga CMS-sidor. */
