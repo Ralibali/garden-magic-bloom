@@ -11,29 +11,16 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: '0fb175f89df3eb2783d14193ed05440a545c7080'
+          ref: '00b886303dbea75481847e26e03946b0c8406fdd'
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
       - run: npm ci
       - run: npm run editorial:check
-      - name: Confirm create-only generator (no database writes)
-        run: node scripts/editorial-publisher.mjs sql content/editorial/articles/sajord-eller-planteringsjord.json > "$RUNNER_TEMP/editorial-preflight.sql"
-      - name: Probe public production host (no credentials)
+      - name: Generate exact create-only SQL and release (no writes)
         run: |
-          getent ahosts odlingsdagboken.com
-          curl -sSI --max-time 30 https://odlingsdagboken.com/blogg/sajord-eller-planteringsjord | grep -Ei '^(HTTP/|server:|via:|location:|x-vercel-|x-lovable-|cf-ray:|x-powered-by:)'
-      - run: mkdir -p artifacts/editorial-live && node scripts/editorial-release.mjs --slugs=sajord-eller-planteringsjord > artifacts/editorial-live/release.json
-      - run: npm install --prefix "$RUNNER_TEMP/editorial-browser" --no-save --package-lock=false playwright@1.56.1
-      - run: '"$RUNNER_TEMP/editorial-browser/node_modules/.bin/playwright" install --with-deps chromium'
-      - name: Verify the frozen release on real domain (read only)
-        env:
-          PLAYWRIGHT_MODULE: ${{ runner.temp }}/editorial-browser/node_modules/playwright/index.mjs
-        run: node scripts/verify-editorial-live.mjs --release=artifacts/editorial-live/release.json --wait=900 --browser
-      - name: Print frozen release verification report
-        if: always()
-        run: |
-          if test -f artifacts/editorial-live/report.json; then
-            node -e 'console.log("EDITORIAL_PINNED_LIVE_RESULT "+JSON.stringify(require("./artifacts/editorial-live/report.json")))'
-          fi
+          mkdir -p artifacts/editorial-live
+          node scripts/editorial-publisher.mjs sql content/editorial/articles/sadjup-froer.json > artifacts/editorial-live/publish.sql
+          node scripts/editorial-release.mjs --slugs=sadjup-froer > artifacts/editorial-live/release.json
+          node -e 'const fs=require("fs");console.log("EDITORIAL_FROZEN_RELEASE "+JSON.stringify(JSON.parse(fs.readFileSync("artifacts/editorial-live/release.json","utf8"))));console.log("EDITORIAL_FROZEN_SQL "+JSON.stringify(fs.readFileSync("artifacts/editorial-live/publish.sql","utf8")))'
