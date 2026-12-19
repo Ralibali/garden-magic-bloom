@@ -94,6 +94,22 @@ describe('garden home journeys', () => {
     expect(await screen.findByText('Väder saknas just nu')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Försök hämta vädret igen' })).toBeEnabled();
   });
+  it('passes a dated suggestion from Gro to the current account’s reminder editor', async () => {
+    const today = localDateKey();
+    mocks.garden.mockResolvedValue({ ...empty, sowings: [
+      { id: 'tomato', variety: 'Sungold', status: 'sown', sow_date: today, type: 'indoor' },
+    ] });
+    show();
+    const plan = await screen.findByRole('region', { name: 'Gros plan för sju dagar' });
+    expect(plan).toHaveTextContent('Zon saknas');
+    expect(plan).toHaveTextContent('Aktuell lokal prognos saknas');
+    fireEvent.click(within(plan).getByRole('link', { name: /Påminn mig om Känn på jorden vid Sungold/ }));
+    const destination = await screen.findByTestId('destination');
+    expect(JSON.parse(destination.textContent!)).toMatchObject({
+      path: '/app/reminders',
+      state: { sourceAccountId: 'gardener', groDraft: { title: 'Känn på jorden vid Sungold', date: today } },
+    });
+  });
   it('opens Gro with the question selected on the dashboard', async () => {
     show();
     fireEvent.click(await screen.findByRole('link', { name: 'Vad kan jag lära mig av min odlingsdagbok?' }));

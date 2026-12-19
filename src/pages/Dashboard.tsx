@@ -21,6 +21,8 @@ import OnboardingFlow from '@/components/OnboardingFlow';
 import GardenPulse from '@/components/GardenPulse';
 import SeasonWrapDialog from '@/components/SeasonWrapDialog';
 import CalendarWeekCard from '@/components/calendar/CalendarWeekCard';
+import GroWeekPlan from '@/components/dashboard/GroWeekPlan';
+import { buildGroWeekPlan } from '@/lib/groWeekPlan';
 import DashboardWeek from '@/components/dashboard/DashboardWeek';
 import DashboardDiary from '@/components/dashboard/DashboardDiary';
 import DashboardCultivations from '@/components/dashboard/DashboardCultivations';
@@ -100,7 +102,8 @@ export default function Dashboard() {
     : null;
   const plantOnly = !!prefs.garden_categories?.length && prefs.garden_categories.every(category => category === 'krukvaxter');
   const firstName = profile.data?.display_name?.trim().split(' ')[0];
-  const today = localDateKey();
+  const now = new Date();
+  const today = localDateKey(now);
   const year = Number(today.slice(0, 4));
   const pastEvents = useMemo(() => (diary.data ?? []).filter(event => event.date <= today), [diary.data, today]);
   const historyYears = useMemo(() => [...new Set(pastEvents.map(event => Number(event.date.slice(0, 4))))], [pastEvents]);
@@ -128,6 +131,10 @@ export default function Dashboard() {
     : (plantOnly ? 'En liten stund med dina växter.' : 'En liten stund i det gröna.');
   const harvested = garden.data?.harvests.filter(h => h.harvest_date.startsWith(String(year))).reduce((sum, h) => sum + h.weight_grams, 0) ?? 0;
   const currentForecast = weather.isError ? undefined : weather.data;
+  const groPlan = !plantOnly && garden.isSuccess && reminders.isSuccess ? buildGroWeekPlan({
+    now, zone: profile.data?.climate_zone, forecast: currentForecast,
+    sowings: garden.data.sowings, beds: garden.data.beds,
+  }) : null;
   const frost = plantOnly ? null : getFrostWarning(currentForecast);
   const temperature = currentForecast?.current?.temperature_2m;
   const weatherCode = currentForecast?.current?.weather_code;
@@ -235,9 +242,11 @@ export default function Dashboard() {
             <div className="flex items-center gap-3"><span className="garden-gro-avatar"><Sprout aria-hidden="true" /></span>
               <div><h2 id="dashboard-gro-heading">Odlingscoachen Gro</h2><p className="mt-1 text-xs text-muted-foreground">AI-hjälp utifrån din odling</p></div>
             </div>
-            <p className="garden-gro-intro">Fastnat i något? Fråga om en växt, planera nästa steg eller fundera över det du har loggat.</p>
+            {groPlan && user?.id
+              ? <GroWeekPlan plan={groPlan} accountId={user.id} reminders={settings?.reminders ?? []} />
+              : <p className="garden-gro-intro">Fastnat i något? Fråga om en växt, planera nästa steg eller fundera över det du har loggat.</p>}
             <div className="space-y-2">
-              {(plantOnly ? ['Hur vet jag om min växt behöver vatten?', 'Vad ska jag titta efter när bladen gulnar?'] : ['Vad kan jag planera för i zon ' + climateZone + ' just nu?', 'Vad kan jag lära mig av min odlingsdagbok?']).map(prompt =>
+              {(plantOnly ? ['Hur vet jag om min växt behöver vatten?', 'Vad ska jag titta efter när bladen gulnar?'] : [profile.data.climate_zone ? 'Vad kan jag planera för i zon ' + climateZone + ' just nu?' : 'Hur tar jag reda på min odlingszon?', 'Vad kan jag lära mig av min odlingsdagbok?']).map(prompt =>
                 <Link key={prompt} to="/app/gro" state={{ prompt, source: 'dashboard' }} className="garden-gro-prompt">{prompt}<ArrowRight aria-hidden="true" /></Link>)}
             </div>
           </section>
