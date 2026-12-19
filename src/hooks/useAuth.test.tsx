@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   getAccess: vi.fn(),
   signInWithPassword: vi.fn(),
+  signUp: vi.fn(),
   clear: vi.fn(),
   trackEvent: vi.fn(),
   plausibleEvent: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('@/integrations/supabase/client', () => ({
       getSession: mocks.getSession,
       getUser: mocks.getUser,
       signInWithPassword: mocks.signInWithPassword,
+      signUp: mocks.signUp,
       onAuthStateChange: (listener: typeof mocks.listener) => {
         mocks.listener = listener;
         return { data: { subscription: { unsubscribe: vi.fn() } } };
@@ -212,3 +214,38 @@ describe('kontoåterställning och abonnemang', () => {
     expect(hook.result.current.user?.id).toBe(user.id);
   });
 });
+
+describe('registration referral and CAPTCHA', () => {
+  const created = { data: { user: { id: 'new-user', email: 'new@example.test', identities: [{ id: 'i' }] }, session: null }, error: null };
+
+  it('sends the referral code as sign-up metadata so the database can pay it after confirmation', async () => {
+    mocks.signUp.mockResolvedValue(created);
+    const hook = await mountAuth();
+    await act(() => hook.result.current.register('new@example.test', 'lösenfras', 'Ny', { referralCode: 'ABC123' }));
+    expect(mocks.signUp).toHaveBeenCalledWith({
+      email: 'new@example.test', password: 'lösenfras',
+      options: { data: { name: 'Ny', referral_code: 'ABC123' }, emailRedirectTo: 'https://odlingsdagboken.com/auth/confirm' },
+    });
+  });
+
+  it('sends exactly the previous request without a referral code or CAPTCHA token', async () => {
+    mocks.signUp.mockResolvedValue(created);
+    const hook = await mountAuth();
+    await act(() => hook.result.current.register('new@example.test', 'lösenfras', 'Ny'));
+    expect(mocks.signUp).toHaveBeenCalledWith({
+      email: 'new@example.test', password: 'lösenfras',
+      options: { data: { name: 'Ny' }, emailRedirectTo: 'https://odlingsdagboken.com/auth/confirm' },
+    });
+  });
+
+  it('passes a Turnstile token to sign-up and password login', async () => {
+    mocks.signUp.mockResolvedValue(created);
+    mocks.signInWithPassword.mockResolvedValue({ data: { user, session }, error: null });
+    const hook = await mountAuth();
+    await act(() => hook.result.current.register('new@example.test', 'lösenfras', 'Ny', { captchaToken: 'token-1' }));
+    expect(mocks.signUp.mock.calls[0][0].options.captchaToken).toBe('token-1');
+    await act(() => hook.result.current.login('private@example.com', 'lösenfras', 'token-2'));
+    expect(mocks.signInWithPassword).toHaveBeenCalledWith({ email: 'private@example.com', password: 'lösenfras', options: { captchaToken: 'token-2' } });
+  });
+});
+

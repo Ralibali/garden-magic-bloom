@@ -78,6 +78,19 @@ Vyerna är månad (med väder, och påminnelser som kan dras till en annan dag),
 
 Sådder har `plant_kind` (`edible` eller `ornamental`). Prydnadsväxter får blomnings- och övervintringsflöde i stället för skörd och räknas inte in i kg-statistiken.
 
+## CAPTCHA vid inloggning (avstängd som standard)
+
+Inloggning, registrering, lösenordsåterställning och ny bekräftelselänk kan visa Cloudflare Turnstile, på webben och i appen. Funktionen är avstängd tills båda variablerna finns vid bygget:
+
+```
+VITE_AUTH_CAPTCHA_ENABLED=true
+VITE_TURNSTILE_SITE_KEY=<site key från Cloudflare>
+```
+
+Då lägger bygget till `https://challenges.cloudflare.com` i `script-src` och `frame-src` i CSP:n för `index.html` och `native.html`. Utan flaggan är HTML:en oförändrad.
+
+Ordning: lägg in nyckeln, publicera webben och skicka en ny appversion. Kontrollera att widgeten fungerar i iOS- och Android-appen. Aktivera först därefter CAPTCHA-skydd i Supabase (Authentication → Attack Protection, Turnstile och den hemliga nyckeln). Appversioner utan widgeten kan inte logga in med e-post när skyddet är på. Google och Apple via OAuth påverkas inte.
+
 ## CI
 
 `.github/workflows/verify.yml` kör typecheck, tester, lint och produktionsbygge på Node 22, plus `deno check` på edge functions.
