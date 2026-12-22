@@ -1,3 +1,6 @@
+import { dedicatedCustomer, gardenOwner } from "../_shared/gardenOwner.ts";
+import { gardenEntitlement } from "../_shared/gardenBilling.ts";
+import { profileAccess } from "../_shared/subscriptionAccess.ts";
 import { readBundleAccess } from '../_shared/bundleEntitlement.ts';
 import { GARDEN_YEARLY_PRICE } from "../_shared/accountDeletion.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
@@ -17,58 +20,153 @@ function getCorsHeaders(req: Request) {
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders(req);
+  const json = (body: object, status = 200) => new Response(JSON.stringify(body), {
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+    status,
+  });
+  const unavailable = () => json({ error: "Kassan kunde inte öppnas just nu. Försök igen senare." }, 503);
+  const checkAccount = () => json({ error: "Vi kunde inte bekräfta rätt abonnemang. Mejla info@auroramedia.se för hjälp eller uppsägning." }, 409);
 
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
-  const supabaseClient = createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_ANON_KEY") ?? ""
-  );
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Ogiltig förfrågan." }, 405);
 
   try {
-    const authHeader = req.headers.get("Authorization")!;
-    const token = authHeader.replace("Bearer ", "");
-    const { data } = await supabaseClient.auth.getUser(token);
-    const user = data.user;
-    if (!user?.email) throw new Error("User not authenticated");
+    const token = req.headers.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+    if (!token) return json({ error: "Logga in igen." }, 401);
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const client = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!);
+    const { data: { user }, error } = await client.auth.getUser(token);
+    if (error || !user?.email) return json({ error: "Logga in igen." }, 401);
+    if (!user.email_confirmed_at) return json({ error: "Bekräfta din e-postadress först." }, 403);
 
-    const admin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    if((await readBundleAccess(admin,user.id)).active)throw new Error('Du har redan Odling + Höns Plus. Hantera kombopaketet under Inställningar.');
-    const body = await req.json();
-    const priceId = body.priceId === "default" ? GARDEN_YEARLY_PRICE : body.priceId;
-    if (priceId !== GARDEN_YEARLY_PRICE) throw new Error("Unknown plan");
+    const body = await req.json().catch(() => null);
+    if (body?.priceId !== GARDEN_YEARLY_PRICE && body?.priceId !== "default") {
+      return json({ error: "Ogiltigt abonnemang." }, 400);
+    }
+    const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    if ((await readBundleAccess(admin, user.id)).active) return checkAccount();
+    const profile = await admin.from("profiles").select("subscription_status,premium_expires_at,created_at")
+      .eq("user_id", user.id).single();
+    if (profile.error || !profile.data || !profile.data.subscription_status) return unavailable();
+    const access = profileAccess(profile.data);
+    if (access.subscribed && access.access_type !== "trial") return checkAccount();
 
     const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
       apiVersion: "2025-08-27.basil",
     });
 
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    let customerId;
-    if (customers.data.length > 0) {
-      customerId = customers.data[0].id;
+    // A changed email must not hide an existing subscription. Inspect every
+    // billing link and every matching customer, including legacy duplicates.
+    const history = await admin.from("garden_billing_subscriptions")
+      .select("customer_id,subscription_id", { count: "exact" }).eq("user_id", user.id);
+    if (history.error || !history.data || history.count !== history.data.length) return unavailable();
+    const customers = new Set<string>();
+    const unresolved = new Set<string>();
+    for (const link of history.data) {
+      if (!link.customer_id || !link.subscription_id) return unavailable();
+      customers.add(link.customer_id);
+      unresolved.add(link.subscription_id);
+    }
+    const candidates = new Set(customers);
+    let unidentified = false;
+    for await (const customer of stripe.customers.list({ email: user.email, limit: 100 })) {
+      customers.add(customer.id);
+      // A shared email alone does not authorise reuse of saved payment details.
+      if (customer.metadata?.app === "odlingsdagboken" && customer.metadata.user_id === user.id) {
+        candidates.add(customer.id);
+      } else if (!customer.metadata?.app) unidentified = true;
+    }
+    let previous = false;
+    for (const customer of customers) {
+      for await (const subscription of stripe.subscriptions.list({ customer, status: "all", limit: 100 })) {
+        if (subscription.items.has_more) return unavailable();
+        if (!gardenEntitlement(subscription)) continue;
+        const binding = await admin.from("garden_billing_subscriptions")
+          .select("user_id,customer_id").eq("subscription_id", subscription.id).maybeSingle();
+        if (binding.error) return unavailable();
+        const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
+        if (customerId !== customer || gardenOwner(subscription, binding.data) !== user.id) return checkAccount();
+        unresolved.delete(subscription.id);
+        candidates.add(customer);
+        if (subscription.status === "incomplete_expired") continue;
+        if (subscription.status !== "canceled") return checkAccount();
+        previous = true;
+      }
+    }
+    if (unresolved.size) return checkAccount();
+    if (candidates.size > 1 || (!candidates.size && unidentified)) return checkAccount();
+    const [linkedCustomer] = candidates;
+    if (linkedCustomer) {
+      const account = await dedicatedCustomer(stripe, admin, linkedCustomer, user.id, user.email);
+      if (!account || account.current) return checkAccount();
     }
 
-    const session = await stripe.checkout.sessions.create({
-      customer: customerId,
-      customer_email: customerId ? undefined : user.email,
-      line_items: [{ price: priceId, quantity: 1 }],
+    // Trial eligibility and the price are determined here, never by client input.
+    const renew = body.offer === "renew-now-99-v1";
+    if (body.offer !== undefined && !renew) return checkAccount();
+    if (previous && access.subscribed) return checkAccount();
+    if (previous && !renew) {
+      // Old clients never receive a checkout URL that skips their advertised trial.
+      return json({
+        code: "returning_customer",
+        error: "Du har redan haft Plus. För att beställa igen behöver du godkänna 99 kr direkt utan ny provperiod.",
+      }, 409);
+    }
+    if (!previous && renew) return checkAccount();
+    const timing = renew ? {} : { trial_period_days: 14 };
+    const offer = renew ? "renew-now-99-v1" : "plus-trial-v1";
+    const due = renew ? 9900 : 0;
+
+    // Before payment customer_details may be null. Stripe has no server-side
+    // client_reference_id filter. Inspect only open sessions in their maximum
+    // lifetime, without expansions or logs. Stop if the scan cannot complete.
+    let pendingId: string | undefined;
+    let scanned = 0;
+    for await (const pending of stripe.checkout.sessions.list({
+      created: { gte: Math.floor(Date.now() / 1000) - 86400 }, status: "open", limit: 100,
+    })) {
+      if (++scanned > 1000) return unavailable();
+      if (pending.mode !== "subscription") continue;
+      const owner = typeof pending.customer === "string" ? pending.customer : pending.customer?.id;
+      if (pending.client_reference_id !== user.id && (!owner || owner !== linkedCustomer)) continue;
+      if (pendingId || !pending.id || pending.metadata?.app !== "odlingsdagboken" ||
+          pending.metadata.user_id !== user.id || pending.metadata.offer !== offer ||
+          (pending.client_reference_id && pending.client_reference_id !== user.id) ||
+          (owner && owner !== linkedCustomer) ||
+          pending.amount_total !== due || pending.currency !== "sek") return checkAccount();
+      pendingId = pending.id;
+    }
+
+    // Canonical URLs keep retries identical across www, mobile and desktop.
+    // The same key covers the entire 24-hour default lifetime of Checkout.
+    const metadata = { user_id: user.id, app: "odlingsdagboken", offer };
+    const session = pendingId ? { id: pendingId } : await stripe.checkout.sessions.create({
+      ...(linkedCustomer ? { customer: linkedCustomer } : { customer_email: user.email }),
+      line_items: [{ price: GARDEN_YEARLY_PRICE, quantity: 1 }],
       mode: "subscription",
       client_reference_id: user.id,
-      subscription_data: { metadata: { user_id: user.id, app: "odlingsdagboken" } },
-      success_url: `${ALLOWED_ORIGINS.includes(req.headers.get("origin") || "") ? req.headers.get("origin") : ALLOWED_ORIGINS[0]}/app/premium?success=true`,
-      cancel_url: `${ALLOWED_ORIGINS.includes(req.headers.get("origin") || "") ? req.headers.get("origin") : ALLOWED_ORIGINS[0]}/app/premium?canceled=true`,
-    });
+      metadata,
+      subscription_data: { metadata, ...timing },
+      success_url: `${ALLOWED_ORIGINS[0]}/app/premium?success=true`,
+      cancel_url: `${ALLOWED_ORIGINS[0]}/app/premium?canceled=true`,
+    }, { idempotencyKey: `garden-checkout-v1:${user.id}:${GARDEN_YEARLY_PRICE}` });
 
-    return new Response(JSON.stringify({ url: session.url }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
-    });
-  } catch (error) {
-    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'Kassan kunde inte öppnas' }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 500,
-    });
+    // A replayed create response can contain a link to a now closed session.
+    const current = await stripe.checkout.sessions.retrieve(session.id, { expand: ["line_items"] });
+    const lines = current.line_items;
+    if (!lines || lines.has_more || lines.data.length !== 1 || lines.data[0].quantity !== 1 ||
+        lines.data[0].price?.id !== GARDEN_YEARLY_PRICE) return checkAccount();
+    for (const address of [current.customer_email, current.customer_details?.email]) {
+      if (address && address.toLowerCase() !== user.email.toLowerCase()) return checkAccount();
+    }
+    const owner = typeof current.customer === "string" ? current.customer : current.customer?.id;
+    const matches = current.client_reference_id ? current.client_reference_id === user.id : owner && owner === linkedCustomer;
+    if (!matches || (owner && owner !== linkedCustomer) || current.id !== session.id ||
+      current.status !== "open" || !current.url || current.mode !== "subscription" ||
+      current.metadata?.app !== "odlingsdagboken" || current.metadata.user_id !== user.id ||
+      current.metadata.offer !== offer || current.amount_total !== due || current.currency !== "sek") return unavailable();
+    return json({ url: current.url, offer });
+  } catch {
+    return unavailable();
   }
 });

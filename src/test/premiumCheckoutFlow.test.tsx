@@ -37,7 +37,7 @@ function httpFailure(status: number, body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.invoke.mockReset().mockResolvedValue({ data: { url: CHECKOUT_URL }, error: null });
+  mocks.invoke.mockReset().mockResolvedValue({ data: { url: CHECKOUT_URL, offer: 'plus-trial-v1' }, error: null });
   mocks.refreshSession.mockReset();
   mocks.native.mockReturnValue(false);
   localStorage.clear();
@@ -50,13 +50,50 @@ afterEach(() => {
 });
 
 describe('Plus checkout customer flow', () => {
+  it('requires a new confirmation after identifying an earlier subscriber', async () => {
+    mocks.invoke.mockResolvedValueOnce(httpFailure(409, { code: 'returning_customer', error: 'Prior subscription' }));
+    show();
+    consentAndCheckout();
+    expect(await screen.findByRole('alert')).toHaveTextContent('99 kr i kassan i dag');
+    expect(screen.getByRole('alert')).toHaveTextContent('14 dagars ångerrätt');
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Beställ med betalningsskyldighet' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Till beställningen' })).toHaveAttribute('href', '#plus-bestallning');
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe('http://localhost/app/premium');
+    mocks.invoke.mockResolvedValueOnce({ data: { url: CHECKOUT_URL, offer: 'renew-now-99-v1' }, error: null });
+    consentAndCheckout();
+    await waitFor(() => expect(window.location.href).toBe(CHECKOUT_URL));
+    expect(mocks.invoke).toHaveBeenLastCalledWith('create-checkout', {
+      body: { priceId: YEARLY_PRICE_ID, offer: 'renew-now-99-v1' },
+    });
+  });
+
+  it('does not open a checkout created by the legacy backend', async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: { url: CHECKOUT_URL }, error: null });
+    show();
+    consentAndCheckout();
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
+    expect(window.location.href).toBe('http://localhost/app/premium');
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('never forwards raw checkout errors to the page or analytics', async () => {
+    mocks.invoke.mockResolvedValueOnce(httpFailure(500, { error: 'private billing detail' }));
+    show();
+    consentAndCheckout();
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
+    expect(JSON.stringify(mocks.toast.mock.calls)).not.toContain('private billing detail');
+    expect(JSON.stringify(mocks.trackEvent.mock.calls)).not.toContain('private billing detail');
+  });
+
   it('does not redirect to a late checkout URL after leaving the page', async () => {
     let resolve!: (value: unknown) => void;
     mocks.invoke.mockReturnValueOnce(new Promise(done => { resolve = done; }));
     const page = show();
     consentAndCheckout();
     page.unmount();
-    resolve({ data: { url: CHECKOUT_URL }, error: null });
+    resolve({ data: { url: CHECKOUT_URL, offer: 'plus-trial-v1' }, error: null });
     await Promise.resolve(); await Promise.resolve();
     expect(window.location.href).toBe('http://localhost/app/premium');
     expect(mocks.toast).not.toHaveBeenCalled();
@@ -93,7 +130,7 @@ describe('Plus checkout customer flow', () => {
     const button = screen.getByRole('button', { name: 'Beställ med betalningsskyldighet' });
     expect(button).not.toBeDisabled();
 
-    mocks.invoke.mockResolvedValue({ data: { url: CHECKOUT_URL }, error: null });
+    mocks.invoke.mockResolvedValue({ data: { url: CHECKOUT_URL, offer: 'plus-trial-v1' }, error: null });
     fireEvent.click(button);
     await waitFor(() => expect(window.location.href).toBe(CHECKOUT_URL));
     expect(mocks.invoke).toHaveBeenCalledTimes(2);
@@ -104,7 +141,7 @@ describe('Plus checkout customer flow', () => {
     { status: 500, body: { error: 'User not authenticated' } },
   ])('recovers the confirmed authentication error $status and redirects using the refreshed session', async ({ status, body }) => {
     mocks.invoke.mockResolvedValueOnce(httpFailure(status, body))
-      .mockResolvedValueOnce({ data: { url: CHECKOUT_URL }, error: null });
+      .mockResolvedValueOnce({ data: { url: CHECKOUT_URL, offer: 'plus-trial-v1' }, error: null });
     mocks.refreshSession.mockResolvedValue({ data: { session: { access_token: 'refreshed-token' } }, error: null });
     show();
     consentAndCheckout();
