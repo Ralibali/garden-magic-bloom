@@ -8,7 +8,8 @@ const placed = (bed_id: string | null) => ({ bed_id, beds: bed_id ? { name: BEDS
 const sow = (variety: string, sow_date: string, bed: string | null = 'green', id = `${variety}-${sow_date}-${bed}`): LessonSowing => ({ id, variety, sow_date, ...placed(bed) });
 const harvest = (variety: string, harvest_date: string, weight_grams = 0, bed: string | null = 'green', sowing_id: string | null = null): LessonHarvest => ({ variety, harvest_date, weight_grams, sowing_id, ...placed(bed) });
 const answers = (bed: string, year: number, crop_choices: Record<string, string> | null, learnings: string | null = null): LessonSummary => ({ year, learnings, crop_choices, ...placed(bed) });
-const plan = (sowings: LessonSowing[], summaries: LessonSummary[] = [], year = 2027, harvests: LessonHarvest[] = []) => lessonsForPlan({ sowings, harvests, summaries }, year);
+const TODAY = '2026-12-22';
+const plan = (sowings: LessonSowing[], summaries: LessonSummary[] = [], year = 2027, harvests: LessonHarvest[] = [], today = TODAY) => lessonsForPlan({ sowings, harvests, summaries }, year, today);
 
 describe('crop answers', () => {
   it('ignores malformed values and unknown answers', () => {
@@ -46,7 +47,7 @@ describe('what was grown', () => {
     });
     expect(rows).toHaveLength(3);
     expect(rows.find((row) => row.bedId === 'green' && row.year === 2026)).toEqual({
-      crop: 'Tomat', bedId: 'green', year: 2026, varieties: ['Sungold', 'Moneymaker'], sowDates: ['2026-03-14', '2026-04-02'], harvests: 2, grams: 3200,
+      crop: 'Tomat', bedId: 'green', year: 2026, varieties: ['Sungold', 'Moneymaker'], sowDates: ['2026-03-14', '2026-04-02'], edible: true, harvests: 2, grams: 3200,
     });
   });
 
@@ -76,6 +77,19 @@ describe('what was grown', () => {
     const rows = cropsToReview(grown, 'green', 2026, { tomat: 'yes', Gurka: 'no' });
     expect(rows.map((row) => row.crop)).toEqual(['Tomat', 'Gurka']);
     expect(grownFacts(rows[1])).toBe('finns inte kvar i loggen');
+  });
+
+  it('does not expect a harvest from ornamental plants', () => {
+    const [flower] = cropsGrown({ sowings: [{ ...sow('Luktärt', '2026-04-01'), plant_kind: 'ornamental' }], harvests: [] });
+    expect(grownFacts(flower)).toBe('sådd 1 april');
+  });
+
+  it('leaves out a sowing that is only planned, in the form and in the count of missing answers', () => {
+    const garlic = [sow('Vitlök', '2026-10-12', 'box'), sow('Tomat', '2026-03-14')];
+    expect(cropsGrown({ sowings: garlic, harvests: [] }, '2026-10-01').map((row) => row.crop)).toEqual(['Tomat']);
+    const early = plan(garlic, [answers('green', 2026, { Tomat: 'yes' })], 2027, [], '2026-10-01');
+    expect(early).toMatchObject({ crops: ['Tomat', 'Vitlök'], unanswered: null });
+    expect(plan(garlic, [answers('green', 2026, { Tomat: 'yes' })]).unanswered).toEqual({ bedId: 'box', year: 2026, count: 1 });
   });
 
   it('looks back at last season until the end of April, if anything grew then', () => {
@@ -155,6 +169,16 @@ describe('lessons for the next plan', () => {
     const long = followLessons(items, { moved: [{ crop: 'Tomat', year: 2026, places: ['P'.repeat(400)] }], standing: [] });
     expect(Math.max(...long.map((item) => item.title.length))).toBe(300);
     expect(long.map((item) => item.key)).toEqual(items.map((item) => item.key));
+  });
+
+  it.each(['Rabarber', 'Sparris', 'Jordärtskocka', 'Hallon', 'Jordgubbar', 'Krusbär', 'Vinbär', 'Gräslök', 'Oregano'])('lets %s stand when the answer is yes', (crop) => {
+    const lessons = plan([sow(crop, '2025-05-01', 'box'), sow(crop, '2026-05-01', 'box')], [answers('box', 2026, { [crop]: 'yes' })]);
+    expect(followLessons(buildSeasonPlan(lessons.crops, 3, 2027, TODAY), lessons).map((item) => item.step)).toEqual(['skorda']);
+  });
+
+  it('still plans thyme, which survives the winter only in mild places', () => {
+    const lessons = plan([sow('Timjan', '2026-04-01')], [answers('green', 2026, { Timjan: 'yes' })]);
+    expect(followLessons(buildSeasonPlan(lessons.crops, 3, 2027, TODAY), lessons).map((item) => item.step)).toEqual(['forodla', 'planteraUt', 'skorda']);
   });
 
   it('does not ask for a perennial to be planted again when it may stay', () => {

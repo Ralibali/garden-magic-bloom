@@ -15,7 +15,9 @@ Formuläret **Säsongens lärdomar** på startsidan frågar om varje gröda som 
 - Ett nej gäller en plats. Stod grödan på flera platser väljer planeraren bort den bara om alla fick nej. Annars är den vald, och påminnelsen säger vilken plats användaren ska undvika.
 - En gröda som redan är sådd för planåret väljs aldrig bort.
 - Användaren kan ändra alla val i planeraren. Grödor från en annan sida, till exempel en såtidssida, går före svaren.
-- En sådd utan plats kan inte få ett svar. Formuläret säger till.
+- Som fleråriga räknas bär, rabarber, sparris, jordärtskocka, gräslök och oregano. Timjan räknas inte dit, för den klarar bara vintern i milda lägen.
+- En sådd utan plats kan inte få ett svar. Formuläret säger till. Den som inte har lagt till någon plats ser inte formuläret.
+- En sådd med ett datum som inte har kommit är bara planerad och finns inte med i formuläret.
 - Från januari till april öppnas förra årets säsong.
 - Det äldre svaret för hela platsen (`grow_again`) styr inte planen, eftersom det inte säger vilken gröda det gäller. Formuläret visar det där det finns.
 

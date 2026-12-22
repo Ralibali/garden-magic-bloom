@@ -10,6 +10,7 @@ import { ToastAction } from '@/components/ui/toast';
 import { toast } from '@/hooks/use-toast';
 import { api } from '@/lib/api';
 import { CROP_CHOICES, cropChoice, cropId, readCropChoices, sameChoices, withCropChoice, type CropChoice, type CropChoices } from '@/lib/cropChoices';
+import { localDateKey } from '@/lib/gardenToday';
 import { cropsGrown, cropsToReview, grownFacts, joinAnd, type LessonHarvest, type LessonSowing } from '@/lib/seasonLessons';
 import { cn } from '@/lib/utils';
 
@@ -47,7 +48,7 @@ const textFields = [
 export default function SeasonWrapDialog({ accountId, onClose, beds, sowings, harvests, year, historyYears, initialBedId, initialYear }: Props) {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const grown = useMemo(() => cropsGrown({ sowings, harvests }), [sowings, harvests]);
+  const grown = useMemo(() => cropsGrown({ sowings, harvests }, localDateKey()), [sowings, harvests]);
   const [selectedYear, setSelectedYear] = useState(initialYear ?? year);
   const [selectedBed, setSelectedBed] = useState(() => initialBedId
     ?? beds.find(item => grown.some(crop => crop.bedId === item.id && crop.year === selectedYear))?.id ?? beds[0]?.id);

@@ -43,7 +43,7 @@ export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today,
   // Från september planerar de flesta nästa säsong.
   const [year, setYear] = useState(() => initialYear === thisYear || initialYear === thisYear + 1 ? initialYear : (Number(today.slice(5, 7)) >= 9 ? thisYear + 1 : thisYear));
   const [progress, setProgress] = useState<number | null>(null);
-  const lessons = useMemo(() => (chosenCrops.length ? null : lessonsForPlan(lessonSource, year)), [chosenCrops, lessonSource, year]);
+  const lessons = useMemo(() => (chosenCrops.length ? null : lessonsForPlan(lessonSource, year, today)), [chosenCrops, lessonSource, year, today]);
   const waiting = !!lessons && lessonsStatus === 'loading';
   // Användarens egna ändringar. Resten följer lärdomarna, även när året byts.
   const [changed, setChanged] = useState<Map<string, boolean>>(() => new Map());

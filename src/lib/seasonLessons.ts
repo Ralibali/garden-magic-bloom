@@ -12,9 +12,10 @@ import { identityFromSowing } from '@/lib/cropIdentity';
 import { formatWeight } from '@/lib/formatNumber';
 import { cropNameForSowing, isDateKey, MONTHS_SV, type SeasonPlanItem } from '@/lib/gardenCalendar';
 import { findCropForVariety } from '@/lib/harvestForecast';
+import { normalizePlantKind } from '@/lib/plantKind';
 
 type Placed = { bed_id: string | null; beds?: { name: string | null } | null };
-export type LessonSowing = Pick<Tables<'sowings'>, 'id' | 'variety' | 'sow_date'> & Partial<Pick<Tables<'sowings'>, 'crop_key' | 'variety_name'>> & Placed;
+export type LessonSowing = Pick<Tables<'sowings'>, 'id' | 'variety' | 'sow_date'> & Partial<Pick<Tables<'sowings'>, 'crop_key' | 'variety_name' | 'plant_kind'>> & Placed;
 export type LessonHarvest = Pick<Tables<'harvests'>, 'variety' | 'harvest_date' | 'weight_grams' | 'sowing_id'> & Placed;
 export type LessonSummary = Pick<Tables<'season_summaries'>, 'year' | 'learnings' | 'crop_choices'> & Placed;
 export interface LessonSource {
@@ -37,6 +38,8 @@ export interface GrownCrop {
   year: number;
   varieties: string[];
   sowDates: string[];
+  /** Prydnadsväxter har ingen skörd att vänta på. */
+  edible: boolean;
   harvests: number;
   grams: number;
 }
@@ -44,20 +47,22 @@ export interface GrownCrop {
 const yearOf = (date: string) => Number(date.slice(0, 4));
 const sowingCrop = (sowing: LessonSowing) => cropNameForSowing(sowing) ?? sowing.variety.trim();
 
-export function cropsGrown({ sowings, harvests }: Pick<LessonSource, 'sowings' | 'harvests'>): GrownCrop[] {
+/** Med until räknas inget efter den dagen: en sådd med ett senare datum är bara planerad. */
+export function cropsGrown({ sowings, harvests }: Pick<LessonSource, 'sowings' | 'harvests'>, until = '9999'): GrownCrop[] {
   const grown = new Map<string, GrownCrop>();
   const entryFor = (crop: string, bedId: string | null, year: number) => {
     const key = `${year}:${bedId ?? ''}:${cropId(crop)}`;
-    const entry = grown.get(key) ?? { crop, bedId, year, varieties: [], sowDates: [], harvests: 0, grams: 0 };
+    const entry = grown.get(key) ?? { crop, bedId, year, varieties: [], sowDates: [], edible: false, harvests: 0, grams: 0 };
     grown.set(key, entry);
     return entry;
   };
 
   for (const sowing of sowings) {
     const crop = sowingCrop(sowing);
-    if (!crop || !isDateKey(sowing.sow_date)) continue;
+    if (!crop || !isDateKey(sowing.sow_date) || sowing.sow_date > until) continue;
     const entry = entryFor(crop, sowing.bed_id, yearOf(sowing.sow_date));
     entry.sowDates.push(sowing.sow_date);
+    entry.edible ||= normalizePlantKind(sowing.plant_kind) === 'edible';
     const variety = identityFromSowing(sowing).variety_name;
     if (variety && cropId(variety) !== cropId(crop) && !entry.varieties.includes(variety)) entry.varieties.push(variety);
   }
@@ -65,7 +70,7 @@ export function cropsGrown({ sowings, harvests }: Pick<LessonSource, 'sowings' |
   for (const harvest of harvests) {
     const sowing = harvest.sowing_id ? sowingById.get(harvest.sowing_id) : undefined;
     const crop = sowing ? sowingCrop(sowing) : findCropForVariety(harvest.variety) ?? harvest.variety.trim();
-    if (!crop || !isDateKey(harvest.harvest_date)) continue;
+    if (!crop || !isDateKey(harvest.harvest_date) || harvest.harvest_date > until) continue;
     const entry = entryFor(crop, harvest.bed_id ?? sowing?.bed_id ?? null, yearOf(harvest.harvest_date));
     entry.harvests += 1;
     entry.grams += harvest.weight_grams || 0;
@@ -84,17 +89,17 @@ const dayMonth = (date: string) => `${Number(date.slice(8, 10))} ${MONTHS_SV[Num
 export function cropsToReview(grown: GrownCrop[], bedId: string, year: number, saved: CropChoices): GrownCrop[] {
   const here = grown.filter((item) => item.bedId === bedId && item.year === year);
   const unlogged = Object.keys(saved).filter((crop) => !here.some((item) => cropId(item.crop) === cropId(crop)));
-  return [...here, ...unlogged.sort(bySwedish).map((crop) => ({ crop, bedId, year, varieties: [], sowDates: [], harvests: 0, grams: 0 }))];
+  return [...here, ...unlogged.sort(bySwedish).map((crop) => ({ crop, bedId, year, varieties: [], sowDates: [], edible: false, harvests: 0, grams: 0 }))];
 }
 
 /** "Sungold · sådd 14 mars och 2 april · 3,20 kg skördat" */
-export function grownFacts({ varieties, sowDates, harvests, grams }: GrownCrop): string {
+export function grownFacts({ varieties, sowDates, edible, harvests, grams }: GrownCrop): string {
   if (!sowDates.length && !harvests) return 'finns inte kvar i loggen';
   const sown = sowDates.length > 3
     ? `sådd ${sowDates.length} gånger, ${dayMonth(sowDates[0])}–${dayMonth(sowDates[sowDates.length - 1])}`
     : sowDates.length ? `sådd ${joinAnd([...new Set(sowDates)].map(dayMonth))}` : '';
   // Vikten är valfri i skördeloggen och sparas då som 0.
-  const harvested = grams > 0 ? `${formatWeight(grams)} skördat` : harvests ? 'skördad, ingen vikt angiven' : 'ingen skörd loggad';
+  const harvested = grams > 0 ? `${formatWeight(grams)} skördat` : harvests ? 'skördad, ingen vikt angiven' : edible ? 'ingen skörd loggad' : '';
   return [varieties.join(', '), sown, harvested].filter(Boolean).join(' · ');
 }
 
@@ -130,14 +135,15 @@ export interface PlanLessons {
 }
 
 const PLANNABLE = new Set(sowingMatrix.map((crop) => crop.name));
-const PERENNIAL = new Set(sowingMatrix.filter((crop) => crop.category === 'flerårigt').map((crop) => crop.name));
+// Timjan är inte med: den klarar bara vintern i milda lägen.
+const PERENNIAL = new Set([...sowingMatrix.filter((crop) => crop.category === 'flerårigt' || crop.category === 'bär').map((crop) => crop.name), 'Gräslök', 'Oregano']);
 
 /**
  * Lärdomarna som gäller planen för ett år. Varje gröda följer svaren från den
  * senaste säsongen före det året. En gröda väljs bara bort om den fick nej på
  * varje plats där den stod, och inte redan är sådd för planåret.
  */
-export function lessonsForPlan({ sowings, harvests, summaries }: LessonSource, year: number): PlanLessons {
+export function lessonsForPlan({ sowings, harvests, summaries }: LessonSource, year: number, today: string): PlanLessons {
   const placeName = new Map<string, string>();
   for (const row of [...sowings, ...harvests, ...summaries]) {
     if (row.bed_id && row.beds?.name) placeName.set(row.bed_id, row.beds.name);
@@ -180,7 +186,7 @@ export function lessonsForPlan({ sowings, harvests, summaries }: LessonSource, y
     .map((summary) => ({ year: summary.year, place: summary.beds?.name ?? '', text: summary.learnings.trim() }))
     .sort((a, b) => bySwedish(a.place, b.place));
 
-  const open = grown.filter((item) => item.year === year - 1 && item.bedId && PLANNABLE.has(item.crop) && !answerFor(item.crop, item.bedId, item.year));
+  const open = cropsGrown({ sowings, harvests }, today).filter((item) => item.year === year - 1 && item.bedId && PLANNABLE.has(item.crop) && !answerFor(item.crop, item.bedId, item.year));
   if (open.length) plan.unanswered = { bedId: open[0].bedId, year: year - 1, count: new Set(open.map((item) => item.crop)).size };
   return plan;
 }
