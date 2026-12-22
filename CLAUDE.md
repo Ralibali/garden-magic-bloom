@@ -1,3 +1,5 @@
+@AGENTS.md
+
 ## Writing rules
 
 From George Orwell, "Politics and the English Language" (1946). These govern prose: docs, PR text, messages. Never touch code or technical terms; swap in everyday words only where precision survives.
