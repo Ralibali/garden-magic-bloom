@@ -37,7 +37,7 @@ export async function dedicatedCustomer(
     const binding = linked.has(sub.id) ? { customer_id: customerId, user_id: userId } : null;
     const owner = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
     if (owner !== customerId || gardenOwner(sub, binding) !== userId || sub.items.has_more || !sub.items.data.length ||
-        sub.items.data.some(item => item.price.id !== GARDEN_YEARLY_PRICE)) return false;
+        sub.items.data.some((item: Stripe.SubscriptionItem) => item.price.id !== GARDEN_YEARLY_PRICE)) return false;
     if (sub.status !== "canceled" && sub.status !== "incomplete_expired") current = true;
     owned.add(sub.id);
   }
@@ -48,7 +48,7 @@ export async function dedicatedCustomer(
     const ref = invoice.parent?.subscription_details?.subscription;
     const id = typeof ref === "string" ? ref : ref?.id;
     if (!id || !owned.has(id) || invoice.lines.has_more || !invoice.lines.data.length ||
-        invoice.lines.data.some(line => line.pricing?.price_details?.price !== GARDEN_YEARLY_PRICE)) return false;
+        invoice.lines.data.some((line: Stripe.InvoiceLineItem) => line.pricing?.price_details?.price !== GARDEN_YEARLY_PRICE)) return false;
   }
   return { current };
 }
