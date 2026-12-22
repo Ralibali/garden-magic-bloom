@@ -7,7 +7,7 @@ import { MobileNav } from './MobileNav';
 import PublicPlanHandoff from './PublicPlanHandoff';
 import { consumeIntentNavigation } from '@/lib/productIntent';
 import { Bell, Menu, Sprout } from 'lucide-react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { NavLink } from '@/components/NavLink';
 import BrandMark from '@/components/BrandMark';
@@ -73,7 +73,6 @@ function getRouteMeta(pathname: string) {
 const pageVariants = {
   initial: { opacity: 0, y: 10 },
   animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -6 },
 };
 
 function ContentLoader() {
@@ -123,12 +122,12 @@ export default function AppLayout() {
           <main id="app-main-content" ref={mainRef} tabIndex={-1} className="flex-1 px-4 py-6 sm:p-6 lg:p-8 pb-28 md:pb-10 relative z-10">
             <div className="w-full max-w-[1216px] mx-auto">
               <Suspense fallback={<ContentLoader />}>
-                <AnimatePresence mode="wait">
-                  <motion.div key={location.pathname} variants={pageVariants} initial={reduceMotion ? false : "initial"} animate="animate" exit={reduceMotion ? { opacity: 1 } : "exit"} transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }} className="space-y-6">
-                    {plan && location.pathname !== '/app' && <PublicPlanHandoff plan={plan} onNavigate={(path, state) => navigate(path, state ? { state } : undefined)} onDismiss={dismiss} />}
-                    <Outlet />
-                  </motion.div>
-                </AnimatePresence>
+                {/* Bara intoning. Med uttoning (AnimatePresence) byggs den nya sidan upp två gånger,
+                    och andra gången är beskedet i navigeringen, till exempel openEditor, redan borta. */}
+                <motion.div key={location.pathname} variants={pageVariants} initial={reduceMotion ? false : "initial"} animate="animate" transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }} className="space-y-6">
+                  {plan && location.pathname !== '/app' && <PublicPlanHandoff plan={plan} onNavigate={(path, state) => navigate(path, state ? { state } : undefined)} onDismiss={dismiss} />}
+                  <Outlet />
+                </motion.div>
               </Suspense>
             </div>
           </main>
