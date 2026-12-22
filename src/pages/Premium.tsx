@@ -111,6 +111,9 @@ function PremiumContent() {
         <Button variant="outline" disabled={verification === 'checking'} onClick={() => setVerifyAttempt(value => value + 1)}>{verification === 'checking' ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Kontrollerar…</> : 'Kontrollera igen'}</Button>
       </section>}
       {verification === 'confirmed' && !checkoutReturn && <p role="status" className="rounded-xl bg-primary/10 p-4 text-sm">Din Plus-tillgång är uppdaterad. Du kan fortsätta till din odling.</p>}
+      {!isNativeApp() && <p className="text-sm">
+        Du har 14 dagars ångerrätt vid köp på webben. <a className="underline" href="/terms#angra-avtal">Ångra avtal här</a>
+      </p>}
       <section className="rounded-2xl border bg-card p-5 space-y-2" aria-label="Ditt abonnemang"><h2 className="font-semibold">{subscriptionLabel(user)}</h2><p className="text-sm text-muted-foreground">{subscriptionDescription(user)}</p></section>
       <section className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/12 via-card to-accent/10 p-6 sm:p-10">
         <div className="relative grid lg:grid-cols-[1.3fr_.7fr] gap-8 items-center">
