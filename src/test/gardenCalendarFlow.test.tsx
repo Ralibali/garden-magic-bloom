@@ -61,7 +61,7 @@ function Location() {
   return <pre data-testid="location">{JSON.stringify({ pathname, state })}</pre>;
 }
 
-/** Layouten tonar mellan sidor. Då byggs den nya sidan upp, tas bort och byggs upp igen. */
+/** Bygger upp sidan, tar bort den och bygger upp den igen. Planeraren ska ändå stå öppen. */
 function MountedTwice() {
   const [copy, setCopy] = useState(1);
   useEffect(() => {

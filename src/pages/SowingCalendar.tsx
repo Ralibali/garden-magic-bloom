@@ -207,8 +207,8 @@ export default function SowingCalendar() {
     [sowingsRaw, harvestsRaw, lessonsQuery.isSuccess, lessonsQuery.data],
   );
 
-  // Säsongens lärdomar öppnar planeraren. Layouten bygger upp sidan två gånger vid ett
-  // sidbyte, så begäran måste ligga kvar i navigeringen tills planeraren stängs.
+  // Säsongens lärdomar öppnar planeraren. Begäran ligger kvar i navigeringen tills
+  // planeraren stängs, så att den står öppen även om sidan byggs om.
   const plannerRequested = (location.state as { openPlanner?: boolean } | null)?.openPlanner === true;
   const showPlanner = plannerOpen || plannerRequested;
   const changePlanner = (open: boolean) => {
