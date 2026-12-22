@@ -1,3 +1,4 @@
+import ContractWithdrawal from '@/components/ContractWithdrawal';
 import { isNativeApp } from '@/lib/native';
 import React from 'react';
 import { Seo } from '@/hooks/useSeo';
@@ -41,6 +42,7 @@ export default function Terms() {
         <ArrowLeft className="h-4 w-4" /> Tillbaka
       </Button>
 
+      {!nativeApp && <ContractWithdrawal />}
       <Card className="border-border/50 shadow-sm">
         <CardContent className="p-6 sm:p-8 prose prose-sm max-w-none">
           <h1 className="font-serif text-2xl sm:text-3xl text-foreground mb-1">Användarvillkor & Integritetspolicy</h1>
