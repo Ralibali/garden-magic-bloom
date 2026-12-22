@@ -1,4 +1,5 @@
 import type { Tables } from '@/integrations/supabase/types';
+import { describeCropChoices } from '@/lib/cropChoices';
 import { localDateKey } from '@/lib/gardenToday';
 
 export type DiaryKind = 'sowing' | 'transplant' | 'harvest' | 'photo' | 'note' | 'care' | 'pest' | 'season';
@@ -106,8 +107,10 @@ export function buildDiary(sources: DiarySources): DiaryEvent[] {
     // These records describe a season, even when written the following year.
     const created = diaryDate(season.created_at);
     const date = created.startsWith(String(season.year)) ? created : `${season.year}-12-31`;
-    const again = season.grow_again ? ({ yes: 'Ja', no: 'Nej', partly: 'Delvis' }[season.grow_again] || season.grow_again) : '';
-    const body = [season.went_well && `Det gick bra: ${season.went_well}`, season.didnt_work && `Att förbättra: ${season.didnt_work}`, again && `Odla igen: ${again}`, season.learnings && `Min lärdom: ${season.learnings}`].filter(Boolean).join('\n\n');
+    // Svar per gröda ersätter det äldre svaret för hela platsen.
+    const crops = describeCropChoices(season.crop_choices);
+    const again = !crops.length && season.grow_again ? ({ yes: 'Ja', no: 'Nej', partly: 'Delvis' }[season.grow_again] || season.grow_again) : '';
+    const body = [season.went_well && `Det gick bra: ${season.went_well}`, season.didnt_work && `Att förbättra: ${season.didnt_work}`, again && `Odla igen: ${again}`, ...crops, season.learnings && `Min lärdom: ${season.learnings}`].filter(Boolean).join('\n\n');
     add('season', season.id, date, `Lärdomar från ${season.year}`, body, { ...bed(season), href: '/app' });
   }
   return result.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));

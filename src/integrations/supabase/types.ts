@@ -1271,6 +1271,7 @@ export type Database = {
         Row: {
           bed_id: string | null
           created_at: string
+          crop_choices: Json | null
           didnt_work: string | null
           grow_again: string | null
           id: string
@@ -1283,6 +1284,7 @@ export type Database = {
         Insert: {
           bed_id?: string | null
           created_at?: string
+          crop_choices?: Json | null
           didnt_work?: string | null
           grow_again?: string | null
           id?: string
@@ -1294,6 +1296,7 @@ export type Database = {
         Update: {
           bed_id?: string | null
           created_at?: string
+          crop_choices?: Json | null
           didnt_work?: string | null
           grow_again?: string | null
           id?: string

@@ -30,6 +30,7 @@ import { isoWeekOfKey } from '@/lib/gardenCalendar';
 import type { CalendarHarvest, CalendarReminder, CalendarSowing } from '@/lib/gardenCalendar';
 import { buildStarterPlan, readStarterPlan } from '@/lib/starterPlan';
 import { gardenProgress } from '@/lib/gardenProgress';
+import { lessonSeason } from '@/lib/seasonLessons';
 import { claimPendingCalendar, PENDING_CALENDAR_KEY } from '@/lib/publicPlan';
 import { GRO_WEATHER_PROMPT, GRO_WEATHER_SOURCES } from '@/lib/groWeather';
 
@@ -261,8 +262,8 @@ export default function Dashboard() {
       </div>
       <section className="border-t border-border/70 pt-5"><button type="button" aria-expanded={showProgress} aria-controls="garden-progress" onClick={() => setShowProgress(value => !value)} className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm font-medium">Veckan & dina framsteg<ChevronDown className={`h-4 w-4 transition-transform ${showProgress ? 'rotate-180' : ''}`} /></button>{showProgress && <div id="garden-progress" className="mt-4 space-y-4"><Suspense fallback={<Skeleton className="h-32 rounded-2xl" />}>{plantOnly ? <PlantWeeklyCareSummary variant="compact" /> : <><WeeklyGardenSummary sowings={garden.data?.sowings || []} harvests={garden.data?.harvests || []} photos={garden.data?.photos || []} remindersData={reminders.data} /><AchievementsSection /></>}</Suspense></div>}</section>
       {(wrapOpen || openLinkedReflection) && user && garden.data && <SeasonWrapDialog key={user.id} accountId={user.id} onClose={closeReflection}
-        beds={garden.data.beds} year={year} historyYears={historyYears}
-        initialBedId={openLinkedReflection ? linkedBed?.id : undefined} initialYear={openLinkedReflection ? linkedYear : undefined} />}
+        beds={garden.data.beds} sowings={garden.data.sowings} harvests={garden.data.harvests} year={year} historyYears={historyYears}
+        initialBedId={openLinkedReflection ? linkedBed?.id : undefined} initialYear={openLinkedReflection ? linkedYear : lessonSeason(garden.data, today)} />}
     </div>
   );
 }

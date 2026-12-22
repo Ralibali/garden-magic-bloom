@@ -3,6 +3,7 @@ import { assertWebPurchase } from '@/lib/native';
 import { supabase } from '@/integrations/supabase/client';
 import { resolveGardenLocation } from '@/lib/gardenWeather';
 import { track } from '@/lib/plausible';
+import type { CropChoices } from '@/lib/cropChoices';
 
 // Helper to get current user id
 async function getUserId(expectedAccountId?: string): Promise<string> {
@@ -204,6 +205,7 @@ export async function upsertSeasonSummary(record: {
   went_well?: string;
   didnt_work?: string;
   grow_again?: string | null;
+  crop_choices?: CropChoices | null;
   learnings?: string;
 }, accountId: string) {
   const userId = await getUserId(accountId);

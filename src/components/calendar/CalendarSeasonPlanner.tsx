@@ -4,7 +4,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from '@/components/ui/button';
 import { sowingMatrix } from '@/data/sowingMatrix';
 import { buildSeasonPlan, formatLongDate, MONTHS_SV, type SeasonPlanItem } from '@/lib/gardenCalendar';
+import { followLessons, lessonsForPlan, type LessonSource } from '@/lib/seasonLessons';
 import { buildPlanWithCurrentWindows } from '@/lib/starterPlan';
+import PlanLessonsCard, { type LessonsStatus } from './PlanLessonsCard';
 import { GUIDE_STYLE } from './calendarStyles';
 
 type Props = {
@@ -14,8 +16,13 @@ type Props = {
   today: string;
   initialYear?: number;
   includeCurrentWindows?: boolean;
-  /** Grödor användaren odlat tidigare – förvalda. */
-  suggestedCrops: string[];
+  /** Grödor som redan är valda på en annan sida. De går före lärdomarna. */
+  chosenCrops: string[];
+  /** Loggarna och svaren som planen följer när inget är valt i förväg. */
+  lessonSource: LessonSource;
+  lessonsStatus: LessonsStatus;
+  onRetryLessons: () => void;
+  onAnswerLessons: (place: { bedId: string; year: number }) => void;
   /** Planer som redan finns som påminnelser (source_action_id). */
   existingKeys: Set<string>;
   onCreate: (items: SeasonPlanItem[], onProgress: (done: number) => void) => Promise<number>;
@@ -31,14 +38,25 @@ const CATEGORY_ORDER: { key: string; label: string }[] = [
   { key: 'flerårigt', label: 'Fleråriga' },
 ];
 
-export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today, initialYear, includeCurrentWindows = false, suggestedCrops, existingKeys, onCreate }: Props) {
+export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today, initialYear, includeCurrentWindows = false, chosenCrops, lessonSource, lessonsStatus, onRetryLessons, onAnswerLessons, existingKeys, onCreate }: Props) {
   const thisYear = Number(today.slice(0, 4));
   // Från september planerar de flesta nästa säsong.
   const [year, setYear] = useState(() => initialYear === thisYear || initialYear === thisYear + 1 ? initialYear : (Number(today.slice(5, 7)) >= 9 ? thisYear + 1 : thisYear));
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(suggestedCrops));
   const [progress, setProgress] = useState<number | null>(null);
+  const lessons = useMemo(() => (chosenCrops.length ? null : lessonsForPlan(lessonSource, year)), [chosenCrops, lessonSource, year]);
+  const waiting = !!lessons && lessonsStatus === 'loading';
+  // Användarens egna ändringar. Resten följer lärdomarna, även när året byts.
+  const [changed, setChanged] = useState<Map<string, boolean>>(() => new Map());
+  const selected = useMemo(() => {
+    const crops = new Set(lessons?.crops ?? chosenCrops);
+    changed.forEach((on, crop) => { if (on) crops.add(crop); else crops.delete(crop); });
+    return crops;
+  }, [lessons, chosenCrops, changed]);
 
-  const plan = useMemo(() => (includeCurrentWindows ? buildPlanWithCurrentWindows : buildSeasonPlan)([...selected], zone, year, today), [selected, zone, year, today, includeCurrentWindows]);
+  const plan = useMemo(() => {
+    const items = (includeCurrentWindows ? buildPlanWithCurrentWindows : buildSeasonPlan)([...selected], zone, year, today);
+    return lessons ? followLessons(items, lessons) : items;
+  }, [selected, zone, year, today, includeCurrentWindows, lessons]);
   const fresh = useMemo(() => plan.filter((item) => !existingKeys.has(item.key)), [plan, existingKeys]);
   const byMonth = useMemo(() => {
     const groups = new Map<number, SeasonPlanItem[]>();
@@ -49,15 +67,10 @@ export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today,
     return [...groups.entries()];
   }, [fresh]);
 
-  const toggle = (crop: string) => setSelected((prev) => {
-    const next = new Set(prev);
-    if (next.has(crop)) next.delete(crop);
-    else next.add(crop);
-    return next;
-  });
+  const toggle = (crop: string) => setChanged((prev) => new Map(prev).set(crop, !selected.has(crop)));
 
   const create = async () => {
-    if (!fresh.length || progress !== null) return;
+    if (!fresh.length || progress !== null || waiting) return;
     setProgress(0);
     try {
       const created = await onCreate(fresh, setProgress);
@@ -91,6 +104,8 @@ export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today,
             </button>
           ))}
         </div>
+
+        {lessons && <PlanLessonsCard lessons={lessons} status={lessonsStatus} selected={selected} onRetry={onRetryLessons} onAnswer={onAnswerLessons} />}
 
         <div className="space-y-3">
           {CATEGORY_ORDER.map((category) => {
@@ -147,7 +162,7 @@ export default function CalendarSeasonPlanner({ open, onOpenChange, zone, today,
 
         <DialogFooter className="gap-2 sm:gap-0">
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={progress !== null}>Avbryt</Button>
-          <Button onClick={() => void create()} disabled={!fresh.length || progress !== null} className="gap-2">
+          <Button onClick={() => void create()} disabled={!fresh.length || progress !== null || waiting} className="gap-2">
             {progress !== null ? <><Loader2 className="h-4 w-4 animate-spin" /> Sparar {progress}/{fresh.length}</> : <>{fresh.length === 1 ? 'Lägg in 1 påminnelse' : `Lägg in ${fresh.length || ''} påminnelser`}</>}
           </Button>
         </DialogFooter>

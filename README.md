@@ -68,7 +68,7 @@ Veckomejlet (`weekly-digest`) använder samma kalenderlogik via `supabase/functi
 - **frostnätter från prognosen** (Open-Meteo), med namnen på de frostkänsliga plantor som står ute; bäddar som heter t.ex. ”Växthus” räknas som skyddade,
 - **samma vecka förra året** i dagspanelen.
 
-Vyerna är månad (med väder, och påminnelser som kan dras till en annan dag), agenda (8 veckor framåt) och årshjul. **Planera säsongen** gör valda grödor till datumsatta påminnelser för ett helt år; varje steg har en stabil `source_action_id` (`season-plan:<år>:<gröda>:<steg>`) så att planen aldrig läggs in två gånger. Startsidan visar veckans förslag i `CalendarWeekCard`.
+Vyerna är månad (med väder, och påminnelser som kan dras till en annan dag), agenda (8 veckor framåt) och årshjul. **Planera säsongen** gör valda grödor till datumsatta påminnelser för ett helt år; varje steg har en stabil `source_action_id` (`season-plan:<år>:<gröda>:<steg>`) så att planen aldrig läggs in två gånger. Planeraren väljer grödor efter svaren i **Säsongens lärdomar** (se `docs/sasongens-lardomar.md`). Startsidan visar veckans förslag i `CalendarWeekCard`.
 
 **Synka med din kalender.** Användaren kan skapa en hemlig prenumerationslänk (webcal) som Google, Apple och Outlook hämtar ungefär var sjätte timme, eller ladda ner en `.ics`-fil en gång.
 

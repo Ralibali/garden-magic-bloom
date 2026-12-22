@@ -51,6 +51,16 @@ describe('garden home journeys', () => {
       expect(JSON.parse(screen.getByTestId('season-dialog').textContent!)).toMatchObject({ year: 2026, historyYears: [2022], accountId: 'gardener' });
     } finally { vi.useRealTimers(); }
   });
+  it('opens last season in January when something grew then', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-05T10:00:00Z'));
+    try {
+      mocks.garden.mockResolvedValue({ ...empty, beds: [{ id: 'box', name: 'Pallkragen' }], sowings: [{ id: 's1', variety: 'Tomat', sow_date: '2026-03-14', bed_id: 'box', status: 'done' }] });
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Säsongens lärdomar' }));
+      expect(JSON.parse(screen.getByTestId('season-dialog').textContent!)).toMatchObject({ year: 2027, initialYear: 2026, sowings: [{ id: 's1' }], harvests: [] });
+    } finally { vi.useRealTimers(); }
+  });
   it('opens the exact season and place only for a link from the active account', async () => {
     mocks.garden.mockResolvedValue({ ...empty, beds: [{ id: 'box', name: 'Pallkragen' }] });
     const seasonReflection = { bedId: 'box', year: 2022 };

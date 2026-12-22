@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mocks = vi.hoisted(() => ({
@@ -8,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getSowings: vi.fn(),
   getHarvests: vi.fn(),
   getReminderSettings: vi.fn(),
+  getSeasonSummaries: vi.fn(),
   updateSowing: vi.fn(),
   updateProfile: vi.fn(),
   addReminder: vi.fn(),
@@ -24,6 +26,7 @@ vi.mock('@/lib/api', () => ({
     getSowings: mocks.getSowings,
     getHarvests: mocks.getHarvests,
     getReminderSettings: mocks.getReminderSettings,
+    getSeasonSummaries: mocks.getSeasonSummaries,
     updateSowing: mocks.updateSowing,
     updateProfile: mocks.updateProfile,
   },
@@ -53,12 +56,29 @@ const tomato = {
   beds: { name: 'Växthuset' },
 };
 
-function show(state?: Record<string, unknown>, search = '') {
+function Location() {
+  const { pathname, state } = useLocation();
+  return <pre data-testid="location">{JSON.stringify({ pathname, state })}</pre>;
+}
+
+/** Layouten tonar mellan sidor. Då byggs den nya sidan upp, tas bort och byggs upp igen. */
+function MountedTwice() {
+  const [copy, setCopy] = useState(1);
+  useEffect(() => {
+    const timer = setTimeout(() => setCopy(2), 50);
+    return () => clearTimeout(timer);
+  }, []);
+  return <><SowingCalendar key={copy} /><span data-testid="copy">{copy}</span></>;
+}
+
+function show(state?: Record<string, unknown>, search = '', { cachedLessons, twice }: { cachedLessons?: unknown[]; twice?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  if (cachedLessons) client.setQueryData(['season-summaries'], cachedLessons);
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[{ pathname: '/app/calendar', state, search }]}>
-        <SowingCalendar />
+        {twice ? <MountedTwice /> : <SowingCalendar />}
+        <Location />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -76,6 +96,7 @@ beforeEach(() => {
     daily: { time: ['2026-05-12', '2026-05-13'], temperature_2m_min: [6, -1], temperature_2m_max: [15, 8], precipitation_sum: [0, 2], weather_code: [1, 61] },
   });
   mocks.getHarvests.mockResolvedValue([]);
+  mocks.getSeasonSummaries.mockResolvedValue([]);
   mocks.getReminderSettings.mockResolvedValue({
     settings: { reminders: [{ id: 'rem-1', title: 'Beställ jord', type: 'other', date: '2026-05-05', done: false }] },
   });
@@ -219,6 +240,113 @@ describe('Odlingskalender', () => {
     expect(dialog).toHaveTextContent('Direktså morot');
     fireEvent.click(within(dialog).getByRole('button', { name: /Lägg in .* påminnelse/ }));
     await waitFor(() => expect(mocks.addReminder).toHaveBeenCalledWith(expect.objectContaining({ title: 'Direktså morot', date: '2026-05-12', source_action_id: 'season-plan:2026:Morot:direktsa' })));
+  });
+
+  describe('säsongens lärdomar i planeraren', () => {
+    const grown = (variety: string, bed_id: string, name: string) => ({ ...tomato, id: variety, variety, crop_key: null, sow_date: '2026-04-20', bed_id, beds: { name } });
+    const greenhouse = { bed_id: 'bed-1', year: 2026, learnings: 'Vädra mitt på dagen', beds: { name: 'Växthuset' } };
+
+    beforeEach(() => {
+      mocks.getProfile.mockResolvedValue({ climate_zone: 3, user_id: 'gardener' });
+      mocks.getSowings.mockResolvedValue([tomato, grown('Gurka', 'bed-1', 'Växthuset'), grown('Morot', 'bed-2', 'Pallkragen')]);
+    });
+    async function openPlanner(year = '2027', cachedLessons?: unknown[]) {
+      show({ openPlanner: true }, '', { cachedLessons, twice: true });
+      await waitFor(() => expect(screen.getByTestId('copy')).toHaveTextContent('2'));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: year }));
+      return dialog;
+    }
+    const crop = (dialog: HTMLElement, name: string) => within(dialog).getByRole('button', { name: new RegExp(`^${name}$`) });
+
+    it('väljer bort det som fått nej och skriver ny plats i påminnelsen', async () => {
+      mocks.getSeasonSummaries.mockResolvedValue([
+        { ...greenhouse, crop_choices: { Tomat: 'move', Gurka: 'no' } },
+        { bed_id: 'bed-2', year: 2026, learnings: null, crop_choices: { Morot: 'yes' }, beds: { name: 'Pallkragen' } },
+      ]);
+      const dialog = await openPlanner();
+      expect(await within(dialog).findByText('Gurka. Du svarade nej.', { exact: false })).toHaveTextContent('Inte valt: Gurka.');
+      expect(crop(dialog, 'Gurka')).toHaveAttribute('aria-pressed', 'false');
+      expect(crop(dialog, 'Tomat')).toHaveAttribute('aria-pressed', 'true');
+      expect(crop(dialog, 'Morot')).toHaveAttribute('aria-pressed', 'true');
+      expect(within(dialog).getByText('Tomat (Växthuset).', { exact: false })).toHaveTextContent('Inte på samma plats: Tomat (Växthuset).');
+      expect(within(dialog).getByText('Vädra mitt på dagen', { exact: false })).toBeInTheDocument();
+      expect(within(dialog).queryByText(/saknar svar/)).not.toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: /Lägg in .* påminnelser/ }));
+      const expected = buildSeasonPlan(['Tomat', 'Morot'], 3, 2027, '2026-05-12');
+      await waitFor(() => expect(mocks.addReminder).toHaveBeenCalledTimes(expected.length));
+      const saved = mocks.addReminder.mock.calls.map(([reminder]) => reminder);
+      expect(saved.map((reminder) => reminder.source_action_id)).toEqual(expected.map((item) => item.key));
+      expect(saved.map((reminder) => reminder.title)).toEqual(expect.arrayContaining(['Förodla tomat', 'Plantera ut tomat – välj annan plats än Växthuset', 'Direktså morot']));
+    });
+
+    it('låter användaren ändra sig, även när året byts fram och tillbaka', async () => {
+      mocks.getSeasonSummaries.mockResolvedValue([{ ...greenhouse, crop_choices: { Tomat: 'yes', Gurka: 'no' } }]);
+      const dialog = await openPlanner();
+      await within(dialog).findByText(/Inte valt/);
+      fireEvent.click(crop(dialog, 'Gurka'));
+      fireEvent.click(crop(dialog, 'Morot'));
+      expect(within(dialog).queryByText(/Inte valt/)).not.toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: '2026' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: '2027' }));
+      expect(crop(dialog, 'Gurka')).toHaveAttribute('aria-pressed', 'true');
+      expect(crop(dialog, 'Morot')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('väntar på lärdomarna innan planen kan sparas', async () => {
+      let answer!: (rows: unknown[]) => void;
+      mocks.getSeasonSummaries.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+      const dialog = await openPlanner();
+      expect(within(dialog).getByRole('status')).toHaveTextContent('Hämtar dina lärdomar');
+      expect(within(dialog).getByRole('button', { name: /Lägg in .* påminnelser/ })).toBeDisabled();
+      answer([{ ...greenhouse, crop_choices: { Gurka: 'no' } }]);
+      await waitFor(() => expect(crop(dialog, 'Gurka')).toHaveAttribute('aria-pressed', 'false'));
+      expect(within(dialog).getByRole('button', { name: /Lägg in .* påminnelser/ })).toBeEnabled();
+    });
+
+    it('säger till när lärdomarna inte kunde hämtas, och kan försöka igen', async () => {
+      mocks.getSeasonSummaries.mockRejectedValue(new Error('offline'));
+      const dialog = await openPlanner();
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('Dina lärdomar kunde inte hämtas');
+      expect(crop(dialog, 'Gurka')).toHaveAttribute('aria-pressed', 'true');
+      expect(within(dialog).getByRole('button', { name: /Lägg in .* påminnelser/ })).toBeEnabled();
+      mocks.getSeasonSummaries.mockResolvedValue([{ ...greenhouse, crop_choices: { Gurka: 'no' } }]);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Försök igen' }));
+      await waitFor(() => expect(crop(dialog, 'Gurka')).toHaveAttribute('aria-pressed', 'false'));
+    });
+
+    it('följer inte gamla svar när en ny hämtning misslyckas', async () => {
+      mocks.getSeasonSummaries.mockRejectedValue(new Error('offline'));
+      const dialog = await openPlanner('2027', [{ ...greenhouse, crop_choices: { Gurka: 'no' } }]);
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('Därför är alla grödor du har sått valda.');
+      expect(crop(dialog, 'Gurka')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('leder till platsen som saknar svar', async () => {
+      const dialog = await openPlanner();
+      expect(await within(dialog).findByText('3 grödor från 2026 saknar svar.')).toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Svara i Säsongens lärdomar' }));
+      expect(JSON.parse(screen.getByTestId('location').textContent!)).toEqual({ pathname: '/app', state: { sourceAccountId: 'gardener', seasonReflection: { bedId: 'bed-1', year: 2026 } } });
+    });
+
+    it('glömmer vägen från lärdomarna när planeraren stängs, och går att öppna igen', async () => {
+      const dialog = await openPlanner();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Avbryt' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(JSON.parse(screen.getByTestId('location').textContent!)).toEqual({ pathname: '/app/calendar', state: null });
+      fireEvent.click(screen.getByRole('button', { name: 'Planera säsongen' }));
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('rör inte grödor som redan är valda på en annan sida', async () => {
+      mocks.getSeasonSummaries.mockResolvedValue([{ ...greenhouse, crop_choices: { Gurka: 'no' } }]);
+      show({ planCrops: ['Gurka'], season: 2027 });
+      const dialog = await screen.findByRole('dialog');
+      expect(crop(dialog, 'Gurka')).toHaveAttribute('aria-pressed', 'true');
+      expect(crop(dialog, 'Tomat')).toHaveAttribute('aria-pressed', 'false');
+      expect(within(dialog).queryByRole('heading', { name: 'Dina lärdomar' })).not.toBeInTheDocument();
+    });
   });
 
   it('skapar en hemlig prenumerationslänk och kan stänga av den', async () => {

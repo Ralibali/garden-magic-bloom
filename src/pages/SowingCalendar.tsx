@@ -121,6 +121,7 @@ export default function SowingCalendar() {
   const { data: harvestsRaw } = harvestsQuery;
   const remindersQuery = useQuery({ queryKey: ['reminder-settings'], queryFn: api.getReminderSettings });
   const { data: reminderData } = remindersQuery;
+  const lessonsQuery = useQuery({ queryKey: ['season-summaries'], queryFn: () => api.getSeasonSummaries() });
 
   const profileZone = profile?.climate_zone ?? null;
   const zone = zoneOverride ?? profileZone ?? 3;
@@ -200,14 +201,27 @@ export default function SowingCalendar() {
     return map;
   }, [sowings, cursor.year]);
 
-  const suggestedCrops = useMemo(() => [...mySowDates.keys()], [mySowDates]);
+  // Går svaren inte att hämta följer planen inga gamla svar. Då säger planeraren till.
+  const lessonSource = useMemo(
+    () => ({ sowings: sowingsRaw ?? [], harvests: harvestsRaw ?? [], summaries: (lessonsQuery.isSuccess && lessonsQuery.data) || [] }),
+    [sowingsRaw, harvestsRaw, lessonsQuery.isSuccess, lessonsQuery.data],
+  );
+
+  // Säsongens lärdomar öppnar planeraren. Layouten bygger upp sidan två gånger vid ett
+  // sidbyte, så begäran måste ligga kvar i navigeringen tills planeraren stängs.
+  const plannerRequested = (location.state as { openPlanner?: boolean } | null)?.openPlanner === true;
+  const showPlanner = plannerOpen || plannerRequested;
+  const changePlanner = (open: boolean) => {
+    setPlannerOpen(open);
+    if (!open && plannerRequested) navigate(location.pathname, { replace: true, state: null });
+  };
 
   // Behåll gröda och zon vid omladdning tills besökaren stänger eller sparar planen.
   useEffect(() => {
-    if (!plannerOpen && (entryIntent.zone || entryIntent.crops.length) && (location.state || location.search)) {
+    if (!showPlanner && (entryIntent.zone || entryIntent.crops.length) && (location.state || location.search)) {
       navigate(location.pathname, { replace: true, state: null });
     }
-  }, [entryIntent, plannerOpen, navigate, location.pathname, location.state, location.search]);
+  }, [entryIntent, showPlanner, navigate, location.pathname, location.state, location.search]);
   const existingPlanKeys = useMemo(
     () => new Set(reminders.map((r) => (r as { source_action_id?: string }).source_action_id).filter((key): key is string => !!key)),
     [reminders],
@@ -476,13 +490,17 @@ export default function SowingCalendar() {
 
       <CalendarSyncDialog open={syncOpen} onOpenChange={setSyncOpen} onDownload={() => void exportIcs()} />
 
-      {plannerOpen && (
+      {showPlanner && (
         <CalendarSeasonPlanner
-          open={plannerOpen}
-          onOpenChange={setPlannerOpen}
+          open={showPlanner}
+          onOpenChange={changePlanner}
           zone={zone}
           today={today}
-          suggestedCrops={entryIntent.crops.length ? entryIntent.crops : suggestedCrops}
+          chosenCrops={entryIntent.crops}
+          lessonSource={lessonSource}
+          lessonsStatus={lessonsQuery.isFetching || lessonsQuery.isPending ? 'loading' : lessonsQuery.isError ? 'failed' : 'ready'}
+          onRetryLessons={() => void lessonsQuery.refetch()}
+          onAnswerLessons={({ bedId, year }) => navigate('/app', { state: { sourceAccountId: profile?.user_id, seasonReflection: { bedId, year } } })}
           initialYear={entryIntent.season}
           includeCurrentWindows={entryIntent.includeCurrentWindows}
           existingKeys={existingPlanKeys}

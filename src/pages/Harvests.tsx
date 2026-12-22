@@ -1,6 +1,6 @@
 import LabeledField from '@/components/LabeledField';
 import QueryErrorState from '@/components/QueryErrorState';
-import { formatKg } from '@/lib/formatNumber';
+import { formatWeight } from '@/lib/formatNumber';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -28,11 +28,6 @@ import { FadeIn } from '@/components/animations';
 import { useAuth } from '@/hooks/useAuth';
 import { firstHarvestForSharing } from '@/lib/seasonShare';
 import SeasonShareDialog from '@/components/SeasonShareDialog';
-
-const formatWeight = (grams: number) => {
-  if (grams >= 1000) return `${formatKg(grams / 1000)} kg`;
-  return `${grams.toLocaleString('sv-SE')} g`;
-};
 
 const Harvests = () => {
   const { user } = useAuth();

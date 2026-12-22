@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DiaryEvent } from '@/lib/diary';
@@ -168,10 +168,78 @@ describe('season learnings', () => {
   const current = { id: 'a', bed_id: 'bed', year: 2026, went_well: 'Tomaterna', grow_again: 'partly', learnings: 'Vattna tidigt' };
   const old = { id: 'b', bed_id: 'bed', year: 2021, went_well: 'Ärterna', grow_again: null, learnings: 'Mer stöd' };
 
-  function open(onClose = vi.fn()) {
-    show(<SeasonWrapDialog accountId="gardener" onClose={onClose} beds={beds} year={2026} historyYears={[2023, 2026]} />);
+  const sowing = (id: string, variety: string, sow_date: string, bed_id: string | null) => ({ id, variety, sow_date, bed_id });
+  const sowings = [sowing('s1', 'Tomat – Sungold', '2026-03-14', 'green'), sowing('s2', 'Gurka', '2026-04-20', 'green'), sowing('s3', 'Morot', '2026-05-02', 'bed'), sowing('s4', 'Dill', '2026-05-02', null)];
+  const harvests = [{ variety: 'Tomat', harvest_date: '2026-08-01', weight_grams: 3200, bed_id: 'green', sowing_id: 's1' }];
+  const answersFor = (crop: string) => within(screen.getByRole('group', { name: crop }));
+
+  function open(onClose = vi.fn(), logs: Pick<React.ComponentProps<typeof SeasonWrapDialog>, 'sowings' | 'harvests'> = { sowings: [], harvests: [] }) {
+    show(<Routes><Route path="/app/timeline" element={<SeasonWrapDialog accountId="gardener" onClose={onClose} beds={beds} {...logs} year={2026} historyYears={[2023, 2026]} />} /><Route path="*" element={<Destination />} /></Routes>);
     return onClose;
   }
+  function Destination() { const location = useLocation(); return <pre data-testid="intent">{JSON.stringify({ path: location.pathname, state: location.state })}</pre>; }
+
+  it('asks about each crop grown on the place, next to what was logged, and leads on to the planner', async () => {
+    mocks.getSeasonSummaries.mockResolvedValue([]);
+    mocks.upsertSeasonSummary.mockResolvedValue({ bed_id: 'green', year: 2026 });
+    const close = open(vi.fn(), { sowings, harvests });
+    // Öppnar på den första platsen där något har odlats.
+    expect(await screen.findByLabelText('Odlingsplats')).toHaveValue('bed');
+    expect(screen.getByRole('group', { name: 'Morot' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Odlingsplats'), { target: { value: 'green' } });
+    expect(screen.queryByRole('group', { name: 'Morot' })).not.toBeInTheDocument();
+    expect(screen.getByText('Sungold · sådd 14 mars · 3,20 kg skördat')).toBeInTheDocument();
+    expect(screen.getByText('sådd 20 april · ingen skörd loggad')).toBeInTheDocument();
+    expect(screen.getByText('Dill saknar plats 2026 och finns därför inte med här. Välj plats i loggen.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Odla samma saker här nästa år?')).not.toBeInTheDocument();
+    fireEvent.click(answersFor('Tomat').getByRole('button', { name: 'Ja, på annan plats' }));
+    fireEvent.click(answersFor('Gurka').getByRole('button', { name: 'Ja' }));
+    fireEvent.click(answersFor('Gurka').getByRole('button', { name: 'Nej' }));
+    expect(answersFor('Gurka').getByRole('button', { name: 'Ja' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Spara lärdomarna' }));
+    await waitFor(() => expect(mocks.upsertSeasonSummary).toHaveBeenCalledWith({ bed_id: 'green', year: 2026, crop_choices: { Tomat: 'move', Gurka: 'no' } }, 'gardener'));
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    const { action } = mocks.toast.mock.calls[0][0];
+    act(() => action.props.onClick());
+    expect(JSON.parse(screen.getByTestId('intent').textContent!)).toEqual({ path: '/app/calendar', state: { openPlanner: true } });
+  });
+
+  it('takes back a saved answer and leaves nothing to save when the answer is restored', async () => {
+    mocks.getSeasonSummaries.mockResolvedValue([{ ...current, bed_id: 'green', crop_choices: { Tomat: 'yes' } }]);
+    mocks.upsertSeasonSummary.mockResolvedValue({ bed_id: 'green', year: 2026 });
+    open(vi.fn(), { sowings: sowings.slice(0, 2), harvests });
+    const yes = (await screen.findByRole('group', { name: 'Tomat' })).querySelector('button')!;
+    const save = screen.getByRole('button', { name: 'Spara lärdomarna' });
+    await waitFor(() => expect(yes).toBeEnabled());
+    expect(yes).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(yes);
+    expect(save).toBeEnabled();
+    fireEvent.click(yes);
+    expect(save).toBeDisabled();
+    fireEvent.click(yes);
+    fireEvent.click(save);
+    await waitFor(() => expect(mocks.upsertSeasonSummary).toHaveBeenCalledWith({ bed_id: 'green', year: 2026, crop_choices: null }, 'gardener'));
+  });
+
+  it('lets a saved answer be changed after its sowing is gone from the log', async () => {
+    mocks.getSeasonSummaries.mockResolvedValue([{ ...current, bed_id: 'green', crop_choices: { Chili: 'yes' } }]);
+    mocks.upsertSeasonSummary.mockResolvedValue({ bed_id: 'green', year: 2026 });
+    open(vi.fn(), { sowings, harvests });
+    fireEvent.change(await screen.findByLabelText('Odlingsplats'), { target: { value: 'green' } });
+    expect(screen.getByText('finns inte kvar i loggen')).toBeInTheDocument();
+    fireEvent.click(answersFor('Chili').getByRole('button', { name: 'Nej' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Spara lärdomarna' }));
+    await waitFor(() => expect(mocks.upsertSeasonSummary).toHaveBeenCalledWith({ bed_id: 'green', year: 2026, crop_choices: { Chili: 'no' } }, 'gardener'));
+  });
+
+  it('still shows an answer given for the whole place, so it can be changed', async () => {
+    mocks.getSeasonSummaries.mockResolvedValue([{ ...current, bed_id: 'green' }]);
+    open(vi.fn(), { sowings, harvests });
+    fireEvent.change(await screen.findByLabelText('Odlingsplats'), { target: { value: 'green' } });
+    expect(screen.getByRole('group', { name: 'Tomat' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Odla samma saker här nästa år?')).toHaveValue('partly');
+  });
+
   it('shows historical seasons from both activity and saved reflections and patches only the chosen field', async () => {
     mocks.getSeasonSummaries.mockResolvedValue([old, current]);
     mocks.upsertSeasonSummary.mockResolvedValue({ ...old, learnings: 'Bygg en spaljé' });

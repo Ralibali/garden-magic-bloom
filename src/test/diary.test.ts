@@ -41,6 +41,11 @@ describe('gardening diary', () => {
     expect(events[0].body).toContain('Delvis');
     expect(filterDiary(events, { ...filters, year: '2025' })).toHaveLength(1);
   });
+  it('lists the answer per crop instead of the older answer for the whole place', () => {
+    const season = { id: 'season', year: 2026, created_at: '2026-12-22T12:00:00Z', grow_again: 'partly', crop_choices: { Tomat: 'yes', Gurka: 'no' }, learnings: 'Gallra', beds: { name: 'Växthuset' }, bed_id: 'bed' } as unknown as DiarySources['seasons'][number];
+    const [event] = buildDiary(sources({ seasons: [season] }));
+    expect(event.body).toBe('Odla igen: Tomat\n\nOdla inte igen: Gurka\n\nMin lärdom: Gallra');
+  });
   it('rejects impossible dates rather than moving them to another day', () => {
     expect(isDiaryDate('2026-02-30')).toBe(false);
     expect(diaryDate('2026-02-30')).toBe('');
