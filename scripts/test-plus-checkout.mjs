@@ -15,6 +15,12 @@ const user = { id: 'user-id', email: 'person@example.invalid', email_confirmed_a
 const customer = { id: 'customer-one', email: user.email, metadata: { app: 'odlingsdagboken', user_id: user.id } };
 const day = 86400;
 const now = Math.floor(Date.now() / 1000);
+const annualPrice = {
+  id: price, currency: 'sek', unit_amount: 9900, unit_amount_decimal: '9900',
+  type: 'recurring', billing_scheme: 'per_unit', transform_quantity: null, custom_unit_amount: null,
+  recurring: { interval: 'year', interval_count: 1, usage_type: 'licensed' },
+};
+const lines = (changes = {}) => ({ has_more: false, data: [{ price: { ...annualPrice, ...changes }, quantity: 1 }] });
 const signup = daysLeft => ({
   subscription_status: 'premium',
   created_at: new Date((now + (daysLeft - 14) * day) * 1000).toISOString(),
@@ -27,7 +33,7 @@ const sub = status => ({
 
 function setup({
   account = user, customers = [], subscriptions = {}, bundle = false, profile = signup(8),
-  bindings = [], pending = [], fail = false, due = 0, state = 'open',
+  bindings = [], pending = [], fail = false, due = 0, state = 'open', reread = {},
 } = {}) {
   let serve;
   const calls = [];
@@ -48,12 +54,15 @@ function setup({
         if (!sessions.has(key)) sessions.set(key, {
           id: key, url: 'https://checkout.stripe.com/test', amount_total: due,
           client_reference_id: user.id, customer: data.customer || null, status: state, expires_at: now + day,
-          line_items: { data: [{ price: { id: price }, quantity: 1 }] },
+          line_items: lines(),
           currency: 'sek', mode: 'subscription', metadata: data.metadata,
         });
         return sessions.get(key);
       },
-      retrieve: async id => sessions.get(id) || pending.find(row => row.id === id),
+      retrieve: async (id, opts) => {
+        if (!opts?.expand?.includes('line_items')) throw new Error('missing line items');
+        return { ...(sessions.get(id) || pending.find(row => row.id === id)), ...reread };
+      },
     } };
   }
   function list(data) {
@@ -215,17 +224,42 @@ test('Kundkoppling räcker för att stoppa öppen kassa även utan e-post och re
   assert.equal(calls.length, 0);
 });
 
+const openSession = {
+  url: 'https://checkout.stripe.com/pending', id: 'pending', mode: 'subscription', status: 'open',
+  currency: 'sek', amount_total: 0, expires_at: now + day, client_reference_id: user.id, line_items: lines(),
+  metadata: { app: 'odlingsdagboken', user_id: user.id, offer: 'plus-trial-v1' },
+};
+
 test('Återanvänd kontrollerad öppen kassa även om kundens e-post saknas i customer_details', async () => {
-  const url = 'https://checkout.stripe.com/pending';
-  const pending = [{
-    url, id: 'pending', mode: 'subscription', status: 'open', currency: 'sek', amount_total: 0,
-    client_reference_id: user.id, line_items: { data: [{ price: { id: price }, quantity: 1 }] },
-    metadata: { app: 'odlingsdagboken', user_id: user.id, offer: 'plus-trial-v1' },
-  }];
-  const { request, calls } = setup({ pending });
-  assert.equal((await (await request()).json()).url, url);
+  const { request, calls } = setup({ pending: [openSession] });
+  assert.equal((await (await request()).json()).url, openSession.url);
   assert.equal(calls.length, 0);
 });
+
+for (const reuse of [false, true]) {
+  for (const [label, reread] of [
+    ['fel årsbelopp', { line_items: lines({ unit_amount: 19900, unit_amount_decimal: '19900' }) }],
+    ['öresfraktion', { line_items: lines({ unit_amount_decimal: '9900.1' }) }],
+    ['fel valuta', { line_items: lines({ currency: 'eur' }) }],
+    ['engångspris', { line_items: lines({ type: 'one_time', recurring: null }) }],
+    ['månadspris', { line_items: lines({ recurring: { ...annualPrice.recurring, interval: 'month' } }) }],
+    ['tvåårsperiod', { line_items: lines({ recurring: { ...annualPrice.recurring, interval_count: 2 } }) }],
+    ['rörligt pris', { line_items: lines({ recurring: { ...annualPrice.recurring, usage_type: 'metered' } }) }],
+    ['trappstegspris', { line_items: lines({ billing_scheme: 'tiered' }) }],
+    ['omräkning', { line_items: lines({ transform_quantity: { divide_by: 2, round: 'down' } }) }],
+    ['ofullständig prisrad', { line_items: { data: [{ price: { id: price }, quantity: 1 }], has_more: false } }],
+    ['ytterligare prisrad', { line_items: { data: [...lines().data, ...lines().data], has_more: false } }],
+    ['ej visade rader', { line_items: { ...lines(), has_more: true } }],
+    ['utgången session', { expires_at: now }],
+    ['okänd sluttid', { expires_at: null }],
+  ]) test((reuse ? 'Återanvänd' : 'Ny') + ' kassa ger ingen länk vid ' + label, async () => {
+    const { request, calls } = setup({ pending: reuse ? [openSession] : [], reread });
+    const response = await request();
+    assert.equal(response.ok, false);
+    assert.equal((await response.json()).url, undefined);
+    assert.equal(calls.length, reuse ? 0 : 1);
+  });
+}
 
 test('Kassalänkar som tillhör andra ignoreras', async () => {
   const { request, calls } = setup({ pending: [{ mode: 'subscription', client_reference_id: 'other' }] });
@@ -253,16 +287,11 @@ test('Verifierad fakturakoppling återanvänds även utan kundmetadata', async (
 
 for (const [label, overrides] of [
   ['tidigare e-postadress', { customer_email: 'previous@example.invalid' }],
-  ['annan årsplan', { line_items: { data: [{ price: { id: 'other' }, quantity: 1 }] } }],
-  ['fler produkter', { line_items: { data: [{ price: { id: price }, quantity: 2 }] } }],
+  ['annan årsplan', { line_items: lines({ id: 'other' }) }],
+  ['fler produkter', { line_items: { data: [{ price: annualPrice, quantity: 2 }], has_more: false } }],
   ['annan kopplad kund', { customer: 'other' }],
 ]) test('Stäng kassan vid ' + label + ' utan ny session', async () => {
-  const { request, calls } = setup({ pending: [{
-    url: 'https://checkout.stripe.com/pending', id: 'pending', mode: 'subscription',
-    status: 'open', currency: 'sek', amount_total: 0, client_reference_id: user.id,
-    metadata: { app: 'odlingsdagboken', user_id: user.id, offer: 'plus-trial-v1' },
-    line_items: { data: [{ price: { id: price }, quantity: 1 }] }, ...overrides,
-  }] });
+  const { request, calls } = setup({ pending: [{ ...openSession, ...overrides }] });
   assert.equal((await request()).ok, false);
   assert.equal(calls.length, 0);
 });

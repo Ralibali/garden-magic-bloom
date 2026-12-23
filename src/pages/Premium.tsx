@@ -9,7 +9,7 @@ import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { Link, useSearchParams } from 'react-router-dom';
 import { trackEvent } from '@/lib/analytics';
-import { track, trackOnce } from '@/lib/plausible';
+import { track } from '@/lib/plausible';
 import { PremiumCheckoutError, startPremiumCheckout } from '@/lib/premiumCheckout';
 
 const YEARLY_PRICE_ID = 'price_1T99UJHzffTezY826uLS56sV';
@@ -61,11 +61,9 @@ function PremiumContent() {
     setVerification('checking');
     void refreshProfile().then(profile => {
       if (!active || version !== operation.current) return;
-      // A signup trial or an admin grant does not confirm a checkout payment.
+      // The profile confirms access, not a payment. A return URL can be revisited.
       if (profile.can_manage_subscription && ['stripe', 'stripe_trial'].includes(profile.access_type || '')) {
         setVerification('confirmed');
-        void trackEvent('subscription_activated', { plan: 'yearly', price_sek: 99 });
-        trackOnce('Premium Purchased', { plan: 'plus', billing_interval: 'yearly' }, `purchase:${profile.id}:yearly`);
         toast({ title: 'Välkommen till Plus! 🌱', description: 'Din uppgradering är aktiv.' });
         setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('success'); return next; }, { replace: true });
       } else setVerification('pending');

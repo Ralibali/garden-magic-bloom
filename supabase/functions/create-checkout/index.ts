@@ -153,9 +153,21 @@ serve(async (req) => {
 
     // A replayed create response can contain a link to a now closed session.
     const current = await stripe.checkout.sessions.retrieve(session.id, { expand: ["line_items"] });
+    if (!Number.isSafeInteger(current.expires_at) || current.expires_at <= Math.floor(Date.now() / 1000)) {
+      return unavailable();
+    }
+    // A zero total at trial start says nothing about the recurring charge.
     const lines = current.line_items;
-    if (!lines || lines.has_more || lines.data.length !== 1 || lines.data[0].quantity !== 1 ||
-        lines.data[0].price?.id !== GARDEN_YEARLY_PRICE) return checkAccount();
+    if (!lines || lines.has_more !== false || lines.data.length !== 1 || lines.data[0].quantity !== 1) {
+      return checkAccount();
+    }
+    const price = lines.data[0].price;
+    if (!price || price.id !== GARDEN_YEARLY_PRICE || price.currency !== "sek" ||
+        price.unit_amount !== 9900 || (price.unit_amount_decimal != null && !/^9900(?:\.0+)?$/.test(price.unit_amount_decimal)) ||
+        price.type !== "recurring" || price.billing_scheme !== "per_unit" ||
+        price.custom_unit_amount != null || price.transform_quantity != null ||
+        price.recurring?.interval !== "year" || price.recurring.interval_count !== 1 ||
+        price.recurring.usage_type !== "licensed") return checkAccount();
     for (const address of [current.customer_email, current.customer_details?.email]) {
       if (address && address.toLowerCase() !== user.email.toLowerCase()) return checkAccount();
     }
