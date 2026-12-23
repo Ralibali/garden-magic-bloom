@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import Premium from '@/pages/Premium';
@@ -53,6 +53,23 @@ afterEach(() => {
 });
 
 describe('Plus checkout customer flow', () => {
+  it.each([
+    '   ',
+    'https://checkout.stripe.com/?session=test',
+    'https://checkout.stripe.com/%20',
+    'https://checkout.stripe.com.example.invalid/test',
+    'http://checkout.stripe.com/test',
+    'https://example.invalid@checkout.stripe.com/test',
+    'https://checkout.stripe.com:8080/test',
+  ])('does not navigate to an invalid checkout destination %s', async url => {
+    mocks.invoke.mockResolvedValueOnce({ data: { url, offer: 'plus-trial-v1' }, error: null });
+    show();
+    await act(async () => { consentAndCheckout(); });
+    expect(window.location.href).toBe('http://localhost/app/premium');
+    expect(mocks.toast).toHaveBeenCalledTimes(1);
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['stripe_trial', 'stripe'])('confirms %s access without counting a purchase on return', async access_type => {
     const profile = { id: 'gardener', subscription_status: 'premium', can_manage_subscription: true, access_type };
     mocks.profile.mockReturnValue(profile);

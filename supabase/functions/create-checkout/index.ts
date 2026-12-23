@@ -9,6 +9,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const ALLOWED_ORIGINS = ["https://odlingsdagboken.com", "https://www.odlingsdagboken.com", "https://garden-magic-bloom.lovable.app"];
 
+function isHostedCheckout(value: unknown): value is string {
+  if (typeof value !== "string" || !value.startsWith("https://checkout.stripe.com/") || /[\s\\]/.test(value)) return false;
+  const url = new URL(value);
+  return url.origin === "https://checkout.stripe.com" && /^\/[\w-]+(?:\/[\w-]+)*\/?$/.test(url.pathname);
+}
+
 function getCorsHeaders(req: Request) {
   const origin = req.headers.get("origin") || "";
   const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
@@ -162,7 +168,7 @@ serve(async (req) => {
       return checkAccount();
     }
     const price = lines.data[0].price;
-    if (!price || price.id !== GARDEN_YEARLY_PRICE || price.currency !== "sek" ||
+    if (!price || price.active !== true || price.id !== GARDEN_YEARLY_PRICE || price.currency !== "sek" ||
         price.unit_amount !== 9900 || (price.unit_amount_decimal != null && !/^9900(?:\.0+)?$/.test(price.unit_amount_decimal)) ||
         price.type !== "recurring" || price.billing_scheme !== "per_unit" ||
         price.custom_unit_amount != null || price.transform_quantity != null ||
@@ -174,7 +180,7 @@ serve(async (req) => {
     const owner = typeof current.customer === "string" ? current.customer : current.customer?.id;
     const matches = current.client_reference_id ? current.client_reference_id === user.id : owner && owner === linkedCustomer;
     if (!matches || (owner && owner !== linkedCustomer) || current.id !== session.id ||
-      current.status !== "open" || !current.url || current.mode !== "subscription" ||
+      current.status !== "open" || !isHostedCheckout(current.url) || current.mode !== "subscription" ||
       current.metadata?.app !== "odlingsdagboken" || current.metadata.user_id !== user.id ||
       current.metadata.offer !== offer || current.amount_total !== due || current.currency !== "sek") return unavailable();
     return json({ url: current.url, offer });

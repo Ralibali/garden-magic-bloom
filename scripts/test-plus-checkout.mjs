@@ -16,7 +16,7 @@ const customer = { id: 'customer-one', email: user.email, metadata: { app: 'odli
 const day = 86400;
 const now = Math.floor(Date.now() / 1000);
 const annualPrice = {
-  id: price, currency: 'sek', unit_amount: 9900, unit_amount_decimal: '9900',
+  id: price, active: true, currency: 'sek', unit_amount: 9900, unit_amount_decimal: '9900',
   type: 'recurring', billing_scheme: 'per_unit', transform_quantity: null, custom_unit_amount: null,
   recurring: { interval: 'year', interval_count: 1, usage_type: 'licensed' },
 };
@@ -80,7 +80,7 @@ function setup({
         })() }) }),
   };
   runInNewContext(code, {
-    serve: fn => { serve = fn; }, Response, Error, Deno: { env: { get: () => 'test' } },
+    serve: fn => { serve = fn; }, Response, Error, URL, Deno: { env: { get: () => 'test' } },
     createClient: () => client, Stripe, GARDEN_YEARLY_PRICE: price,
     readBundleAccess: async () => ({ active: bundle }),
   }, { timeout: 1000, codeGeneration: { strings: false, wasm: false } });
@@ -238,6 +238,15 @@ test('Återanvänd kontrollerad öppen kassa även om kundens e-post saknas i cu
 
 for (const reuse of [false, true]) {
   for (const [label, reread] of [
+    ['inaktivt pris', { line_items: lines({ active: false }) }],
+    ['okänd prisstatus', { line_items: lines({ active: undefined }) }],
+    ['blank länk', { url: '   ' }],
+    ['saknad sökväg', { url: 'https://checkout.stripe.com/?session=test' }],
+    ['tom sökväg', { url: 'https://checkout.stripe.com/%20' }],
+    ['fel värd', { url: 'https://checkout.stripe.com.example.invalid/test' }],
+    ['fel protokoll', { url: 'http://checkout.stripe.com/test' }],
+    ['användarnamn', { url: 'https://example.invalid@checkout.stripe.com/test' }],
+    ['fel port', { url: 'https://checkout.stripe.com:8080/test' }],
     ['fel årsbelopp', { line_items: lines({ unit_amount: 19900, unit_amount_decimal: '19900' }) }],
     ['öresfraktion', { line_items: lines({ unit_amount_decimal: '9900.1' }) }],
     ['fel valuta', { line_items: lines({ currency: 'eur' }) }],

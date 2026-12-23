@@ -22,6 +22,12 @@ const features = [
   { icon: TrendingUp, title: 'Skördens uppskattade värde', text: 'Se hur mycket årets skörd ungefär motsvarar i butiksvärde.' },
 ];
 
+function isHostedCheckout(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.startsWith('https://checkout.stripe.com/') || /[\s\\]/.test(value)) return false;
+  const url = new URL(value);
+  return url.origin === 'https://checkout.stripe.com' && /^\/[\w-]+(?:\/[\w-]+)*\/?$/.test(url.pathname);
+}
+
 function checkoutMessage(error: unknown): string {
   if (error instanceof PremiumCheckoutError) {
     if (error.status === 401) return 'Logga in igen och försök skaffa Plus.';
@@ -88,7 +94,7 @@ function PremiumContent() {
     try {
       const data = await startPremiumCheckout(YEARLY_PRICE_ID, renewal);
       if (activeAccount.current !== accountId) return;
-      if (!data?.url) throw new Error('Ingen betalningslänk returnerades.');
+      if (!isHostedCheckout(data?.url)) throw new Error('Ingen betalningslänk returnerades.');
       if (data.offer !== (renewal ? 'renew-now-99-v1' : 'plus-trial-v1')) {
         throw new Error('Köpvillkoren kunde inte verifieras.');
       }
