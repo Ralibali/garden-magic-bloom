@@ -1,4 +1,5 @@
 // @ts-nocheck -- runtime-validated Deno edge function; generic client typing is too strict here
+import { gardenOwner } from "../_shared/gardenOwner.ts";
 import { gardenEntitlement } from '../_shared/gardenBilling.ts';
 import { readBundleAccess } from '../_shared/bundleEntitlement.ts';
 import { profileAccess } from '../_shared/subscriptionAccess.ts';
@@ -51,14 +52,32 @@ serve(async (req) => {
     const observed = new Date().toISOString();
     let subscription = null;
     let end = 0;
+    const history = await supabaseClient.from("garden_billing_subscriptions")
+      .select("customer_id", { count: "exact" }).eq("user_id", user.id);
+    if (history.error || !history.data || history.count !== history.data.length) throw new Error("Incomplete billing history");
+    const customers = new Set<string>(history.data.map(row => row.customer_id));
+    // Email can help locate candidates, never grant access to one.
     for await (const customer of stripe.customers.list({ email: user.email, limit: 100 })) {
-      if (customer.email?.toLowerCase() !== user.email.toLowerCase()) continue;
-      for await (const candidate of stripe.subscriptions.list({ customer: customer.id, status: "all", limit: 100 })) {
-        if (candidate.metadata.user_id && candidate.metadata.user_id !== user.id) continue;
+      if ((customer.metadata?.user_id && customer.metadata.user_id !== user.id) ||
+          (customer.metadata?.app && customer.metadata.app !== "odlingsdagboken")) {
+        customers.delete(customer.id);
+        continue;
+      }
+      customers.add(customer.id);
+    }
+    for (const customerId of customers) {
+      if (!customerId) throw new Error("Incomplete customer");
+      for await (const candidate of stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 })) {
+        if (candidate.items.has_more) throw new Error("Incomplete subscription");
         const access = gardenEntitlement(candidate);
         if (!access) continue;
+        const binding = await supabaseClient.from("garden_billing_subscriptions")
+          .select("user_id,customer_id").eq("subscription_id", candidate.id).maybeSingle();
+        if (binding.error) throw binding.error;
+        const actualId = typeof candidate.customer === "string" ? candidate.customer : candidate.customer.id;
+        if (actualId !== customerId || gardenOwner(candidate, binding.data) !== user.id) continue;
         const { error } = await supabaseClient.rpc('apply_garden_subscription', {
-          p_user: user.id, p_customer: customer.id, p_subscription: candidate.id,
+          p_user: user.id, p_customer: customerId, p_subscription: candidate.id,
           p_until: access.until, p_observed: observed,
         });
         if (error) throw error;
@@ -81,8 +100,8 @@ serve(async (req) => {
       subscription_end: end ? new Date(end * 1000).toISOString() : null,
       trial_end: trial && end ? new Date(end * 1000).toISOString() : null,
     });
-  } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+  } catch {
+    return new Response(JSON.stringify({ error: "Abonnemanget kunde inte bekräftas. Kontakta info@auroramedia.se för hjälp eller uppsägning." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });

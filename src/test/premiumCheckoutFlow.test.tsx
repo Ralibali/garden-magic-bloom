@@ -1,19 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import Premium from '@/pages/Premium';
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(), refreshSession: vi.fn(), toast: vi.fn(), trackEvent: vi.fn(), native: vi.fn(),
+  refreshProfile: vi.fn(), trackOnce: vi.fn(), track: vi.fn(), profile: vi.fn(),
 }));
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: { functions: { invoke: mocks.invoke }, auth: { refreshSession: mocks.refreshSession } },
 }));
-vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'gardener', subscription_status: 'free' } }) }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.profile(), refreshProfile: mocks.refreshProfile }) }));
 vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/lib/analytics', () => ({ trackEvent: mocks.trackEvent }));
-vi.mock('@/lib/plausible', () => ({ track: vi.fn(), trackOnce: vi.fn() }));
+vi.mock('@/lib/plausible', () => ({ track: mocks.track, trackOnce: mocks.trackOnce }));
 vi.mock('@/lib/native', () => ({ isNativeApp: mocks.native }));
 
 const YEARLY_PRICE_ID = 'price_1T99UJHzffTezY826uLS56sV';
@@ -37,8 +38,10 @@ function httpFailure(status: number, body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.invoke.mockReset().mockResolvedValue({ data: { url: CHECKOUT_URL }, error: null });
+  mocks.invoke.mockReset().mockResolvedValue({ data: { url: CHECKOUT_URL, offer: 'plus-trial-v1' }, error: null });
   mocks.refreshSession.mockReset();
+  mocks.profile.mockReturnValue({ id: 'gardener', subscription_status: 'free' });
+  mocks.refreshProfile.mockReset();
   mocks.native.mockReturnValue(false);
   localStorage.clear();
   Object.defineProperty(window, 'location', { configurable: true, value: { href: 'http://localhost/app/premium' } });
@@ -50,13 +53,81 @@ afterEach(() => {
 });
 
 describe('Plus checkout customer flow', () => {
+  it.each([
+    '   ',
+    'https://checkout.stripe.com/?session=test',
+    'https://checkout.stripe.com/%20',
+    'https://checkout.stripe.com.example.invalid/test',
+    'http://checkout.stripe.com/test',
+    'https://example.invalid@checkout.stripe.com/test',
+    'https://checkout.stripe.com:8080/test',
+  ])('does not navigate to an invalid checkout destination %s', async url => {
+    mocks.invoke.mockResolvedValueOnce({ data: { url, offer: 'plus-trial-v1' }, error: null });
+    show();
+    await act(async () => { consentAndCheckout(); });
+    expect(window.location.href).toBe('http://localhost/app/premium');
+    expect(mocks.toast).toHaveBeenCalledTimes(1);
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['stripe_trial', 'stripe'])('confirms %s access without counting a purchase on return', async access_type => {
+    const profile = { id: 'gardener', subscription_status: 'premium', can_manage_subscription: true, access_type };
+    mocks.profile.mockReturnValue(profile);
+    mocks.refreshProfile.mockResolvedValue(profile);
+    render(<MemoryRouter initialEntries={['/app/premium?success=true']}><Premium /></MemoryRouter>);
+    expect(await screen.findByText(/Din Plus-tillgång är uppdaterad/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hantera abonnemang' })).toBeEnabled();
+    expect(mocks.refreshProfile).toHaveBeenCalledTimes(1);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(mocks.trackEvent).not.toHaveBeenCalled();
+    expect(mocks.trackOnce).not.toHaveBeenCalled();
+    expect(mocks.track).not.toHaveBeenCalled();
+  });
+
+  it('requires a new confirmation after identifying an earlier subscriber', async () => {
+    mocks.invoke.mockResolvedValueOnce(httpFailure(409, { code: 'returning_customer', error: 'Prior subscription' }));
+    show();
+    consentAndCheckout();
+    expect(await screen.findByRole('alert')).toHaveTextContent('99 kr i kassan i dag');
+    expect(screen.getByRole('alert')).toHaveTextContent('14 dagars ångerrätt');
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Beställ med betalningsskyldighet' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Till beställningen' })).toHaveAttribute('href', '#plus-bestallning');
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe('http://localhost/app/premium');
+    mocks.invoke.mockResolvedValueOnce({ data: { url: CHECKOUT_URL, offer: 'renew-now-99-v1' }, error: null });
+    consentAndCheckout();
+    await waitFor(() => expect(window.location.href).toBe(CHECKOUT_URL));
+    expect(mocks.invoke).toHaveBeenLastCalledWith('create-checkout', {
+      body: { priceId: YEARLY_PRICE_ID, offer: 'renew-now-99-v1' },
+    });
+  });
+
+  it('does not open a checkout created by the legacy backend', async () => {
+    mocks.invoke.mockResolvedValueOnce({ data: { url: CHECKOUT_URL }, error: null });
+    show();
+    consentAndCheckout();
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
+    expect(window.location.href).toBe('http://localhost/app/premium');
+    expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('never forwards raw checkout errors to the page or analytics', async () => {
+    mocks.invoke.mockResolvedValueOnce(httpFailure(500, { error: 'private billing detail' }));
+    show();
+    consentAndCheckout();
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
+    expect(JSON.stringify(mocks.toast.mock.calls)).not.toContain('private billing detail');
+    expect(JSON.stringify(mocks.trackEvent.mock.calls)).not.toContain('private billing detail');
+  });
+
   it('does not redirect to a late checkout URL after leaving the page', async () => {
     let resolve!: (value: unknown) => void;
     mocks.invoke.mockReturnValueOnce(new Promise(done => { resolve = done; }));
     const page = show();
     consentAndCheckout();
     page.unmount();
-    resolve({ data: { url: CHECKOUT_URL }, error: null });
+    resolve({ data: { url: CHECKOUT_URL, offer: 'plus-trial-v1' }, error: null });
     await Promise.resolve(); await Promise.resolve();
     expect(window.location.href).toBe('http://localhost/app/premium');
     expect(mocks.toast).not.toHaveBeenCalled();
@@ -93,7 +164,7 @@ describe('Plus checkout customer flow', () => {
     const button = screen.getByRole('button', { name: 'Beställ med betalningsskyldighet' });
     expect(button).not.toBeDisabled();
 
-    mocks.invoke.mockResolvedValue({ data: { url: CHECKOUT_URL }, error: null });
+    mocks.invoke.mockResolvedValue({ data: { url: CHECKOUT_URL, offer: 'plus-trial-v1' }, error: null });
     fireEvent.click(button);
     await waitFor(() => expect(window.location.href).toBe(CHECKOUT_URL));
     expect(mocks.invoke).toHaveBeenCalledTimes(2);
@@ -104,7 +175,7 @@ describe('Plus checkout customer flow', () => {
     { status: 500, body: { error: 'User not authenticated' } },
   ])('recovers the confirmed authentication error $status and redirects using the refreshed session', async ({ status, body }) => {
     mocks.invoke.mockResolvedValueOnce(httpFailure(status, body))
-      .mockResolvedValueOnce({ data: { url: CHECKOUT_URL }, error: null });
+      .mockResolvedValueOnce({ data: { url: CHECKOUT_URL, offer: 'plus-trial-v1' }, error: null });
     mocks.refreshSession.mockResolvedValue({ data: { session: { access_token: 'refreshed-token' } }, error: null });
     show();
     consentAndCheckout();

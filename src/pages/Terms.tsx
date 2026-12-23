@@ -93,7 +93,11 @@ export default function Terms() {
           <h2 className="font-serif text-lg text-foreground mt-6 mb-2">3. Prenumeration, pris och betalning</h2>
           <p className="text-sm text-foreground leading-relaxed">
             Grundfunktionerna är gratis. Odlingsdagboken Plus kostar 99 kr per år inklusive moms och förnyas automatiskt
-            årligen tills du säger upp. Betalning sker via Stripe och stöder kort, Klarna och Swish. Du kan säga upp
+            årligen tills du säger upp. När du registrerar dig får du prova Plus i 14 dagar utan kort.
+            När du för första gången beställer ett årsabonnemang på webben börjar 14 dagar utan avgift från beställningen,
+            även om du redan har provat appen. Om du säger upp före den första debiteringen dras inget belopp.
+            Vid återköp efter avslutat abonnemang gäller 99 kr direkt efter ditt uttryckliga godkännande.
+            Betalning sker via Stripe. Du kan säga upp
             förnyelsen när som helst via Inställningar – tillgången till Plus finns kvar till periodens slut.
           </p>
           <p className="text-sm text-foreground leading-relaxed">
@@ -105,15 +109,16 @@ export default function Terms() {
           {/* ---------------------------------------------------------------- */}
           <h2 className="font-serif text-lg text-foreground mt-6 mb-2">4. Ångerrätt (distansavtalslagen 2005:59)</h2>
           <p className="text-sm text-foreground leading-relaxed">
-            Som konsument har du 14 dagars ångerrätt från det att avtalet ingicks. Vill du ångra dig, kontakta
-            <a href="mailto:info@auroramedia.se" className="text-primary hover:underline"> info@auroramedia.se</a> inom
-            14 dagar. Standardformulär finns hos Konsumentverket.
+            Som konsument har du normalt 14 dagars ångerrätt från det att du ingår avtalet. Du kan börja använda Plus direkt och ändå ångra köpet.
+            Meddela oss tydligt vilket köp du ångrar, till exempel via{' '}
+            <a href="mailto:info@auroramedia.se" className="text-primary hover:underline">info@auroramedia.se</a>.
+            Du kan också använda{' '}
+            <a className="text-primary underline" href="https://publikationer.konsumentverket.se/kontrakt-och-mallar/angerblankett" target="_blank" rel="noreferrer">Konsumentverkets ångerblankett</a>.
           </p>
           <p className="text-sm text-foreground leading-relaxed">
-            <strong>Viktigt om digitala tjänster:</strong> Odlingsdagboken Plus levereras som en digital tjänst omedelbart efter köp.
-            Vid beställning samtycker du uttryckligen till att leveransen påbörjas direkt och bekräftar att du därigenom
-            förlorar ångerrätten så snart tjänsten fullgjorts (2 kap. 11 § distansavtalslagen). Har tjänsten bara delvis
-            fullgjorts när du ångrar dig återbetalas den del av avgiften som motsvarar oanvänd tid.
+            Vi tar inte ut någon ersättning för dagar som ingår i en gratis provperiod. För en betald del av tjänsten kan vi bara ta ut en skälig och proportionell
+            ersättning för det vi redan utfört om du uttryckligen begärt att tjänsten ska börja under ångerfristen och före köpet
+            fått information om ångerrätten och eventuell betalningsskyldighet vid ånger.
           </p>
 
           {/* ---------------------------------------------------------------- */}

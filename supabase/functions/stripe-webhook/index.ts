@@ -1,3 +1,4 @@
+import { gardenOwner } from "../_shared/gardenOwner.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -40,16 +41,8 @@ serve(async (req) => {
       .eq("subscription_id", sub.id).maybeSingle();
     if (binding.error) throw binding.error;
     if (!entitlement && !binding.data) return new Response("ok");
-    if (binding.data && (binding.data.customer_id !== customerId ||
-        (sub.metadata.user_id && binding.data.user_id !== sub.metadata.user_id))) throw new Error("Ownership mismatch");
-    let userId = binding.data?.user_id || sub.metadata.user_id;
-    if (!userId) {
-      const customer = await stripe.customers.retrieve(customerId);
-      if (customer.deleted || !customer.email) throw new Error("Unmapped customer");
-      const legacy = await admin.rpc("resolve_garden_billing_email", { p_email: customer.email });
-      if (legacy.error || !legacy.data) throw new Error("Unmapped customer");
-      userId = legacy.data;
-    }
+    const userId = gardenOwner(sub, binding.data);
+    if (!userId || sub.items.has_more) throw new Error("Unverified subscription owner");
     const applied = await admin.rpc("apply_garden_subscription", {
       p_user: userId, p_customer: customerId, p_subscription: sub.id,
       p_until: entitlement?.until ?? null, p_observed: observed,
