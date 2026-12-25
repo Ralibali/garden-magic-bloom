@@ -17,6 +17,7 @@ import ShareButtons from '@/components/ShareButtons';
 import BlogComments from '@/components/BlogComments';
 import { Seo } from '@/hooks/useSeo';
 import InlineSignupCTA from '@/components/InlineSignupCTA';
+import { SOIL_PATH } from '@/lib/soilCalculator';
 import { raisedBedPath, raisedBedLabel } from '@/lib/guideRoutes';
 import RelatedSowingTimes from '@/components/RelatedSowingTimes';
 import PublicLayout from '@/components/PublicLayout';
@@ -337,7 +338,17 @@ function PublishedArticle() {
             </div>
           )}
 
-          {post.slug === 'pallkrage-storlek-guide' && <Link to={raisedBedPath} className="my-6 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground">{raisedBedLabel}</Link>}
+          {post.slug === 'pallkrage-storlek-guide' && (
+            <section className="my-6 rounded-2xl border bg-card p-5" aria-labelledby="jordmangd">
+              <h2 id="jordmangd" className="font-serif text-2xl">Hur många säckar jord behövs?</h2>
+              <p className="mt-2 text-sm">Välj din pallkrage så fyller vi i innermåtten. Du kan ändra djup och antal i kalkylatorn.</p>
+              <div className="my-3 flex flex-wrap gap-2">
+                <Link to={SOIL_PATH + '?krage=hel'} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground">Hel pallkrage 120 × 80 cm</Link>
+                <Link to={SOIL_PATH + '?krage=halv'} className="inline-flex min-h-11 items-center rounded-xl border border-primary px-4 py-2 font-semibold text-primary">Halv pallkrage 60 × 80 cm</Link>
+              </div>
+              <Link to={raisedBedPath} className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline">{raisedBedLabel}</Link>
+            </section>
+          )}
           <RelatedSowingTimes text={`${post.title} ${(post.tags ?? []).join(' ')} ${post.excerpt ?? ''}`} className="mt-10" />
 
           {/* Share + tags */}

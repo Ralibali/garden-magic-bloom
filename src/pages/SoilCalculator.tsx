@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import PublicLayout from '@/components/PublicLayout';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/useAuth';
@@ -22,10 +22,19 @@ function Measurement({ label, value, onChange, max, whole = false }: {
 }
 
 export default function SoilCalculator() {
-  const [size, setSize] = useState(sizes[0]);
-  const [length, setLength] = useState('120');
-  const [width, setWidth] = useState('80');
-  const [depth, setDepth] = useState('20');
+  const [params] = useSearchParams();
+  const choice = params.get('krage');
+  const preset = choice === 'hel' || choice === 'halv' ? choice : null;
+  return <Calculator key={preset ?? 'standard'} preset={preset} />;
+}
+
+// Invändiga exempel från pallkrageguiden, i centimeter.
+const guideLengths = { hel: '115.3', halv: '57.3' };
+function Calculator({ preset }: { preset: keyof typeof guideLengths | null }) {
+  const [size, setSize] = useState(preset ? 'Egna mått' : sizes[0]);
+  const [length, setLength] = useState(preset ? guideLengths[preset] : '120');
+  const [width, setWidth] = useState(preset ? '75.3' : '80');
+  const [depth, setDepth] = useState(preset ? '19.5' : '20');
   const [layers, setLayers] = useState('1');
   const [beds, setBeds] = useState('1');
   const navigate = useNavigate();
@@ -34,6 +43,15 @@ export default function SoilCalculator() {
   const valid = isSoilBed(bed);
   const result = valid ? soilEstimate(bed) : null;
   const intent: ProductIntent = { kind: 'plan-beds', bed, returnTo: '/app/beds' };
+
+  const insideLength = size === '120 × 80' ? guideLengths.hel : size === '60 × 80' ? guideLengths.halv : null;
+  function applyInsideSize() {
+    if (!insideLength) return;
+    setSize('Egna mått');
+    setLength(insideLength);
+    setWidth('75.3');
+    setDepth('19.5');
+  }
 
   function changeSize(next: string) {
     setSize(next);
@@ -50,6 +68,7 @@ export default function SoilCalculator() {
       <Link className="text-sm text-primary underline" to="/blogg/pallkrage-storlek-guide">Pallkragens mått och djup</Link>
       <h1 className="mt-5 font-serif text-4xl sm:text-5xl">{SOIL_TITLE}</h1>
       <p className="mt-3 max-w-2xl text-lg text-muted-foreground">Hur mycket jord behöver du köpa? Välj mått och räkna hela odlingen på en gång.</p>
+      {preset && <p className="mt-2 text-sm">Vi har fyllt i guidens innermått för en {preset} pallkrage fylld till kanten. Mät gärna din egen och justera djupet.</p>}
       <div className="my-8 grid items-start gap-5 md:grid-cols-2">
         <section className="space-y-4 rounded-2xl border bg-card p-5 sm:p-6" aria-label="Pallkragens mått">
           <label className="block text-sm font-medium">Storlek i centimeter
@@ -59,6 +78,10 @@ export default function SoilCalculator() {
             <Measurement label="Invändig längd (cm)" value={length} onChange={setLength} max={1000} />
             <Measurement label="Invändig bredd (cm)" value={width} onChange={setWidth} max={1000} />
           </div> : <p className="text-sm text-muted-foreground">Förvalen använder avrundade mått. Välj ”Egna mått” och mät insidan för en noggrannare mängd.</p>}
+          {insideLength && <button type="button" onClick={applyInsideSize}
+            className="min-h-11 text-left text-sm font-medium text-primary underline underline-offset-4">
+            Använd guidens innermått och fyll till kanten ({insideLength.replace('.', ',')} × 75,3 × 19,5 cm)
+          </button>}
           <Measurement label="Jorddjup per krage (cm)" value={depth} onChange={setDepth} max={100} />
           <div className="grid grid-cols-2 gap-3">
             <Measurement label="Kragar på höjden" value={layers} onChange={setLayers} max={10} whole />
