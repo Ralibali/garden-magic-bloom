@@ -45,3 +45,36 @@ describe('jordkalkylatorn', () => {
     expect(screen.queryByRole('link', { name: /Planera dina pallkragar/ })).toBeNull();
   });
 });
+
+it.each([['120 × 80', '115.3'], ['60 × 80', '57.3']])('använder guidens innermått för %s och behåller antalet bäddar', (size, length) => {
+  render(<MemoryRouter><SoilCalculator /></MemoryRouter>);
+  fireEvent.change(screen.getByLabelText('Storlek i centimeter'), { target: { value: size } });
+  fireEvent.change(screen.getByLabelText('Antal bäddar'), { target: { value: '3' } });
+  fireEvent.change(screen.getByLabelText('Kragar på höjden'), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: /guidens innermått/ }));
+  expect(screen.getByLabelText('Invändig längd (cm)')).toHaveValue(Number(length));
+  expect(screen.getByLabelText('Invändig bredd (cm)')).toHaveValue(75.3);
+  expect(screen.getByLabelText('Jorddjup per krage (cm)')).toHaveValue(19.5);
+  expect(screen.getByLabelText('Antal bäddar')).toHaveValue(3);
+  expect(screen.getByLabelText('Kragar på höjden')).toHaveValue(2);
+  expect(screen.queryByRole('button', { name: /guidens innermått/ })).toBeNull();
+});
+
+it.each([['hel', 115.3], ['halv', 57.3]] as const)('tar med %s pallkrage från guiden till ett redigerbart utkast', (choice, length) => {
+  render(<MemoryRouter initialEntries={['/?krage=' + choice]}><SoilCalculator /></MemoryRouter>);
+  expect(screen.getByLabelText('Invändig längd (cm)')).toHaveValue(length);
+  expect(screen.getByLabelText('Invändig bredd (cm)')).toHaveValue(75.3);
+  fireEvent.change(screen.getByLabelText('Antal bäddar'), { target: { value: '3' } });
+  fireEvent.change(screen.getByLabelText('Kragar på höjden'), { target: { value: '2' } });
+  const url = new URL(screen.getByRole('link', { name: /Planera dina pallkragar/ }).getAttribute('href')!, 'https://odlingsdagboken.com');
+  const draft = destinationFromSearch(url.searchParams, null);
+  const dimensions = String(length).replace('.', ',') + ' × 75,3 cm. 2 kragar på höjden, 19,5 cm';
+  expect(draft).toMatchObject({ path: '/app/beds', state: { soilDraft: {
+    name: 'Pallkragar (3 bäddar)', description: expect.stringContaining(dimensions),
+  } } });
+});
+
+it('behåller standardmåtten för okända alternativ', () => {
+  render(<MemoryRouter initialEntries={['/?krage=annat']}><SoilCalculator /></MemoryRouter>);
+  expect(screen.getByRole('heading', { name: '192 liter jord' })).toBeInTheDocument();
+});
