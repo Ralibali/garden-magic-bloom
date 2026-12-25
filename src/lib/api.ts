@@ -20,8 +20,8 @@ export async function getBeds() {
   return data;
 }
 
-export async function createBed(bedData: { name: string; description?: string }) {
-  const userId = await getUserId();
+export async function createBed(bedData: { name: string; description?: string }, expectedAccountId?: string) {
+  const userId = await getUserId(expectedAccountId);
   const { data, error } = await supabase.from('beds').insert({ ...bedData, user_id: userId }).select().single();
   if (error) throw new Error(error.message);
   return data;

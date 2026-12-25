@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Plus, LayoutGrid, BookOpen, Save, Loader2, Leaf, Crown, Sparkles } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { toast } from '@/hooks/use-toast';
@@ -24,8 +24,15 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import ConfirmDeleteButton from '@/components/ConfirmDeleteButton';
 import AppEmptyState from '@/components/AppEmptyState';
 import { recordProductActivity } from '@/lib/analytics';
+import { isSoilBed, soilBedDraft, type SoilBed } from '@/lib/soilCalculator';
 
 const FREE_BED_LIMIT = 3;
+const emptyDraft = { name: '', description: '' };
+
+function individualDraft(plan: SoilBed, number: number) {
+  const draft = soilBedDraft({ ...plan, beds: 1 });
+  return { ...draft, name: `${draft.name} ${number}` };
+}
 
 const Beds = () => {
   const { user } = useAuth();
@@ -34,46 +41,109 @@ const Beds = () => {
   const queryClient = useQueryClient();
   const location = useLocation();
   const draft = location.state?.soilDraft;
-  const [open, setOpen] = useState(Boolean(draft));
-  const [name, setName] = useState<string>(draft?.name ?? '');
-  const [description, setDescription] = useState<string>(draft?.description ?? '');
+  const [plan, setPlan] = useState<SoilBed | null>(() => isSoilBed(location.state?.soilBed) ? location.state.soilBed : null);
+  const [open, setOpen] = useState(Boolean(draft || plan));
+  const [combined, setCombined] = useState(() => plan ? soilBedDraft(plan) : {
+    name: typeof draft?.name === 'string' ? draft.name : '',
+    description: typeof draft?.description === 'string' ? draft.description : '',
+  });
+  const [individual, setIndividual] = useState(() => plan ? individualDraft(plan, 1) : emptyDraft);
+  const [separate, setSeparate] = useState(false);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+  const step = separate ? savedIds.length + 1 : 0;
+  const fields = separate ? individual : combined;
+  const setFields = separate ? setIndividual : setCombined;
+  const [saving, setSaving] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const busy = React.useRef(false);
+  const session = React.useRef(0);
+  const endSession = React.useCallback(() => { session.current++; }, []);
 
   React.useEffect(() => {
-    if (draft) navigate(location.pathname, { replace: true, state: null });
-  }, [draft, location.pathname, navigate]);
+    if (draft || location.state?.soilBed) navigate(location.pathname, { replace: true, state: null });
+  }, [draft, location.state, location.pathname, navigate]);
+
+  const close = React.useCallback(() => {
+    endSession();
+    setOpen(false);
+    setPlan(null);
+    setCombined(emptyDraft);
+    setIndividual(emptyDraft);
+    setSeparate(false);
+    setSavedIds([]);
+    setUncertain(false);
+  }, [endSession]);
+
+  const account = React.useRef(user?.id);
+  React.useLayoutEffect(() => {
+    if (account.current !== user?.id) close();
+    account.current = user?.id;
+    return endSession;
+  }, [close, endSession, user?.id]);
+
   const [editingNotes, setEditingNotes] = useState<Record<string, string>>({});
   const [savingNotes, setSavingNotes] = useState<string | null>(null);
-
-  const { data: beds, isLoading, isError, isFetching, refetch } = useQuery({ queryKey: ['beds'], queryFn: api.getBeds });
-  const ownBedCount=(beds??[]).filter(row=>row.user_id===user?.id).length;
+  const { data: beds, isLoading, isError, isFetching, refetch } = useQuery({ queryKey: ['beds', user?.id, 'including-shared'], queryFn: api.getBeds, enabled: !!user });
   const { data: seasonSummaries } = useQuery({ queryKey: ['season-summaries'], queryFn: () => api.getSeasonSummaries() });
+  const ownBedCount = (beds ?? []).filter(row => row.user_id === user?.id).length;
+  const remaining = isPremium ? Infinity : Math.max(0, FREE_BED_LIMIT - ownBedCount);
+  const multiple = plan && plan.beds > 1;
+  const fits = (plan?.beds ?? 1) - savedIds.length <= remaining;
+  const locked = !user || !beds || isFetching || isError || saving || uncertain;
+  const canSave = !locked && !!fields.name.trim() && remaining > 0 && (!separate || fits);
+  const plusLink = !isNativeApp() ? (
+    <Button size="sm" variant="outline" onClick={() => navigate('/app/premium')}><Crown className="h-3 w-3 mr-1" /> Visa Plus</Button>
+  ) : undefined;
 
-  const createMutation = useMutation({
-    mutationFn: () => {
-      if (!isPremium && ownBedCount >= FREE_BED_LIMIT) throw new Error('BED_LIMIT');
-      return api.createBed({ name: name.trim(), description: description.trim() || undefined });
-    },
-    onSuccess: (bed) => {
-      const wasFirst = (beds?.length ?? 0) === 0;
-      queryClient.invalidateQueries({ queryKey: ['beds'] });
-      queryClient.invalidateQueries({ queryKey: ['summary-stats'] });
-      setOpen(false);
-      setName('');
-      setDescription('');
-      void recordProductActivity(wasFirst ? 'first_bed_created' : 'bed_created', { bed_id: bed.id });
-      toast({ title: 'Odlingsplats skapad! 🌱' });
-    },
-    onError: (error: any) => {
-      const limitReached = error?.message === 'BED_LIMIT' || String(error?.message || '').includes('FREE_BED_LIMIT');
-      toast({
-        title: limitReached ? 'Du har nått gratisgränsen' : 'Kunde inte skapa odlingsplatsen',
-        description: limitReached ? (isNativeApp() ? 'Kontots gratisgräns är nådd.' : 'Gratisversionen innehåller tre odlingsplatser. Plus ger obegränsat antal.') : error?.message || 'Försök igen.',
-        variant: 'destructive',
-        action: limitReached && !isNativeApp() ? <Button size="sm" variant="outline" onClick={() => navigate('/app/premium')}><Crown className="h-3 w-3 mr-1" /> Visa Plus</Button> : undefined,
-      });
-      if (limitReached) setOpen(false);
-    },
-  });
+  const saveBed = async () => {
+    if (!canSave || !user || busy.current) return;
+    const current = session.current;
+    busy.current = true;
+    setSaving(true);
+    try {
+      let receipt: Awaited<ReturnType<typeof api.createBed>> | undefined;
+      let limitReached = false;
+      try {
+        receipt = await api.createBed({ name: fields.name.trim(), description: fields.description.trim() || undefined }, user.id);
+      } catch (error) {
+        limitReached = error instanceof Error && (error.message === 'BED_LIMIT' || error.message.includes('FREE_BED_LIMIT'));
+      }
+      if (account.current !== user.id) return;
+      // Även ett tappat svar kan innebära att platsen skapades. Läs tillbaka utan att skicka igen.
+      void queryClient.invalidateQueries({ queryKey: ['summary-stats'] });
+      void queryClient.invalidateQueries({ queryKey: ['beds'], refetchType: 'none' });
+      const updated = await refetch();
+      if (session.current !== current) return;
+      if (limitReached) {
+        close();
+        toast({
+          title: 'Du har nått gratisgränsen',
+          description: isNativeApp() ? 'Kontots gratisgräns är nådd.' : 'Gratisversionen innehåller tre odlingsplatser. Plus ger obegränsat antal.',
+          variant: 'destructive',
+          action: plusLink,
+        });
+        return;
+      }
+      const id = receipt?.id;
+      const confirmed = (bedId: string) => updated.data?.some(row => row.id === bedId && row.user_id === user.id);
+      if (typeof id !== 'string' || !id.trim() || receipt.user_id !== user.id || beds?.some(row => row.id === id)
+        || !updated.isSuccess || !confirmed(id) || !savedIds.every(confirmed)) {
+        setUncertain(true);
+        return;
+      }
+      void recordProductActivity(beds?.length ? 'bed_created' : 'first_bed_created', { bed_id: id });
+      if (step && plan && step < plan.beds) {
+        setIndividual(individualDraft(plan, step + 1));
+        setSavedIds([...savedIds, id]);
+      } else {
+        close();
+        toast({ title: step ? `Alla ${step} bäddar är sparade!` : 'Odlingsplats skapad! 🌱' });
+      }
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
 
   const deleteMutation = useMutation({
     mutationFn: api.deleteBed,
@@ -113,7 +183,64 @@ const Beds = () => {
           <div className="absolute right-0 top-0 h-28 w-28 rounded-full bg-primary/8 blur-3xl" />
           <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div><span className="section-kicker mb-3"><Sparkles className="h-3.5 w-3.5" /> Din odlingskarta</span><h1 className="page-title">Mina odlingsplatser</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Lägg in pallkragar, växthus, friland, balkonglådor eller krukor. Då kan appen koppla varje sådd, skörd och lärdom till rätt plats.</p></div>
-            <div className="flex items-center gap-2">{!isLoading && !isError && <FreeLimitBadge current={ownBedCount} limit={FREE_BED_LIMIT} label="platser" />}<Dialog open={open} onOpenChange={(nextOpen) => { if (nextOpen && !isPremium && ownBedCount >= FREE_BED_LIMIT) { toast({ title: 'Gratisgränsen är nådd', description: 'Plus ger obegränsat antal odlingsplatser.', variant: 'destructive' }); return; } setOpen(nextOpen); }}><DialogTrigger asChild><Button className="gap-2"><Plus className="h-4 w-4" /> Ny plats</Button></DialogTrigger><DialogContent><DialogHeader><DialogTitle>Lägg till odlingsplats</DialogTitle></DialogHeader><div className="space-y-4"><LabeledField label="Odlingsplatsens namn"><Input placeholder="Namn, till exempel Växthuset eller Balkonglådan" value={name} onChange={event => setName(event.target.value)} /></LabeledField><LabeledField label="Beskrivning (valfritt)"><Textarea placeholder="Vad odlar du här? Soligt, skuggigt eller skyddat? (valfritt)" value={description} onChange={event => setDescription(event.target.value)} /></LabeledField><Button onClick={() => createMutation.mutate()} disabled={!name.trim() || isLoading || isError || createMutation.isPending} className="w-full">{createMutation.isPending ? 'Sparar…' : 'Skapa odlingsplats'}</Button></div></DialogContent></Dialog></div>
+            <div className="flex items-center gap-2">
+              {!isLoading && !isError && <FreeLimitBadge current={ownBedCount} limit={FREE_BED_LIMIT} label="platser" />}
+              <Dialog open={open} onOpenChange={next => next ? setOpen(true) : close()}>
+                <DialogTrigger asChild><Button className="gap-2"><Plus className="h-4 w-4" /> Ny plats</Button></DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Lägg till odlingsplats</DialogTitle>
+                    <DialogDescription aria-live="polite">
+                      {step > 1 ? `Bädd ${step - 1} är sparad. Ge bädd ${step} av ${plan?.beds} ett namn.`
+                        : multiple ? `Du har räknat på ${plan.beds} bäddar. Hur vill du spara dem?` : 'Du kan ändra namn och beskrivning innan du sparar.'}
+                    </DialogDescription>
+                  </DialogHeader>
+                  {multiple && step <= 1 && (
+                    <fieldset disabled={locked} className="grid gap-2 text-sm">
+                      <legend className="sr-only">Spara bäddarna</legend>
+                      <label className="flex cursor-pointer items-center gap-3 rounded-xl border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                        <input type="radio" name="bed-mode" className="accent-primary" checked={!separate} onChange={() => setSeparate(false)} />
+                        <span><strong>Tillsammans</strong> · en odlingsplats</span>
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-3 rounded-xl border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:disabled]:opacity-60">
+                        <input type="radio" name="bed-mode" className="accent-primary" checked={separate} disabled={!fits} onChange={() => setSeparate(true)} />
+                        <span><strong>Var för sig</strong> · en plats per bädd</span>
+                      </label>
+                    </fieldset>
+                  )}
+                  {uncertain ? (
+                    <p role="alert" className="text-sm">Det gick inte att bekräfta sparandet. Kontrollera dina platser innan du försöker igen.</p>
+                  ) : isError ? (
+                    <Button variant="outline" onClick={() => void refetch()} disabled={isFetching}>Hämta platserna igen</Button>
+                  ) : beds && !saving && !fits && (
+                    <div className="space-y-2">
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {remaining === 0 ? 'Du har redan tre egna platser. Gratisgränsen är nådd.'
+                          : step > 1 ? 'De återstående bäddarna ryms inte längre. Redan sparade platser finns kvar.'
+                            : `Du har ${remaining} av tre gratisplatser kvar. Du kan spara alla bäddar tillsammans på en plats.`}
+                      </p>
+                      {plusLink}
+                    </div>
+                  )}
+                  <div className="space-y-4">
+                    <LabeledField label="Odlingsplatsens namn">
+                      <Input disabled={saving || uncertain} placeholder="Namn, till exempel Växthuset eller Balkonglådan" value={fields.name} onChange={event => setFields({ ...fields, name: event.target.value })} />
+                    </LabeledField>
+                    <LabeledField label="Beskrivning (valfritt)">
+                      <Textarea rows={plan ? 5 : 3} disabled={saving || uncertain} placeholder="Vad odlar du här? Soligt, skuggigt eller skyddat? (valfritt)" value={fields.description} onChange={event => setFields({ ...fields, description: event.target.value })} />
+                    </LabeledField>
+                    {uncertain ? <Button className="w-full" onClick={close}>Visa mina platser</Button> : (
+                      <Button onClick={event => { if (event.detail <= 1) void saveBed(); }} disabled={!canSave} className="w-full">
+                        {saving ? 'Sparar…' : step ? `Spara bädd ${step} av ${plan?.beds}` : 'Skapa odlingsplats'}
+                      </Button>
+                    )}
+                    {separate && !uncertain && (
+                      <Button variant="ghost" className="w-full" onClick={close}>{saving ? 'Avbryt efter den här bädden' : 'Avbryt'}</Button>
+                    )}
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
           </div>
         </section>
       </FadeIn>
