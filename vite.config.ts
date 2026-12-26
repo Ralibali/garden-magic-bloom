@@ -1,11 +1,12 @@
 import { spawn } from "node:child_process";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
 import { visualizer } from "rollup-plugin-visualizer";
 import { nativeNotices } from "./scripts/native-notices";
+import { allowTurnstile, turnstileEnabled } from "./scripts/turnstile-csp";
 
 const PUBLISH_ID = `od-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -52,6 +53,12 @@ function stampPublishId(): Plugin {
   };
 }
 
+/** Off unless VITE_AUTH_CAPTCHA_ENABLED=true and a site key are set; then the HTML is unchanged. */
+function turnstileCsp(mode: string): Plugin | false {
+  const env = { ...loadEnv(mode, process.cwd(), "VITE_"), ...process.env };
+  return turnstileEnabled(env) && { name: "turnstile-csp", transformIndexHtml: allowTurnstile };
+}
+
 export default defineConfig(({ mode }) => ({
   define: {
     'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://ysonnvbkrwajacvdkqut.supabase.co'),
@@ -68,6 +75,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    turnstileCsp(mode),
     mode === "native" && nativeNotices(),
     mode === "development" && componentTagger(),
     mode !== "native" && VitePWA({

@@ -21,6 +21,12 @@ export async function checkGardenAiBudget(
       message: "Du har använt dina tre gratisfrågor i dag.",
     }, { status: 429, headers });
   }
+  if (!error && data === "daily") {
+    return Response.json({
+      error: "daily_limit_reached",
+      message: "Du har använt dagens AI-frågor. Gro svarar igen i morgon.",
+    }, { status: 429, headers });
+  }
   if (!error && (data === "global" || data === "burst")) {
     return Response.json({ error: "AI-tjänsten har nått sin kapacitetsgräns. Försök igen senare." }, {
       status: 429, headers,

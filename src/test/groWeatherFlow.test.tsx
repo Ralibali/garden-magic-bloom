@@ -165,6 +165,18 @@ describe('weather to Gro', () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
+  it('tells a Plus member about the daily cap instead of showing the free quota', async () => {
+    mocks.premium = true;
+    mocks.fetch.mockResolvedValue(new Response(JSON.stringify({
+      error: 'daily_limit_reached', message: 'Du har använt dagens AI-frågor. Gro svarar igen i morgon.',
+    }), { status: 429, headers: { 'Content-Type': 'application/json' } }));
+    show(); fireEvent.click(screen.getByRole('button', { name: 'Skicka fråga' }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({
+      description: 'Du har använt dagens AI-frågor. Gro svarar igen i morgon.',
+    })));
+    expect(localStorage.getItem('gro-daily-usage:grower-a')).toBeNull();
+  });
+
   it('marks a truncated answer as interrupted without counting it as a complete question', async () => {
     mocks.fetch.mockResolvedValue(reply('Ett avbrutet råd', weather, false));
     show(); fireEvent.click(screen.getByRole('button', { name: 'Skicka fråga' }));

@@ -15,6 +15,13 @@
       "when": 1797285726739,
       "tag": "0001_garden_care_export",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797300163365,
+      "tag": "0002_admin_premium_and_import_limits",
+      "breakpoints": true
     }
   ]
 }
