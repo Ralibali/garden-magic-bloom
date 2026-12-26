@@ -1,6 +1,6 @@
 import { subjectImage } from '@/lib/plantImage';
 import SubjectImage from '@/components/SubjectImage';
-import { guideCropForVaxt, SATIDER_PATH } from '@/lib/sowingGuide';
+import { guideCropForVaxt, guideSeasonYear, SATIDER_PATH } from '@/lib/sowingGuide';
 import type { GrowingGuide } from '@/lib/growingGuides';
 
 export function GrowingGuidePhoto({ guide }: { guide: GrowingGuide }) {
@@ -30,6 +30,7 @@ export function GrowingGuideBody({ guide }: { guide: GrowingGuide }) {
       <h2>Källor och vidare läsning</h2>
       <ul>{guide.sources.map(source => <li key={source.url}><a href={source.url}>{source.label}</a></li>)}</ul>
       {crop && <p><a href={`${SATIDER_PATH}/${crop.slug}`}>Se såtider för {guide.name.toLocaleLowerCase('sv')} i din zon</a></p>}
+      <p>Planera fler grödor i <a href={SATIDER_PATH}>såkalendern {guideSeasonYear()} för din odlingszon</a>.</p>
     </div>
   </>;
 }

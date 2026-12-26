@@ -146,7 +146,8 @@ async function loadDynamicPages(guideLib, season) {
         heading,
         description: truncate(plant.description_short || plant.description_long || `Så odlar du ${plant.name} i svenska förhållanden.`),
         contentHtml: renderBlogContent(plant.description_long || plant.description_short) + renderBlogContent(plant.content_html?.trim().replace(/^`{3}(?:html)?\s*|\s*`{3}$/gi, ''))
-          + (Array.isArray(plant.faq) && plant.faq.length ? '<h2>Vanliga frågor</h2>' + plant.faq.map(f => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join('') : ''),
+          + (Array.isArray(plant.faq) && plant.faq.length ? '<h2>Vanliga frågor</h2>' + plant.faq.map(f => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join('') : '')
+          + (guideLib ? `<p>Planera fler grödor i <a href="/sakalender">såkalendern ${guideLib.guideSeasonYear()} för din odlingszon</a>.</p>` : ''),
         type: 'article',
         image: plant.image_url || DEFAULT_OG_IMAGE,
         imageAlt: plant.image_alt || plant.name,
