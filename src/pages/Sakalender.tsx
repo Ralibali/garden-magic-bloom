@@ -22,6 +22,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/hooks/use-toast';
 import { cropSlug, SATIDER_PATH } from '@/lib/guideRoutes';
 
+/** Crops shown on a phone before "Visa alla", so the create button is within reach. */
+const PHONE_CROPS = 12;
+
 function zoneText(zone: string) {
   if (['1', '2'].includes(zone)) return 'Du har ofta en tidigare start på säsongen, men håll ändå koll på kalla nätter på våren.';
   if (['3', '4'].includes(zone)) return 'Du har en klassisk svensk odlingssäsong där tajming vid utplantering gör stor skillnad.';
@@ -101,6 +104,7 @@ function CalendarBuilder({ params, hash }: { params: URLSearchParams; hash: stri
   const [selected, setSelected] = useState(initial.plan.crops);
   const [varieties, setVarieties] = useState(initial.plan.varieties);
   const [created, setCreated] = useState(initial.showResult);
+  const [allCrops, setAllCrops] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showLink, setShowLink] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -220,7 +224,8 @@ function CalendarBuilder({ params, hash }: { params: URLSearchParams; hash: stri
                 <div id="sak-method-label" className="text-sm font-medium text-foreground">Hur odlar du?</div>
                 <div role="group" aria-labelledby="sak-method-label" className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 mb-4">{growingMethods.map(item => <button key={item} type="button" aria-pressed={method === item} onClick={() => setMethod(item)} className={`rounded-lg border px-3 py-2 text-sm transition-colors ${method === item ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted'}`}>{item}</button>)}</div>
                 <div id="sak-crops-label" className="text-sm font-medium text-foreground">Välj växter</div>
-                <div role="group" aria-labelledby="sak-crops-label" className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 mb-5 sm:max-h-56 sm:overflow-auto pr-1">{sowingMatrix.map(crop => <button key={crop.name} type="button" aria-pressed={selected.includes(crop.name)} onClick={() => setSelected(current => current.includes(crop.name) ? current.filter(item => item !== crop.name) : [...current, crop.name])} className={`rounded-lg border px-3 py-2 text-sm text-left transition-colors ${selected.includes(crop.name) ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted'}`}>{crop.name}</button>)}</div>
+                <div role="group" aria-labelledby="sak-crops-label" className="grid grid-cols-2 gap-2 mt-2 mb-3 sm:mb-5 sm:max-h-56 sm:overflow-auto sm:pr-1">{sowingMatrix.map((crop, index) => <button key={crop.name} type="button" aria-pressed={selected.includes(crop.name)} onClick={() => setSelected(current => current.includes(crop.name) ? current.filter(item => item !== crop.name) : [...current, crop.name])} className={`min-h-11 rounded-lg border px-3 py-2 text-sm text-left transition-colors ${allCrops || index < PHONE_CROPS || initial.plan.crops.includes(crop.name) ? '' : 'max-sm:hidden'} ${selected.includes(crop.name) ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:bg-muted'}`}>{crop.name}</button>)}</div>
+                {!allCrops && <button type="button" onClick={() => setAllCrops(true)} className="mb-4 min-h-11 text-sm font-medium text-primary underline sm:hidden">Visa alla {sowingMatrix.length} grödor</button>}
                 <details className="mb-4"><summary className="cursor-pointer text-sm font-medium">Lägg till sortnamn från fröpåsarna</summary><div className="mt-3 grid gap-2">{selected.map(crop => <label key={crop} className="grid gap-1 text-sm">{crop}<input maxLength={50} value={varieties[crop] ?? ''} onChange={e => setVarieties(old => ({ ...old, [crop]: e.target.value }))} placeholder="Sortnamn (valfritt)" className="rounded-lg border border-input bg-background p-2" /></label>)}</div></details>
                 <Button onClick={createCalendar} disabled={selected.length === 0} className="w-full gap-2" size="lg">Skapa min såkalender <ArrowRight className="h-4 w-4" /></Button>
               </div>
