@@ -84,8 +84,9 @@ export async function markLeadConverted(email: string, userId: string) {
   if (isNativeApp()) return;
   if (!email || !userId) return;
   try {
-    await supabase.rpc('mark_public_leads_converted' as any, { _email: email.toLowerCase(), _user_id: userId } as any);
-    await trackEvent('lead_converted_to_user');
+    // Runs at every start; the function returns how many leads it linked this time.
+    const { data: linked } = await supabase.rpc('mark_public_leads_converted' as any, { _email: email.toLowerCase(), _user_id: userId } as any);
+    if (Number(linked) > 0) await trackEvent('lead_converted_to_user');
   } catch (error) {
     console.warn('[markLeadConverted]', error);
   }
