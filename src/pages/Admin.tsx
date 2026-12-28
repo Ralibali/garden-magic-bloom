@@ -152,16 +152,11 @@ function AdminUsers() {
 
   const grantMutation = useMutation({
     mutationFn: async ({ userId, days }: { userId: string; days: string }) => {
-      if (days === 'lifetime') {
-        const { error } = await supabase.from('profiles').update({
-          subscription_status: 'premium',
-          premium_expires_at: null,
-        }).eq('user_id', userId);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.rpc('grant_premium_days', { _user_id: userId, _days: parseInt(days) });
-        if (error) throw error;
-      }
+      // admin_set_premium kontrollerar adminrollen i databasen.
+      const { error } = await supabase.rpc('admin_set_premium', days === 'lifetime'
+        ? { _user_id: userId, _mode: 'lifetime' }
+        : { _user_id: userId, _mode: 'days', _days: parseInt(days, 10) });
+      if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
@@ -172,7 +167,7 @@ function AdminUsers() {
 
   const revokeMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const { error } = await supabase.from('profiles').update({ subscription_status: 'free', premium_expires_at: null }).eq('user_id', userId);
+      const { error } = await supabase.rpc('admin_set_premium', { _user_id: userId, _mode: 'free' });
       if (error) throw error;
     },
     onSuccess: () => {

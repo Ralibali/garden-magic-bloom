@@ -28,6 +28,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable/index';
+import { useAuthCaptcha } from '@/hooks/useAuthCaptcha';
+import { captchaOptions } from '@/lib/authCaptcha';
 import { plausibleEvent } from '@/lib/plausible';
 import { clearProductIntent, destinationFromSearch, guidePlanFromSearch, loadProductIntent, saveProductIntent } from '@/lib/productIntent';
 
@@ -85,6 +87,7 @@ export default function Login() {
   const [name, setName] = useState('');
   const [verificationEmail, setVerificationEmail] = useState('');
   const [referralCode, setReferralCode] = useState(searchParams.get('ref') || '');
+  const captcha = useAuthCaptcha();
   const [showReferralField, setShowReferralField] = useState(!!searchParams.get('ref'));
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -225,11 +228,12 @@ export default function Login() {
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (captcha.missing) return;
     setErrorMessage('');
     setStatusMessage('');
     setLoading(true);
     try {
-      await login(email.trim(), password);
+      await login(email.trim(), password, captcha.token);
       goAfterAuth();
     } catch (error: any) {
       setErrorMessage(authErrorMessage(error.message));
@@ -237,27 +241,23 @@ export default function Login() {
         setVerificationEmail(email.trim().toLowerCase());
       }
     } finally {
+      captcha.reset();
       setLoading(false);
     }
   };
 
   const handleRegister = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (captcha.missing) return;
     setErrorMessage('');
     setStatusMessage('');
     setLoading(true);
     try {
       const normalizedEmail = email.trim().toLowerCase();
-      const data = await register(normalizedEmail, password, name.trim());
-
-      if (referralCode.trim() && data?.user?.id) {
-        try {
-          await supabase.rpc('process_referral', {
-            _referral_code: referralCode.trim().toUpperCase(),
-            _new_user_id: data.user.id,
-          });
-        } catch {}
-      }
+      const data = await register(normalizedEmail, password, name.trim(), {
+        referralCode: referralCode.trim().toUpperCase() || undefined,
+        captchaToken: captcha.token,
+      });
 
       if (data?.session) {
         toast({ title: 'Välkommen! 🌱', description: 'Nu anpassar vi Odlingsdagboken efter din odling.' });
@@ -270,29 +270,35 @@ export default function Login() {
     } catch (error: any) {
       setErrorMessage(authErrorMessage(error.message));
     } finally {
+      captcha.reset();
       setLoading(false);
     }
   };
 
   const handleForgotPassword = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (captcha.missing) return;
     if (!email.trim()) return;
     setErrorMessage('');
     setStatusMessage('');
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${authWebOrigin()}/reset-password` });
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${authWebOrigin()}/reset-password`,
+        ...captchaOptions(captcha.token),
+      });
       if (error) throw error;
       setStatusMessage('Om e-postadressen är registrerad skickas en återställningslänk. Kontrollera även skräpposten.');
     } catch (error: any) {
       setErrorMessage(authErrorMessage(error.message));
     } finally {
+      captcha.reset();
       setLoading(false);
     }
   };
 
   const resendConfirmation = async () => {
-    if (!verificationEmail) return;
+    if (!verificationEmail || captcha.missing) return;
     setErrorMessage('');
     setStatusMessage('');
     setResending(true);
@@ -300,7 +306,7 @@ export default function Login() {
       const { error } = await supabase.auth.resend({
         type: 'signup',
         email: verificationEmail,
-        options: { emailRedirectTo: `${authWebOrigin()}/auth/confirm` },
+        options: { emailRedirectTo: `${authWebOrigin()}/auth/confirm`, ...captchaOptions(captcha.token) },
       });
       if (error) throw error;
       plausibleEvent('Signup Confirmation Resent', { source });
@@ -308,6 +314,7 @@ export default function Login() {
     } catch (error: any) {
       setErrorMessage(authErrorMessage(error.message));
     } finally {
+      captcha.reset();
       setResending(false);
     }
   };
@@ -379,9 +386,10 @@ export default function Login() {
                   <div><Label htmlFor="email">E-post</Label><div className="relative mt-1.5"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="pl-10 h-11" required /></div></div>
                   <div><Label htmlFor="password">Lösenord</Label>{renderPasswordField('password', 'current-password')}</div>
                 </div>
-                <Button type="submit" className="w-full h-12" disabled={loading}>{loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Logga in <ArrowRight className="ml-2 h-4 w-4" /></Button>
+                {captcha.field}
+                <Button type="submit" className="w-full h-12" disabled={loading || captcha.missing}>{loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Logga in <ArrowRight className="ml-2 h-4 w-4" /></Button>
                 {verificationEmail && verificationEmail === email.trim().toLowerCase() && (
-                  <Button type="button" variant="outline" className="min-h-11 w-full" disabled={resending} onClick={resendConfirmation}>Skicka en ny bekräftelselänk</Button>
+                  <Button type="button" variant="outline" className="min-h-11 w-full" disabled={resending || captcha.missing} onClick={resendConfirmation}>Skicka en ny bekräftelselänk</Button>
                 )}
                 <div className="flex justify-between text-sm"><button type="button" className="text-primary hover:underline" onClick={() => setAuthMode('forgot')}>Glömt lösenord?</button><button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => setAuthMode('register')}>Skapa konto</button></div>
               </form>
@@ -398,7 +406,8 @@ export default function Login() {
                   <div><p className="text-sm text-muted-foreground mb-4">Inget betalkort krävs.</p><Label htmlFor="reg-password">Lösenord</Label>{renderPasswordField('reg-password', 'new-password')}<p className="mt-1.5 text-[11px] text-muted-foreground">Minst 8 tecken. Använd gärna en unik lösenfras.</p></div>
                   {!showReferralField ? <button type="button" className="text-xs text-primary hover:underline" onClick={() => setShowReferralField(true)}>Har du en värvningskod?</button> : <div><Label htmlFor="referral">Värvningskod</Label><div className="relative mt-1.5"><Gift className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input id="referral" value={referralCode} onChange={(event) => setReferralCode(event.target.value.toUpperCase())} className="pl-10 h-11 uppercase" maxLength={6} /></div></div>}
                 </div>
-                <Button type="submit" className="w-full h-12" disabled={loading}>{loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Skapa gratis konto <ArrowRight className="ml-2 h-4 w-4" /></Button>
+                {captcha.field}
+                <Button type="submit" className="w-full h-12" disabled={loading || captcha.missing}>{loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Skapa gratis konto <ArrowRight className="ml-2 h-4 w-4" /></Button>
                 <p className="text-[11px] text-muted-foreground text-center leading-relaxed">Genom att skapa ett konto godkänner du <a href="/terms" target="_blank" rel="noreferrer" className="text-primary hover:underline">villkoren och integritetspolicyn</a>.</p>
                 <div className="flex justify-between text-sm"><Link to="/sakalender" className="text-muted-foreground hover:text-foreground">Testa såkalendern</Link><button type="button" className="text-primary hover:underline" onClick={() => setAuthMode('login')}>Jag har konto</button></div>
               </form>
@@ -408,7 +417,8 @@ export default function Login() {
               <form onSubmit={handleForgotPassword} className="space-y-5">
                 <div><h2 className="font-serif text-3xl mb-2">Återställ lösenord</h2><p className="text-sm text-muted-foreground">Vi skickar en säker länk till din e-post.</p></div>
                 <div><Label htmlFor="forgot-email">E-post</Label><div className="relative mt-1.5"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input id="forgot-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className="pl-10 h-11" required /></div></div>
-                <Button type="submit" className="w-full h-12" disabled={loading}>{loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Skicka återställningslänk</Button>
+                {captcha.field}
+                <Button type="submit" className="w-full h-12" disabled={loading || captcha.missing}>{loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Skicka återställningslänk</Button>
                 <button type="button" className="text-sm text-muted-foreground hover:text-foreground" onClick={() => setAuthMode('login')}>← Tillbaka</button>
               </form>
             )}
@@ -422,7 +432,8 @@ export default function Login() {
                   <Button variant="outline" asChild><a href="https://mail.google.com" target="_blank" rel="noreferrer">Öppna Gmail</a></Button>
                   <Button variant="outline" asChild><a href="https://outlook.live.com" target="_blank" rel="noreferrer">Öppna Outlook</a></Button>
                 </div>
-                <Button className="w-full" onClick={resendConfirmation} disabled={resending}>{resending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Skicka en ny bekräftelselänk</Button>
+                {captcha.field}
+                <Button className="w-full" onClick={resendConfirmation} disabled={resending || captcha.missing}>{resending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Skicka en ny bekräftelselänk</Button>
                 <Button variant="outline" className="w-full" onClick={() => setAuthMode('login')}>Jag har bekräftat – logga in</Button>
                 <button type="button" className="text-sm text-muted-foreground hover:text-foreground" onClick={() => { setEmail(verificationEmail); setAuthMode('register'); }}>Ändra e-postadress</button>
               </div>

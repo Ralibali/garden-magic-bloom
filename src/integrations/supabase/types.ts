@@ -2059,6 +2059,10 @@ export type Database = {
       }
     }
     Functions: {
+      admin_set_premium: {
+        Args: { _days?: number; _mode: string; _user_id: string }
+        Returns: undefined
+      }
       apply_garden_subscription: {
         Args: {
           p_customer: string
