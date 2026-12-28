@@ -281,6 +281,22 @@ export type Database = {
         }
         Relationships: []
       }
+      cron_secret_handoff: {
+        Row: {
+          only_row: boolean
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          only_row?: boolean
+          value: string
+        }
+        Update: {
+          only_row?: boolean
+          value?: string
+        }
+        Relationships: []
+      }
       daily_briefing_log: {
         Row: {
           briefing_date: string

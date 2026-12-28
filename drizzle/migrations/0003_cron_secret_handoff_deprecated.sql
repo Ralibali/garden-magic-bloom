@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.cron_secret_handoff IS 'DEPRECATED: empty and unused, safe to drop.';

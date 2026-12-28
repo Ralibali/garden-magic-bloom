@@ -15,6 +15,20 @@
       "when": 1797285726739,
       "tag": "0001_garden_care_export",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798478727478,
+      "tag": "0002_cron_secret_handoff_create",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798478754377,
+      "tag": "0003_cron_secret_handoff_deprecated",
+      "breakpoints": true
     }
   ]
 }
