@@ -243,6 +243,116 @@ export const sowingWeeks = {
       "harvest": null
     }
   },
+  "Paprika": {
+    "1": {
+      "pre": [
+        6,
+        9
+      ],
+      "out": [
+        18,
+        20
+      ],
+      "direct": null,
+      "harvest": [
+        29,
+        42
+      ]
+    },
+    "2": {
+      "pre": [
+        7,
+        10
+      ],
+      "out": [
+        19,
+        21
+      ],
+      "direct": null,
+      "harvest": [
+        30,
+        41
+      ]
+    },
+    "3": {
+      "pre": [
+        9,
+        12
+      ],
+      "out": [
+        21,
+        23
+      ],
+      "direct": null,
+      "harvest": [
+        32,
+        40
+      ]
+    },
+    "4": {
+      "pre": [
+        10,
+        13
+      ],
+      "out": [
+        22,
+        24
+      ],
+      "direct": null,
+      "harvest": [
+        33,
+        39
+      ]
+    },
+    "5": {
+      "pre": [
+        12,
+        15
+      ],
+      "out": [
+        24,
+        26
+      ],
+      "direct": null,
+      "harvest": [
+        35,
+        37
+      ]
+    },
+    "6": {
+      "pre": [
+        13,
+        16
+      ],
+      "out": [
+        25,
+        27
+      ],
+      "direct": null,
+      "harvest": [
+        35,
+        35
+      ]
+    },
+    "7": {
+      "pre": [
+        14,
+        17
+      ],
+      "out": null,
+      "direct": null,
+      "harvest": null
+    },
+    "8": {
+      "pre": [
+        15,
+        18
+      ],
+      "out": null,
+      "direct": null,
+      "harvest": null
+    }
+  },
   "Gurka": {
     "1": {
       "pre": [

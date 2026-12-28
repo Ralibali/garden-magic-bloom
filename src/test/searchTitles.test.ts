@@ -18,7 +18,7 @@ describe('titlar och svar för sökträffar', async () => {
       expect(page.title.length, page.route).toBeLessThanOrEqual(62);
       expect(page.description.length, page.route).toBeLessThanOrEqual(160);
     }
-    expect(pages[1].title).toBe('Såkalender 2027 gratis – såtider för 44 grödor per zon');
+    expect(pages[1].title).toBe('Såkalender 2027 gratis – såtider för 45 grödor per zon');
   });
 
   it('visar måtten i en tabell först i pallkrageguiden', () => {

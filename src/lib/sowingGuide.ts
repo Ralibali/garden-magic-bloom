@@ -337,6 +337,13 @@ function faqsFor(crop: string, rows: ZoneRow[], quickAnswer: string): Faq[] {
     });
   }
 
+  if (crop === 'Paprika') {
+    faqs.push({
+      question: 'Hur varmt vill paprikafrön ha det?',
+      answer: 'Runt 25 grader ger snabbast groning. Vid 18–21 grader kan det ta två veckor. När fröna har grott vill plantorna ha mycket ljus och ungefär 18 grader.',
+    });
+  }
+
   const direct = rangeAcrossZones(rows, 'direktsa');
   if (direct) {
     faqs.push({ question: `Kan man så ${q} direkt på friland?`, answer: `Ja. Direktsådd fungerar ${direct}.${ref.steps.forodla ? ` Förodlar du inomhus får du ett försprång på några veckor.` : ''}` });
@@ -606,6 +613,7 @@ const EXTRA_FORMS: Record<string, string[]> = {
   Potatis: ['sättpotatis', 'potatisen'],
   Lök: ['sättlök'],
   Chili: ['chilifrön', 'chiliplantor'],
+  Paprika: ['paprikor', 'paprikafrön', 'paprikaplantor'],
   Pumpa: ['pumpor'],
   Rödbeta: ['rödbetor'],
   Rädisa: ['rädisor'],
