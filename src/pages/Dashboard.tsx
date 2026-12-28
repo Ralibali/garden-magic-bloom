@@ -23,6 +23,7 @@ import SeasonWrapDialog from '@/components/SeasonWrapDialog';
 import CalendarWeekCard from '@/components/calendar/CalendarWeekCard';
 import GroWeekPlan from '@/components/dashboard/GroWeekPlan';
 import { buildGroWeekPlan } from '@/lib/groWeekPlan';
+import WeekRoundCard from '@/components/week/WeekRoundCard';
 import DashboardWeek from '@/components/dashboard/DashboardWeek';
 import DashboardDiary from '@/components/dashboard/DashboardDiary';
 import DashboardCultivations from '@/components/dashboard/DashboardCultivations';
@@ -49,6 +50,7 @@ export default function Dashboard() {
   const [planDismissed, setPlanDismissed] = useState(false);
   const [wrapOpen, setWrapOpen] = useState(false);
   const [showProgress, setShowProgress] = useState(false);
+  const [showSide, setShowSide] = useState(false);
   const profile = useQuery({ queryKey: ['profile', user?.id], queryFn: api.getProfile, enabled: !!user?.id });
   const [saveAttempt, setSaveAttempt] = useState(0);
   const [calendarSaveFailed, setCalendarSaveFailed] = useState(false);
@@ -127,7 +129,7 @@ export default function Dashboard() {
       && (!state?.snoozedUntil || state.snoozedUntil <= today);
   }).length;
   const welcomeText = newGarden ? (plantOnly ? 'Börja med att lägga till din första växt.' : 'Börja med att lägga till din första sådd.')
-    : diary.isSuccess && pastEvents.length ? 'Senast i dagboken den ' + dateLabel(pastEvents[0].date) + '.'
+    : diary.isSuccess && pastEvents.length ? 'Senast i dagboken den ' + dateLabel(pastEvents[0].date)
     : (plantOnly ? 'En liten stund med dina växter.' : 'En liten stund i det gröna.');
   const harvested = garden.data?.harvests.filter(h => h.harvest_date.startsWith(String(year))).reduce((sum, h) => sum + h.weight_grams, 0) ?? 0;
   const currentForecast = weather.isError ? undefined : weather.data;
@@ -161,12 +163,14 @@ export default function Dashboard() {
   );
   if (!profile.data.onboarding_completed) return <OnboardingFlow key={user?.id} onComplete={completeOnboarding} />;
 
-  return (
-    <div className="garden-home mx-auto max-w-6xl space-y-7 sm:space-y-9">
-      <DashboardGuide key={user?.id} userId={user?.id} plantOnly={plantOnly} defaultExpanded={newGarden} hasCultivations={hasCultivations}
+  const guide = <DashboardGuide key={user?.id} userId={user?.id} plantOnly={plantOnly} defaultExpanded={newGarden} hasCultivations={hasCultivations}
         hasNotes={diary.isSuccess && pastEvents.some(event => event.kind === 'note')}
         progress={diary.isSuccess ? gardenProgress(pastEvents, user?.id ?? '', today) : null}
-        hasPlan={!!starterPlan || !!savedCalendarPlan} />
+        hasPlan={!!starterPlan || !!savedCalendarPlan} />;
+
+  return (
+    <div className="garden-home mx-auto max-w-6xl space-y-7 sm:space-y-9">
+      {newGarden && guide}
       <header className="garden-welcome-row">
         <div>
           <p className="garden-eyebrow"><time dateTime={today}>{new Intl.DateTimeFormat('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(today + 'T12:00:00'))}</time> · Vecka {isoWeekOfKey(today)}</p>
@@ -195,7 +199,7 @@ export default function Dashboard() {
         </section>
       </header>
 
-      {(user?.access_type === 'trial' || user?.access_type === 'stripe_trial') && <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4"><p className="font-semibold">Du provar Plus</p><p className="mt-1 text-sm text-muted-foreground">{subscriptionDescription(user)}</p><Link to="/app/settings" className="mt-2 inline-block text-sm font-medium text-primary">Visa abonnemang</Link></section>}
+      {!newGarden && diary.isSuccess && <WeekRoundCard events={pastEvents} today={today} />}
       <section aria-labelledby="dashboard-actions-heading">
         <h2 id="dashboard-actions-heading" className="garden-actions-heading">Vad vill du göra härnäst?</h2>
         <nav aria-label="Lägg till i odlingen" className="garden-dashboard-actions">
@@ -231,7 +235,11 @@ export default function Dashboard() {
             error={diary.isError} retry={() => void diary.refetch()} />
         </div>
 
-        <aside className="garden-dashboard-side min-w-0 space-y-7" aria-label="Kalender, odlingscoach och statistik">
+        <button type="button" aria-expanded={showSide} aria-controls="garden-dashboard-side" onClick={() => setShowSide(value => !value)}
+          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card px-4 text-left text-sm font-medium md:hidden">
+          Kalender, Gro och din säsong<ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${showSide ? 'rotate-180' : ''}`} />
+        </button>
+        <aside id="garden-dashboard-side" className={`garden-dashboard-side min-w-0 space-y-7 ${showSide ? '' : 'is-folded'}`} aria-label="Kalender, odlingscoach och statistik">
           {!plantOnly && <DashboardWeek today={today} zone={climateZone}
             sowings={(garden.data?.sowings ?? []) as unknown as CalendarSowing[]}
             harvests={(garden.data?.harvests ?? []) as unknown as CalendarHarvest[]}
@@ -268,6 +276,8 @@ export default function Dashboard() {
           </section>
         </aside>
       </div>
+      {!newGarden && guide}
+      {(user?.access_type === 'trial' || user?.access_type === 'stripe_trial') && <section className="rounded-2xl border border-primary/20 bg-primary/5 p-4"><p className="font-semibold">Du provar Plus</p><p className="mt-1 text-sm text-muted-foreground">{subscriptionDescription(user)}</p><Link to="/app/settings" className="mt-2 inline-block text-sm font-medium text-primary">Visa abonnemang</Link></section>}
       <section className="border-t border-border/70 pt-5"><button type="button" aria-expanded={showProgress} aria-controls="garden-progress" onClick={() => setShowProgress(value => !value)} className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm font-medium">Veckan & dina framsteg<ChevronDown className={`h-4 w-4 transition-transform ${showProgress ? 'rotate-180' : ''}`} /></button>{showProgress && <div id="garden-progress" className="mt-4 space-y-4"><Suspense fallback={<Skeleton className="h-32 rounded-2xl" />}>{plantOnly ? <PlantWeeklyCareSummary variant="compact" /> : <><WeeklyGardenSummary sowings={garden.data?.sowings || []} harvests={garden.data?.harvests || []} photos={garden.data?.photos || []} remindersData={reminders.data} /><AchievementsSection /></>}</Suspense></div>}</section>
       {(wrapOpen || openLinkedReflection) && user && garden.data && <SeasonWrapDialog key={user.id} accountId={user.id} onClose={closeReflection}
         beds={garden.data.beds} year={year} historyYears={historyYears}

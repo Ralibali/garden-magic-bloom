@@ -26,6 +26,7 @@ const ROUTE_CATEGORIES: Record<string, GardenCategory[]> = {
 const ALWAYS_VISIBLE = [
   '/app',
   '/app/odlingar',
+  '/app/veckan',
   '/app/gro',
   '/app/reminders',
   '/app/statistics',

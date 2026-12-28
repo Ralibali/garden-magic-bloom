@@ -103,6 +103,7 @@
 @media (max-width: 767px) {
   .garden-welcome-row { grid-template-columns: 1fr; gap: 1.2rem; }
   .garden-dashboard-side { grid-template-columns: 1fr; }
+  .garden-dashboard-side.is-folded { display: none; }
   .garden-dashboard-actions { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; }
   .garden-dashboard-actions .is-gro { grid-column: 1/-1; }
   .garden-dashboard-actions > a { padding: .8rem; gap: .6rem; }

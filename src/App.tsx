@@ -37,6 +37,7 @@ const Dashboard = React.lazy(() => import("./pages/Dashboard"));
 const Beds = React.lazy(() => import("./pages/Beds"));
 const GardenCarePass = React.lazy(() => import('./pages/GardenCarePass'));
 const Sowings = React.lazy(() => import("./pages/Sowings"));
+const WeekRound = React.lazy(() => import("./pages/WeekRound"));
 const Harvests = React.lazy(() => import("./pages/Harvests"));
 const Statistics = React.lazy(() => import("./pages/Statistics"));
 const Reminders = React.lazy(() => import("./pages/Reminders"));
@@ -269,6 +270,7 @@ const AppRoutes = () => (
             <Route path="seeds" element={<SeedInventory />} />
             <Route path="odlingar" element={<Cultivations />} />
             <Route path="timeline" element={<Timeline />} />
+            <Route path="veckan" element={<WeekRound />} />
             <Route path="companion" element={<CompanionPlanting />} />
             <Route path="pests" element={<PestLog />} />
             <Route path="photos" element={<PhotoDiary />} />
