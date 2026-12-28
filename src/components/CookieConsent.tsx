@@ -63,7 +63,7 @@ export default function CookieConsent() {
               <div>
                 <p className="text-sm font-medium mb-1">Du väljer vad vi mäter</p>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Nödvändiga cookies håller dig inloggad. Vi använder även cookies för statistik och marknadsföring – med ditt samtycke. <a href="/terms" className="text-primary underline">Läs mer</a>
+                  Nödvändiga cookies håller dig inloggad. Vi använder även cookies för statistik och marknadsföring – med ditt samtycke. <a href="/terms#cookies" className="text-primary underline">Så hanterar vi cookies</a>
                 </p>
               </div>
             </div>
