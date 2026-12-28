@@ -127,9 +127,9 @@ export function buildFrostGuide(year = guideSeasonYear()): FrostGuide {
   ];
   return {
     year,
-    title: `Sista frost ${year} – när är frosten över där du bor?`,
+    title: `Sista frost ${year} per zon och ort – när kan du plantera ut?`,
     h1: `När är sista frosten ${year}?`,
-    description: `Planeringsveckor för vårfrost och höstfrost för ${places.length} svenska orter och odlingszon 1–8, med vecka och datum för ${year}. Se när du kan plantera ut tomater.`,
+    description: `Sista vårfrost och första höstfrost ${year} för zon 1–8 och ${places.length} svenska orter, med vecka och datum. Se när tomater och chili kan planteras ut.`,
     quickAnswer,
     rows,
     places,

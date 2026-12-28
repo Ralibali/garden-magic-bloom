@@ -38,7 +38,7 @@ export function seasonPages(lib) {
         contentHtml: render(lib.ZoneGuideBody, { profile }) };
     }),
     ...lib.growingGuides.map(guide => ({
-      route: `/vaxter/${guide.slug}`, title: guide.title + ' | Odlingsdagboken', heading: guide.title,
+      route: `/vaxter/${guide.slug}`, title: guide.title, heading: guide.title,
       description: guide.description, plantName: guide.name, image: guide.image || undefined, imageAlt: guide.name,
       type: 'article', figureHtml: render(lib.GrowingGuidePhoto, { guide }), schema: lib.growingGuideSchema(guide), contentHtml: render(lib.GrowingGuideBody, { guide }),
     })),

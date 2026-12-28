@@ -175,7 +175,7 @@ export const BLOG_GUIDE_LINKS = [
     sections: [
       {
         heading: 'Koppla listan till det du faktiskt vill odla',
-        html: '<p>Rita först in rader och krukor i en <a href="/odlingsplan">odlingsplan</a> och jämför tiderna i <a href="/sakalender">såkalendern</a>. Notera hur många plantor du vill ha och vad varje påse innehåller enligt märkningen. Det ger en konkret lista över vad som saknas, utan att förväxla antalet frön med ett löfte om antalet färdiga plantor.</p>',
+        html: '<p>Rita först in rader och krukor i en <a href="/odlingsplan">odlingsplan</a> och jämför tiderna i <a href="/sakalender">såkalendern</a>. Notera hur många plantor du vill ha och vad varje påse innehåller enligt märkningen. Det ger en konkret lista över vad som saknas, utan att förväxla antalet frön med ett löfte om antalet färdiga plantor. Läs också vilka <a href="/blogg/froer-att-sa-i-januari">fröer du kan så redan i januari</a>.</p>',
       },
       {
         heading: 'Uppdatera när du sår',

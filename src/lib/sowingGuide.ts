@@ -11,6 +11,10 @@ import { cropSlug, guideSeasonYear, POPULAR_CROP_NAMES, queryName, satiderHref, 
 
 export { cropSlug, guideSeasonYear, queryName, SATIDER_PATH, verbFor };
 
+/** Samma titel och beskrivning i webbläsaren och i den förrenderade sidan. */
+export const sowingCalendarTitle = (year: number) => `Såkalender ${year} gratis – såtider för ${GUIDE_CROPS.length} grödor per zon`;
+export const sowingCalendarDescription = (year: number) => `Gratis såkalender för ${year}. Välj zon 1–8 och se vecka och datum för att förodla, så ute och plantera ut ${GUIDE_CROPS.length} grödor. Inget konto behövs.`;
+
 export const SOWING_DIARY_INTRO = {
   title: 'När sådde du tomaterna?',
   text: 'Såkalendern föreslår lämpliga veckor. I dagboken kan du skriva in dagen du sådde tomaterna, följa plantorna med foton och logga skörden. Med ett gratis konto får du plats med upp till tre bäddar och totalt tio sådder.',

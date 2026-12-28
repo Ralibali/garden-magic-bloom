@@ -28,7 +28,10 @@ import {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-function staticPagesForYear(currentYear = new Date().getFullYear()) {
+function staticPagesForYear(now = new Date()) {
+  const currentYear = now.getFullYear();
+  // Samma regel som guideSeasonYear: från november gäller nästa säsong.
+  const seasonYear = now.getMonth() >= 10 ? currentYear + 1 : currentYear;
   return [
     { route: '/om-oss', title: 'Om Odlingsdagboken', description: 'Läs varför Odlingsdagboken är byggd för svenska hobbyodlare och hur tjänsten hjälper dig lära av varje säsong.', heading: 'Om Odlingsdagboken' },
     { route: '/odlingsplan', title: 'Skapa en odlingsplan för pallkrage, växthus och friland', description: 'Planera pallkrage, växthus, friland, balkong eller kolonilott och spara planen i din digitala odlingsdagbok.', heading: 'Skapa din odlingsplan' },
@@ -36,7 +39,7 @@ function staticPagesForYear(currentYear = new Date().getFullYear()) {
     { route: '/gro', title: 'Gro – personlig AI-coach för din odling', description: 'Fråga Gro om såtider, växtproblem, väder, växtföljd och planering utifrån din egen odlingshistorik.', heading: 'Möt odlingscoachen Gro' },
     { route: '/blogg', title: `Odlingstips & guider ${currentYear} | Odlingsdagboken`, description: 'Guider, såtider och tips för svenska hobbyodlare. Lär dig mer om växtföljd, pallkrage, växthus och klassisk grönsaksodling — anpassat för svenska förhållanden.', heading: 'Odlingskunskap för svenska trädgårdar', image: '/blog-images/spring-garden.jpg', imageAlt: 'Svensk köksträdgård – Odlingsdagbokens blogg', schemaType: 'CollectionPage' },
     { route: '/vaxter', title: 'Växtbibliotek – såtid, skötsel och skörd', description: 'Se såtid, placering, plantavstånd, skötsel och skörd för populära grönsaker, örter och blommor i Sverige.', heading: 'Växtbibliotek för svenska odlare', schemaType: 'CollectionPage' },
-    { route: '/odlingskalender', title: `Odlingskalender ${currentYear} – månad för månad i din zon`, description: 'Se vad du ska så, förodla, plantera och skörda varje månad. Anpassad efter svenska klimatzoner 1–8.', heading: `Odlingskalender ${currentYear}`, schemaType: 'CollectionPage' },
+    { route: '/odlingskalender', title: `Odlingskalender ${seasonYear} – månad för månad i din zon`, description: 'Se vad du ska så, förodla, plantera och skörda varje månad. Anpassad efter svenska klimatzoner 1–8.', heading: `Odlingskalender ${seasonYear}`, schemaType: 'CollectionPage' },
     { route: '/install', title: 'Installera Odlingsdagboken som app', description: 'Installera Odlingsdagboken på mobil, surfplatta eller dator och öppna din odling direkt från hemskärmen.', heading: 'Installera Odlingsdagboken' },
     { route: '/terms', title: 'Villkor och integritet | Odlingsdagboken', description: 'Läs användarvillkor och information om hur Odlingsdagboken behandlar personuppgifter.', heading: 'Villkor och integritet' },
     { route: '/auth/connect', title: 'Koppla konton – Odlingsdagboken', description: 'Koppla dina konton.', heading: 'Odling + Höns', noindex: true },
@@ -146,7 +149,8 @@ async function loadDynamicPages(guideLib, season) {
         heading,
         description: truncate(plant.description_short || plant.description_long || `Så odlar du ${plant.name} i svenska förhållanden.`),
         contentHtml: renderBlogContent(plant.description_long || plant.description_short) + renderBlogContent(plant.content_html?.trim().replace(/^`{3}(?:html)?\s*|\s*`{3}$/gi, ''))
-          + (Array.isArray(plant.faq) && plant.faq.length ? '<h2>Vanliga frågor</h2>' + plant.faq.map(f => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join('') : ''),
+          + (Array.isArray(plant.faq) && plant.faq.length ? '<h2>Vanliga frågor</h2>' + plant.faq.map(f => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join('') : '')
+          + (guideLib ? `<p>Planera fler grödor i <a href="/sakalender">såkalendern ${guideLib.guideSeasonYear()} för din odlingszon</a>.</p>` : ''),
         type: 'article',
         image: plant.image_url || DEFAULT_OG_IMAGE,
         imageAlt: plant.image_alt || plant.name,

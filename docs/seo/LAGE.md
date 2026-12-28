@@ -29,9 +29,18 @@ Såtiderna för 2027 är alltså live, i HTML och med en väg till kontot.
 - Lovable publicerade `main` vid `1df0374`. I mobilwebbläsare öppnade pallkrageguiden planen 120 × 80 cm. Efter byte till zon 5 återställde länken samma zon, fyra grödor och anpassat sortnamn för rädisa i en ny webbläsarsession. QR-koden gav samma länk. Planmejlets leverans och sparande i konto testades inte.
 - Fem gamla adresser svarade HTTP 200 med omedelbar meta refresh och canonical till mål, inte HTTP 301. Ingen aktuell Search Console-export har granskats. Kör `npm run check:moved-pages` för att kontrollera alla gamla adresser.
 
+## Uppföljning 2026-12-28
+
+- ChatSEO är nu kopplat till Search Console för odlingsdagboken.com. Siffrorna finns där och ska inte läggas i detta publika repo.
+- Nya titlar och svar högst upp på sidorna om pallkragens mått, sista frost, fikon, rödbeta och groddar. Såkalendern och odlingskalendern visar 2027.
+- `/blogg/guide-dokumentation-jordforbattring` svarar nu på hur du förbättrar jorden. Anteckningsmallen ligger kvar längre ned.
+- `/blogg/odla-pallkrage`, `/blogg/odla-chili` och `/blogg/odla-tomater` pekar på den fylligare guiden i samma ämne.
+- Bedöm inte de ändrade sidorna förrän de har legat ute i cirka 90 dagar. Rätta sakfel direkt.
+- Nästa artikel ligger i `content/editorial/queue/jord-till-pallkrage.json`.
+
 ## Prioriterade åtgärder
 
-1. **Ge åtkomst till Search Console** för odlingsdagboken.com (lägg till egendomen i ChatSEO eller dela en export med sidor och frågor för 28 + 28 dagar). Utan den går det inte att prioritera vårens sidor på belägg.
+1. **Skaffa länkar från svenska odlingssajter**, till exempel koloniföreningar och trädgårdsföreningar. Få andra sajter länkar hit i dag.
 2. **Följ upp planmejl och kontosparande.** Delningslänken är verifierad i produktion. Kontrollera faktisk leverans och att en plan går att spara i ett konto och öppna igen.
 3. **Behåll flyttsidorna tills en riktig 301 finns.** Google tolkar en omedelbar meta refresh som en permanent omdirigering och anger den som ett alternativ när servern inte kan omdirigera ([Redirects and Google Search](https://developers.google.com/search/docs/crawling-indexing/301-redirects)). För de kontrollerade adresserna finns ingen verifierad serveromdirigering från Lovable. Utred värdens stöd eller en separat proxy innan flyttsidorna ersätts. Kör `npm run check:moved-pages -- --expect=server` från PR #51 innan flyttsidorna tas bort.
 4. Hypotes att pröva när data finns: tydligare skillnad mellan växthus och friland på såtidssidorna för tomat, gurka och chili. Koden nämner i dag växthus för zon 7–8.

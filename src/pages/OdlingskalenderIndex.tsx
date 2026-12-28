@@ -14,7 +14,9 @@ import CalendarPdfDownload from '@/components/CalendarPdfDownload';
 import PersonalizeZoneCta from '@/components/PersonalizeZoneCta';
 import { useOdlingszon } from '@/hooks/useOdlingszon';
 import { getMonthActivities } from '@/lib/calendarMonth';
-import { CURRENT_YEAR } from '@/lib/currentYear';
+import { guideSeasonYear } from '@/lib/guideRoutes';
+
+const SEASON_YEAR = guideSeasonYear();
 
 const ORIGIN = 'https://odlingsdagboken.com';
 
@@ -51,19 +53,19 @@ export default function OdlingskalenderIndex() {
   return (
     <PublicLayout>
       <Seo
-        title={`Odlingskalender ${CURRENT_YEAR} – månad för månad i din zon`}
+        title={`Odlingskalender ${SEASON_YEAR} – månad för månad i din zon`}
         description="Se vad du ska så, förodla, plantera och skörda varje månad. Anpassad efter svenska klimatzoner 1–8."
         path="/odlingskalender"
         jsonLd={[
           {
             '@type': 'CollectionPage',
-            name: `Odlingskalender ${CURRENT_YEAR}`,
+            name: `Odlingskalender ${SEASON_YEAR}`,
             url: `${ORIGIN}/odlingskalender`,
             inLanguage: 'sv-SE',
           },
           {
             '@type': 'ItemList',
-            name: `Odlingskalender ${CURRENT_YEAR} – månad för månad`,
+            name: `Odlingskalender ${SEASON_YEAR} – månad för månad`,
             itemListElement: allMonths.map((m, i) => ({
               '@type': 'ListItem',
               position: i + 1,
@@ -83,7 +85,7 @@ export default function OdlingskalenderIndex() {
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/8 text-primary text-xs font-medium mb-4">
             <Calendar className="h-3.5 w-3.5" /> Året i trädgården
           </div>
-          <h1 className="text-3xl sm:text-4xl font-serif text-foreground mb-3">Odlingskalender {CURRENT_YEAR}</h1>
+          <h1 className="text-3xl sm:text-4xl font-serif text-foreground mb-3">Odlingskalender {SEASON_YEAR}</h1>
           <p className="text-muted-foreground max-w-2xl mx-auto">
             Månad för månad, hela året: vad du förodlar, direktsår, planterar ut och skördar – med vecknummer
             räknade efter din egen klimatzon. Ingen generell kalender för hela Sverige, utan en för där du bor.
@@ -139,7 +141,7 @@ export default function OdlingskalenderIndex() {
 
         <section className="mt-14 grid gap-4 sm:grid-cols-3">
           <Link to="/sakalender" className="rounded-2xl border border-border/60 bg-card/60 p-5 hover:shadow-md transition-shadow">
-            <h2 className="font-serif text-lg text-foreground mb-1">Såkalender per gröda</h2>
+            <h2 className="font-serif text-lg text-foreground mb-1">Såkalender efter odlingszon</h2>
             <p className="text-sm text-muted-foreground">Vill du veta när du sår tomat i zon fem? Bygg en såkalender gröda för gröda.</p>
           </Link>
           <Link to="/odlingsplan" className="rounded-2xl border border-border/60 bg-card/60 p-5 hover:shadow-md transition-shadow">

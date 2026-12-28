@@ -1,6 +1,6 @@
 # Egen redaktion och publicering
 
-ChatGPT skriver och källkontrollerar nya svenska artiklar. Grundtakt: högst en ny artikel per sajt varannan dag. En enda återkommande redaktionell uppgift samordnar de tre befintliga sajterna. Ingen extra Grok-bot och ingen extern betald modellnyckel krävs för denna arbetsväg.
+ChatGPT eller Claude skriver och källkontrollerar nya svenska artiklar. Ange rätt namn i fältet `author`. Grundtakt: högst en ny artikel per sajt varannan dag. En enda återkommande redaktionell uppgift samordnar de tre befintliga sajterna. Ingen extra Grok-bot och ingen extern betald modellnyckel krävs för denna arbetsväg.
 
 ## Före varje artikel
 

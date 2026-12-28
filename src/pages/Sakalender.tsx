@@ -7,7 +7,7 @@ import PublicEmailCapture from '@/components/PublicEmailCapture';
 import CalendarCrossLink from '@/components/CalendarCrossLink';
 import { ArrowRight, CalendarDays, Check, Copy, Sprout } from 'lucide-react';
 import { sowingMatrix, getCropTiming, type CropTiming } from '@/data/sowingMatrix';
-import { guideWindow, harvestsNextYear } from '@/lib/sowingGuide';
+import { guideWindow, harvestsNextYear, sowingCalendarDescription, sowingCalendarTitle } from '@/lib/sowingGuide';
 import SowingDirectory from '@/components/SowingDirectory';
 import { useOdlingszon } from '@/hooks/useOdlingszon';
 import { calendarChannel, calendarLink, calendarStartingPoint, growingMethods, type CalendarPlan } from '@/lib/calendarLink';
@@ -194,7 +194,7 @@ function CalendarBuilder({ params, hash }: { params: URLSearchParams; hash: stri
 
   return (
     <PublicLayout>
-      <Seo title={`Såkalender ${season} – personlig såkalender för din zon`} description="Skapa en gratis såkalender för svenska odlare. Välj klimatzon och få förodlings-, utplanterings- och skördetider beräknade för just din zon (1–8)." path="/sakalender" ogImage="https://odlingsdagboken.com/og-image.png" />
+      <Seo title={sowingCalendarTitle(season)} description={sowingCalendarDescription(season)} path="/sakalender" ogImage="https://odlingsdagboken.com/og-image.png" />
 
       <div>
         {!created ? (
