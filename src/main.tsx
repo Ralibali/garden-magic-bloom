@@ -2,7 +2,7 @@ import './lib/initGa4';
 import { isNativeApp } from './lib/native';
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
-import { keepFirstPaint } from "./lib/firstPaint";
+import { afterFirstPaint, keepFirstPaint } from "./lib/firstPaint";
 import "./index.css";
 import "./design-system.css";
 import "./design-compat.css";
@@ -28,4 +28,4 @@ if (htmlPublishId && jsPublishId && htmlPublishId !== jsPublishId) {
 
 const root = document.getElementById("root")!;
 keepFirstPaint(root);
-createRoot(root).render(<App />);
+afterFirstPaint(root, () => createRoot(root).render(<App />));
