@@ -2,6 +2,7 @@ import planningApps from '@/data/season-articles/basta-appar-for-odlingsplanerin
 import frame from '@/data/season-articles/pallkrage-storlek-guide.json';
 import seedlings from '@/data/season-articles/forodla-inomhus-guide.json';
 import soil from '@/data/season-articles/guide-dokumentation-jordforbattring.json';
+import potatoes from '@/data/season-articles/odla-potatis-guide.json';
 import journal from '../../supabase/functions/_shared/journal-consolidation.json' with { type: 'json' };
 import { blogDestination } from '../../supabase/functions/_shared/publicSeoRoutes';
 import { legacyBlogTarget } from './legacyBlog';
@@ -11,6 +12,7 @@ const seasonArticles = [
   { ...frame, revision: '2026-12-28T00:00:00.000Z' },
   { ...soil, revision: '2026-12-28T00:00:00.000Z' },
   { ...seedlings, revision: '2026-12-28T00:00:00.000Z' },
+  { ...potatoes, revision: '2026-12-28T00:00:00.000Z' },
   { ...planningApps, revision: '2026-12-08T00:00:00.000Z' },
 ];
 export const isSeasonArticle = (slug: string) => seasonArticles.some(article => article.slug === slug);

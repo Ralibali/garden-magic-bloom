@@ -2,6 +2,7 @@ import './lib/initGa4';
 import { isNativeApp } from './lib/native';
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
+import { keepFirstPaint } from "./lib/firstPaint";
 import "./index.css";
 import "./design-system.css";
 import "./design-compat.css";
@@ -25,4 +26,6 @@ if (htmlPublishId && jsPublishId && htmlPublishId !== jsPublishId) {
   void attemptRecovery(new Error(`publish-unit-mismatch html=${htmlPublishId} js=${jsPublishId}`));
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+const root = document.getElementById("root")!;
+keepFirstPaint(root);
+createRoot(root).render(<App />);

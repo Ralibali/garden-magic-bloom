@@ -161,7 +161,7 @@ export default function OdlingskalenderManad() {
   return (
     <PublicLayout>
       <Seo
-        title={`Odlingskalender ${monthName} – så, plantera och skörda i zon ${zone}`}
+        title={`Vad ska man så i ${monthName}? Odlingskalender för zon 1–8`}
         description={
           month?.intro?.slice(0, 160) ||
           `Odlingskalender för ${monthName} ${CURRENT_YEAR}: förodling, direktsådd, utplantering, skörd och skötsel med vecknummer för din klimatzon.`

@@ -39,7 +39,10 @@ Såtiderna för 2027 är alltså live, i HTML och med en väg till kontot.
 - Nya verktyg: `/verktyg/vaxtavstand` och `/verktyg/vaxtfoljd`. Odlingskalendern och månadssidorna har nu hela innehållet i första HTML-svaret.
 - Växtavstånden har en källa per gröda i `src/lib/plantSpacing.ts`. Lägg inte till värden utan källa.
 - Uppsala saknas i `ZONE_PLACES`. Lägg till orten när zonen är kontrollerad mot Svensk Trädgårds karta.
-- Nästa artikel ligger i `content/editorial/queue/jord-till-pallkrage.json`.
+- Artiklar i kö i `content/editorial/queue/`: jord till pallkrage (30 december), sedan dahlia i plastpåse, luktärt och gula blad på tomatplantor. Högst en ny artikel varannan dag.
+- `/blogg/odla-potatis-guide` har fått en del om potatis i hink. Fyra äldre inlägg om samma ämnen pekar nu på en sida var: potatis, tomat (två) och squash.
+- Titlarna på såtidssidorna nämner utplantering och månadssidorna frågar "Vad ska man så i …?".
+- Texten i HTML-svaret ligger kvar på skärmen tills sidans kod är klar (`src/lib/firstPaint.ts`). Tidigare täckte en laddskärm den.
 
 ## Prioriterade åtgärder
 

@@ -22,7 +22,7 @@ describe('prerender av såtidssidorna', () => {
       new Date('2026-10-05T12:00:00Z'),
     );
     const html = renderPage(TEMPLATE, pages.find((p) => p.route === '/sakalender/tomat'));
-    expect(html).toContain('<title>När ska man så tomater? Såtider 2026 för zon 1–8</title>');
+    expect(html).toContain('<title>När ska man så och plantera ut tomater? Zon 1–8, 2026</title>');
     expect(html).toContain('<h1>När ska man så tomater?</h1>');
     expect(html).toContain('förodlar du tomater inomhus vecka 12–14');
     expect(html).toMatch(/<table>.*<th scope="row"><a href="\/odlingszon\/3">Zon 3<\/a>/s);

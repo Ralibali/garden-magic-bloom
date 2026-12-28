@@ -326,7 +326,14 @@ function faqsFor(crop: string, rows: ZoneRow[], quickAnswer: string): Faq[] {
     const what = verb === 'så' ? `plantera ut ${q}` : verb === 'sätta' ? `sätta ${q}` : `plantera ${q}`;
     faqs.push({
       question: `När kan man ${what}?`,
-      answer: `${out.endsWith('i hela landet') ? `Samma tid i hela landet: ${out.replace(' i hela landet', '')}` : `Det beror på var du bor: ${out}`}. ${FROST_SENSITIVE_CROPS.has(crop) ? 'Vänta tills frostnätterna är över och härda av plantorna en vecka först.' : 'Följ jordens temperatur och väderprognosen snarare än exakt datum.'}`,
+      answer: `${out.endsWith('i hela landet') ? `Samma tid i hela landet: ${out.replace(' i hela landet', '')}` : `Det beror på var du bor: ${out}`}. ${crop === 'Potatis' ? 'Jorden ska hålla minst 8 grader på 10 cm djup. Blasten tål inte frost, så ha fiberduk till hands om en kall natt kommer efter att skotten har tittat upp.' : FROST_SENSITIVE_CROPS.has(crop) ? 'Vänta tills frostnätterna är över och härda av plantorna en vecka först.' : 'Följ jordens temperatur och väderprognosen snarare än exakt datum.'}`,
+    });
+  }
+
+  if (crop === 'Potatis') {
+    faqs.push({
+      question: 'Hur länge ska man förgro potatis?',
+      answer: 'Räkna med 4–6 veckor. Lägg sättpotatisen ljust och svalt, helst i 10–15 grader, med de flesta ögonen uppåt. Då blir groddarna korta och kraftiga. I rumsvärme går det fortare men groddarna blir längre och bryts lättare av.',
     });
   }
 
@@ -373,6 +380,17 @@ function STEP_VERB(crop: string, step: GuideStep): string {
   return verb === 'sätta' ? 'sätta' : verb === 'plantera' ? 'plantera' : 'plantera ut';
 }
 
+/** Många söker på utplantering. Nämn den när grödan både sås inne och planteras ut. */
+function titleFor(crop: string, steps: GuideStep[], year: number): string {
+  const q = queryName(crop);
+  const verb = verbFor(crop);
+  const plain = `När ska man ${verb} ${q}? Såtider ${year} för zon 1–8`;
+  if (!steps.includes('forodla') || !steps.includes('planteraUt')) return plain;
+  const both = crop === 'Potatis' ? `När ska man förgro och sätta ${q}? Zon 1–8, ${year}`
+    : verb === 'så' ? `När ska man så och plantera ut ${q}? Zon 1–8, ${year}` : plain;
+  return both.length <= 60 ? both : plain;
+}
+
 function monthsFor(row: ZoneRow): { number: number; name: string }[] {
   const months = new Set<number>();
   for (const step of ['forodla', 'direktsa', 'planteraUt'] as GuideStep[]) {
@@ -402,7 +420,7 @@ export function buildSowingGuide(slug: string | undefined | null, year: number):
     year,
     verb,
     query: q,
-    title: `När ska man ${verb} ${q}? Såtider ${year} för zon 1–8`,
+    title: titleFor(crop.name, steps, year),
     h1: `När ska man ${verb} ${q}?`,
     description: `Se när du ska ${naturalList(steps.map((s) => STEP_VERB(crop.name, s)))} ${q} i zon 1–8 – vecka för vecka med datum för ${year}. Gratis från Odlingsdagboken.`,
     quickAnswer,

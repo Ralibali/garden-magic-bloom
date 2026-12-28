@@ -71,7 +71,7 @@ describe('buildSowingGuide', () => {
   it('svarar på frågan i rubriken för zon 3', () => {
     const guide = buildSowingGuide('tomat', 2026)!;
     expect(guide.h1).toBe('När ska man så tomater?');
-    expect(guide.title).toBe('När ska man så tomater? Såtider 2026 för zon 1–8');
+    expect(guide.title).toBe('När ska man så och plantera ut tomater? Zon 1–8, 2026');
     expect(guide.quickAnswer).toContain('förodlar du tomater inomhus vecka 12–14 (16 mars–5 apr 2026)');
     expect(guide.quickAnswer).toContain('planterar ut plantorna vecka 20–22');
     expect(guide.quickAnswer).toContain('när frostrisken är över');
