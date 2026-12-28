@@ -12,6 +12,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { firstPaint } from "@/lib/firstPaint";
 import React, { Suspense } from "react";
 import { HelmetProvider } from "react-helmet-async";
 import CookieConsent from "./components/CookieConsent";
@@ -109,6 +110,12 @@ const LoadingFallback = () => (
   </div>
 );
 
+/** Visar den förrenderade texten tills sidans kod är klar, så att besökaren slipper en laddskärm. */
+const FirstPaintFallback = () => {
+  const html = firstPaint();
+  return html ? <div dangerouslySetInnerHTML={{ __html: html }} /> : <LoadingFallback />;
+};
+
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error?: Error }> {
   constructor(props: { children: React.ReactNode }) {
     super(props);
@@ -193,7 +200,7 @@ const AppRoutes = () => (
     {!isNativeApp() && <TrackingProvider />}
     <NativeShell>
     <ErrorBoundary>
-      <Suspense fallback={<LoadingFallback />}>
+      <Suspense fallback={<FirstPaintFallback />}>
         <Routes>
           <Route path="/butik" element={<ShopPublic />} />
           <Route path="/butik/angra" element={<ShopPublic />} />

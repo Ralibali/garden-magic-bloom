@@ -321,6 +321,9 @@
   margin-bottom: 18px;
 }
 
+.prose-custom ul { list-style: disc; }
+.prose-custom ol { list-style: decimal; }
+
 .prose-custom ul li,
 .prose-custom ol li {
   margin-bottom: 8px;
@@ -1045,3 +1048,15 @@ html { scroll-padding-top: 7rem; }
 .prose-custom .blog-sponsored-offer > p:last-child {
   margin-bottom: 0;
 }
+
+/* Texten som bygget skriver i sidan. Den syns tills sidans kod är klar. */
+.first-paint { color: hsl(var(--foreground)) !important; overflow-wrap: break-word; }
+.first-paint nav a, .first-paint li a, .first-paint p a { text-decoration: underline; text-underline-offset: 3px; }
+.first-paint h1 { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.2; margin-bottom: 1rem; }
+.first-paint h2 { font-size: 1.5rem; line-height: 1.3; margin: 2rem 0 0.75rem; }
+.first-paint h3 { font-size: 1.15rem; margin: 1.5rem 0 0.5rem; }
+.first-paint p, .first-paint ul, .first-paint ol { margin-bottom: 1rem; }
+.first-paint ul { list-style: disc; padding-left: 1.25rem; }
+.first-paint ol { list-style: decimal; padding-left: 1.5rem; }
+.first-paint table { display: block; overflow-x: auto; margin: 1rem 0; }
+.first-paint th, .first-paint td { padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
