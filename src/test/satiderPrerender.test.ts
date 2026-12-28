@@ -11,8 +11,8 @@ const TEMPLATE = `<!doctype html><html lang="sv"><head><title>Odlingsdagboken �
 describe('prerender av såtidssidorna', () => {
   it('skriver en unik, fullständig sida per gröda – utan databas', async () => {
     const pages = await satiderPages({}, new Date('2026-10-05T12:00:00Z'));
-    expect(pages).toHaveLength(45);
-    expect(new Set(pages.map((p) => p.route)).size).toBe(45);
+    expect(pages).toHaveLength(46);
+    expect(new Set(pages.map((p) => p.route)).size).toBe(46);
     for (const page of pages) assertUniqueFirstByte(renderPage(TEMPLATE, page), page);
   });
 

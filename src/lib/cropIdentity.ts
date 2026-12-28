@@ -16,7 +16,8 @@ export interface CropIdentity {
 
 const CATALOGUE: { key: string; names: string[] }[] = [
   { key: 'tomat', names: ['tomat', 'tomato', 'tomater', 'cherry tomato', 'körsbärstomat', 'sungold', 'moneymaker'] },
-  { key: 'chili', names: ['chili', 'chilli', 'paprika'] },
+  { key: 'chili', names: ['chili', 'chilli'] },
+  { key: 'paprika', names: ['paprika', 'paprikor', 'snackpaprika', 'bell pepper'] },
   { key: 'gurka', names: ['gurka', 'cucumber'] },
   { key: 'squash', names: ['squash', 'zucchini', 'courgette'] },
   { key: 'pumpa', names: ['pumpa', 'pumpkin'] },

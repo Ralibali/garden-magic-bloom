@@ -117,6 +117,13 @@ export const sowingMatrix: CropEntry[] = [
     greenhouseFromZone: 7, greenhouseNote: 'Rekommenderas bara i uppvärmt växthus i zon sju till åtta.',
     note: 'Behöver lång kultur – sås tidigt under växtbelysning.',
   }),
+  // Källor: fröpåsar anger februari–mars. Jordbruksverket: ut när nattfrosten är över, helst i växthus
+  // (https://www2.jordbruksverket.se/download/18.4d4abf9b16871aa85b5ce85d/1548333058914/p9_8.pdf).
+  crop('Paprika', 'grönsak', {
+    pre: [-10, -7], plantOut: [2, 4], harvest: [13, 0], harvestToSeasonEnd: true,
+    greenhouseFromZone: 7, greenhouseNote: 'Rekommenderas bara i uppvärmt växthus i zon sju till åtta.',
+    note: 'Trivs bäst i växthus. Plantera ut först när natten håller minst tolv grader. I zon fem till sex är växthus säkrast.',
+  }),
   crop('Gurka', 'grönsak', {
     pre: [-3, -1], plantOut: [1, 3], direct: [2, 5], harvest: [12, 0], harvestToSeasonEnd: true,
     note: 'Gurka ogillar rotstörning – förodla i stora krukor.',

@@ -678,7 +678,7 @@ export function forecastByDate(forecast: ForecastLike): Map<string, DayWeather> 
 }
 
 /** Grödor som tar skada redan vid någon minusgrad. */
-export const FROST_SENSITIVE_CROPS = new Set(['Tomat', 'Chili', 'Gurka', 'Squash', 'Pumpa', 'Majs', 'Bönor', 'Basilika', 'Potatis']);
+export const FROST_SENSITIVE_CROPS = new Set(['Tomat', 'Chili', 'Paprika', 'Gurka', 'Squash', 'Pumpa', 'Majs', 'Bönor', 'Basilika', 'Potatis']);
 
 /** Platser vars namn säger att de är skyddade – bäddar saknar typ, så namnet får räcka. */
 const PROTECTED_PLACE = /v[äa]xthus|drivhus|inomhus|f[öo]nster|orangeri|uterum/i;

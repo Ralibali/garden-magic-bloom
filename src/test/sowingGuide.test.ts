@@ -108,6 +108,14 @@ describe('buildSowingGuide', () => {
     expect(guide.faqs.find((f) => f.question.includes('norra Sverige'))?.answer).toMatch(/^Ja, men i zon 7–8/);
   });
 
+  it('ger paprika egna tider, skilda från chili', () => {
+    const guide = buildSowingGuide('paprika', 2027)!;
+    expect(guide.h1).toBe('När ska man så paprika?');
+    expect(guide.rows[2].steps.forodla?.weeks).toBe('v.9–12');
+    expect(guide.rows[2].steps.planteraUt?.weeks).toBe('v.21–23');
+    expect(guide.rows[7].protectedOnly).toBe(true);
+  });
+
   it('svarar nej på direktsådd för grödor som måste förodlas', () => {
     const answer = buildSowingGuide('tomat', 2026)!.faqs.find((f) => f.question === 'Kan man så tomater direkt på friland?')?.answer;
     expect(answer).toMatch(/^Inte i svenskt klimat/);

@@ -87,6 +87,17 @@ var sowingMatrix = [
     greenhouseNote: "Rekommenderas bara i uppvärmt växthus i zon sju till åtta.",
     note: "Behöver lång kultur – sås tidigt under växtbelysning."
   }),
+  // Källor: fröpåsar anger februari–mars. Jordbruksverket: ut när nattfrosten är över, helst i växthus
+  // (https://www2.jordbruksverket.se/download/18.4d4abf9b16871aa85b5ce85d/1548333058914/p9_8.pdf).
+  crop("Paprika", "grönsak", {
+    pre: [-10, -7],
+    plantOut: [2, 4],
+    harvest: [13, 0],
+    harvestToSeasonEnd: true,
+    greenhouseFromZone: 7,
+    greenhouseNote: "Rekommenderas bara i uppvärmt växthus i zon sju till åtta.",
+    note: "Trivs bäst i växthus. Plantera ut först när natten håller minst tolv grader. I zon fem till sex är växthus säkrast."
+  }),
   crop("Gurka", "grönsak", {
     pre: [-3, -1],
     plantOut: [1, 3],
@@ -380,7 +391,8 @@ var sowingMatrix = [
 var UNKNOWN_CROP_KEY = "unknown";
 var CATALOGUE = [
   { key: "tomat", names: ["tomat", "tomato", "tomater", "cherry tomato", "körsbärstomat", "sungold", "moneymaker"] },
-  { key: "chili", names: ["chili", "chilli", "paprika"] },
+  { key: "chili", names: ["chili", "chilli"] },
+  { key: "paprika", names: ["paprika", "paprikor", "snackpaprika", "bell pepper"] },
   { key: "gurka", names: ["gurka", "cucumber"] },
   { key: "squash", names: ["squash", "zucchini", "courgette"] },
   { key: "pumpa", names: ["pumpa", "pumpkin"] },
@@ -989,7 +1001,7 @@ function forecastByDate(forecast) {
   });
   return map;
 }
-var FROST_SENSITIVE_CROPS = /* @__PURE__ */ new Set(["Tomat", "Chili", "Gurka", "Squash", "Pumpa", "Majs", "Bönor", "Basilika", "Potatis"]);
+var FROST_SENSITIVE_CROPS = /* @__PURE__ */ new Set(["Tomat", "Chili", "Paprika", "Gurka", "Squash", "Pumpa", "Majs", "Bönor", "Basilika", "Potatis"]);
 var PROTECTED_PLACE = /v[äa]xthus|drivhus|inomhus|f[öo]nster|orangeri|uterum/i;
 function exposedToFrost(sowings) {
   return sowings.filter((sowing) => {
