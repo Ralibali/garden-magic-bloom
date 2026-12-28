@@ -15,6 +15,10 @@ Appens produktrekommendationer undertrycker därför identifierade Adtraction-l�
 utkast men inte aktivera en sådan produkt. Inga databasrader ändras automatiskt.
 Det befintliga Addrevenue-erbjudandet för Din Trädgård hanteras separat och bevaras.
 
+## Butiker att söka när kanalen är godkänd
+
+Wexthuset har sitt program hos Adtraction: https://adtraction.com/se/annonsor/1577762832 (kontrollerat 2026-12-28). Butiken säljer fröer, odlingstillbehör och växthus. Den passar guiderna om förodling, växtbelysning och växthus. Kanalens status har inte kontrollerats igen efter 2026-12-10.
+
 ## Nästa steg för anslutningen
 
 Kontakta Adtraction via supportchatten i det befintliga partnerkontot och be om en
