@@ -50,6 +50,7 @@ export default function WeeklyEmailSettings({ enabled, onOptimisticChange }: Wee
             <p className="font-medium text-foreground">Din odlingsvecka</p>
             <p className="text-sm text-muted-foreground leading-relaxed mt-1">
               Få ett kort mejl på söndagar med såveckor, aktiva sådder, kommande utplanteringar, skörd och frostläge.
+              Utskicken har inte startat ännu. Slår du på nu får du mejlet när de gör det.
             </p>
           </div>
           <Switch

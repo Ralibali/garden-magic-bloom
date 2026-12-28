@@ -29,6 +29,9 @@ project_id = "ysonnvbkrwajacvdkqut"
     verify_jwt = false
   [functions.analyze-plant-photo]
     verify_jwt = false
+  # Bara den publika nyckeln för webbnotiser.
+  [functions.push-config]
+    verify_jwt = false
   [functions.run-my-briefing]
     verify_jwt = true
   [functions.calendar-pdf]

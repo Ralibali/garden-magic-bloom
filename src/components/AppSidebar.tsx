@@ -1,7 +1,7 @@
 import { subscriptionLabel } from '@/lib/subscriptionStatus';
 import { isNativeApp } from '@/lib/native';
 import { useEffect, useRef, useState } from 'react';
-import { Home, Sprout, LayoutGrid, Carrot, BarChart3, Settings, LogOut, Crown, Shield, CalendarDays, RefreshCw, Package, Clock, Heart, Bug, Camera, Flower2, BookOpen, Sparkles, Bell, ArrowUpRight, ChevronDown, MoreHorizontal } from 'lucide-react';
+import { Home, Sprout, LayoutGrid, Carrot, BarChart3, Settings, LogOut, Crown, Shield, CalendarDays, RefreshCw, Package, Clock, Heart, Bug, Camera, Flower2, BookOpen, Footprints, Sparkles, Bell, ArrowUpRight, ChevronDown, MoreHorizontal } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import BrandMark from '@/components/BrandMark';
@@ -18,6 +18,7 @@ const coreGroups = [
   { label: 'Din odlingsdagbok', items: [
     { title: 'Hem', url: '/app', icon: Home },
     { title: 'Mina odlingar', url: '/app/odlingar', icon: Sprout },
+    { title: 'Veckorundan', url: '/app/veckan', icon: Footprints },
     { title: 'Min dagbok', url: '/app/timeline', icon: BookOpen },
     { title: 'Påminnelser', url: '/app/reminders', icon: Bell },
     { title: 'Odlingskalender', url: '/app/calendar', icon: CalendarDays },

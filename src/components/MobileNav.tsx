@@ -1,5 +1,5 @@
 import { isNativeApp } from '@/lib/native';
-import { Home, Sprout, LayoutGrid, Flower2, MoreHorizontal, BarChart3, Settings, Crown, Shield, CalendarDays, RefreshCw, Package, Clock, Heart, Bug, Camera, Carrot, BookOpen, Sparkles, Bell } from 'lucide-react';
+import { Home, Footprints, Sprout, LayoutGrid, Flower2, MoreHorizontal, BarChart3, Settings, Crown, Shield, CalendarDays, RefreshCw, Package, Clock, Heart, Bug, Camera, Carrot, BookOpen, Sparkles, Bell } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -25,6 +25,7 @@ const plantPrimary = [
 ];
 
 const moreItems = [
+  { title: 'Veckorundan', url: '/app/veckan', icon: Footprints },
   { title: 'Fältdagbok', url: '/faltdagbok', icon: BookOpen },
   { title: 'Fråga Gro', url: '/app/gro', icon: Sparkles },
   { title: 'Platser', url: '/app/beds', icon: LayoutGrid },

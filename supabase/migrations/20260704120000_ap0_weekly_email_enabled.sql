@@ -1,13 +1,4 @@
--- AP0: weekly email opt-in preference used by digest/unsubscribe flows.
--- Idempotent for existing environments and safe if the column was added manually.
-
+-- Veckomejlet är avstängt tills användaren slår på det själv.
+-- Den tidigare versionen slog på mejlet för alla. Den kördes aldrig i den skarpa databasen.
 ALTER TABLE public.profiles
-  ADD COLUMN IF NOT EXISTS weekly_email_enabled boolean;
-
-UPDATE public.profiles
-SET weekly_email_enabled = true
-WHERE weekly_email_enabled IS NULL;
-
-ALTER TABLE public.profiles
-  ALTER COLUMN weekly_email_enabled SET DEFAULT true,
-  ALTER COLUMN weekly_email_enabled SET NOT NULL;
+  ADD COLUMN IF NOT EXISTS weekly_email_enabled boolean NOT NULL DEFAULT false;

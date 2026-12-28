@@ -20,11 +20,11 @@ export default function NotificationsSettings() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const { data: profile } = useQuery({ queryKey: ['profile'], queryFn: api.getProfile });
-  const { supported, permission, isSubscribed, subscribe, unsubscribe, loading } = usePushNotifications();
+  const { supported, permission, isSubscribed, subscribe, unsubscribe, loading, available } = usePushNotifications();
 
   const [frostEnabled, setFrostEnabled] = useState<boolean>(true);
   const [dailyBriefingEnabled, setDailyBriefingEnabled] = useState<boolean>(true);
-  const [weeklyEmailEnabled, setWeeklyEmailEnabled] = useState<boolean>(true);
+  const [weeklyEmailEnabled, setWeeklyEmailEnabled] = useState<boolean>(false);
   const [locationName, setLocationName] = useState('');
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<Geo[]>([]);
@@ -47,7 +47,7 @@ export default function NotificationsSettings() {
     if (profile) {
       setFrostEnabled((profile as any).frost_alerts_enabled ?? true);
       setDailyBriefingEnabled((profile as any).daily_briefing_enabled ?? true);
-      setWeeklyEmailEnabled((profile as any).weekly_email_enabled ?? true);
+      setWeeklyEmailEnabled((profile as any).weekly_email_enabled ?? false);
       setLocationName((profile as any).location_name || '');
     }
   }, [profile]);
@@ -146,7 +146,10 @@ export default function NotificationsSettings() {
           {!supported && !isNativeApp() && (
             <p className="text-sm text-muted-foreground">Webbnotiser stöds inte i denna webbläsare.</p>
           )}
-          {supported && (
+          {supported && available === false && (
+            <p className="text-sm text-muted-foreground">Notiser i webbläsaren är inte igång ännu. Dina val nedan sparas och börjar gälla när de är det.</p>
+          )}
+          {supported && available && (
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-sm font-medium">Push-notiser</p>
@@ -169,7 +172,7 @@ export default function NotificationsSettings() {
             </div>
             <Switch aria-label="Dagens morgonbriefing" checked={dailyBriefingEnabled} disabled={savingPreference} onCheckedChange={next => void savePreference('daily_briefing_enabled', next)} />
           </div>
-          <div className="rounded-lg border border-border/60 p-3 space-y-2">
+          {(available || isNativeApp()) && <div className="rounded-lg border border-border/60 p-3 space-y-2">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium">Kör briefing nu</p>
@@ -193,7 +196,7 @@ export default function NotificationsSettings() {
                 {(briefingResult.nativeQueued ?? 0) > 0 && <p><span className="text-muted-foreground">Köad till mobil:</span> {briefingResult.nativeQueued}</p>}
               </div>
             )}
-          </div>
+          </div>}
           <div className="pt-2 border-t border-border/40">
             <p className="text-sm font-medium flex items-center gap-1.5"><MapPin className="h-4 w-4" /> Din ort {locationName && <span className="text-xs text-muted-foreground">(nu: {locationName})</span>}</p>
             <p className="text-xs text-muted-foreground mb-2">Mer exakt än klimatzonen. Lämna tomt så används zonen.</p>

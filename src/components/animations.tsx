@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { cn } from '@/lib/utils';
 
 interface StaggerChildrenProps {
   children: React.ReactNode;
@@ -40,7 +41,7 @@ export function StaggerContainer({ children, className, staggerDelay = 0.08 }: S
 
 export function StaggerItem({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <motion.div variants={itemVariants} className={className}>
+    <motion.div variants={itemVariants} className={cn('min-w-0', className)}>
       {children}
     </motion.div>
   );
