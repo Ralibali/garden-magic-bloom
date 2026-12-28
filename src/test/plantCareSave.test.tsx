@@ -18,11 +18,28 @@ function show() {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   render(<QueryClientProvider client={client}><PlantCareCheckIn plant={{ id: 'plant' }} plantName="Monstera" profile={buildPlantCareProfile({})} trigger={<button>Öppna kontroll</button>} /></QueryClientProvider>);
   fireEvent.click(screen.getByRole('button', { name: 'Öppna kontroll' }));
-  fireEvent.click(screen.getByRole('button', { name: /Lagom fuktig/ }));
-  fireEvent.click(screen.getByRole('button', { name: /Pigg/ }));
+  fireEvent.click(screen.getByRole('radio', { name: /Lagom fuktig/ }));
+  fireEvent.click(screen.getByRole('radio', { name: /Pigg/ }));
   fireEvent.change(screen.getByLabelText('Anteckning om växtkontrollen'), { target: { value: 'Nytt blad!' } });
 }
 describe('saving real plant care', () => {
+  it('keeps one choice per question and saves all selected symptoms and the chosen water amount', async () => {
+    show();
+    fireEvent.click(screen.getByRole('radio', { name: /^Torr Översta/ }));
+    expect(screen.getByRole('radio', { name: /Lagom fuktig/ })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Pigg' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Ordentligt' }));
+    const yellowLeaves = screen.getByRole('checkbox', { name: 'Gula blad' });
+    fireEvent.click(yellowLeaves);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Fläckar' }));
+    fireEvent.click(yellowLeaves);
+    expect(yellowLeaves).not.toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Slokar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vattnad nu' }));
+    await waitFor(() => expect(mocks.write).toHaveBeenCalledWith('plant_care_events', expect.objectContaining({
+      event_type: 'watered', soil_moisture: 'dry', health_rating: 5, symptoms: ['spots', 'wilting'], water_amount: 'thorough',
+    })));
+  });
   it('stops on a failed structured event and preserves the draft with no false success', async () => {
     mocks.write.mockResolvedValueOnce({ error: new Error('Tillfälligt fel') });
     show(); fireEvent.click(screen.getByRole('button', { name: 'Spara kontroll' }));

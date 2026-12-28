@@ -1,7 +1,7 @@
-import React, { useRef, useState } from 'react';
-import { Activity, BellRing, Check, Droplets, Leaf, Loader2, Sparkles } from 'lucide-react';
+import React, { useId, useRef, useState } from 'react';
+import { BellRing, Loader2 } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
@@ -12,17 +12,17 @@ import { recordProductActivity } from '@/lib/analytics';
 import type { PlantCareProfile } from '@/lib/plantCareIntelligence';
 
 const SOIL_OPTIONS = [
-  { value: 'very_dry', label: 'Mycket torr', emoji: '🏜️', help: 'Torr långt ner i krukan' },
-  { value: 'dry', label: 'Torr', emoji: '🌵', help: 'Översta centimetrarna är torra' },
-  { value: 'moist', label: 'Lagom fuktig', emoji: '🌿', help: 'Jorden känns sval och lätt fuktig' },
-  { value: 'wet', label: 'Blöt', emoji: '💦', help: 'Jorden är tydligt våt' },
+  { value: 'very_dry', label: 'Mycket torr', help: 'Torr långt ner i krukan' },
+  { value: 'dry', label: 'Torr', help: 'Översta centimetrarna är torra' },
+  { value: 'moist', label: 'Lagom fuktig', help: 'Jorden känns sval och lätt fuktig' },
+  { value: 'wet', label: 'Blöt', help: 'Jorden är tydligt våt' },
 ];
 
 const HEALTH_OPTIONS = [
-  { value: 5, label: 'Pigg', emoji: '✨' },
-  { value: 4, label: 'Ser bra ut', emoji: '🌱' },
-  { value: 3, label: 'Lite trött', emoji: '😐' },
-  { value: 2, label: 'Mår dåligt', emoji: '🆘' },
+  { value: 5, label: 'Pigg' },
+  { value: 4, label: 'Ser bra ut' },
+  { value: 3, label: 'Lite trött' },
+  { value: 2, label: 'Mår dåligt' },
 ];
 
 const SYMPTOMS = [
@@ -33,6 +33,9 @@ const SYMPTOMS = [
   { value: 'pests', label: 'Skadedjur' },
   { value: 'soft_stem', label: 'Mjuk stjälk' },
 ];
+
+const choiceClass = 'flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:border-primary/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring';
+const inputClass = 'h-4 w-4 shrink-0 accent-primary';
 
 interface PlantCareCheckInProps {
   plant: any;
@@ -49,6 +52,7 @@ async function getUserId() {
 }
 
 export default function PlantCareCheckIn({ plant, plantName, profile, trigger, onSaved }: PlantCareCheckInProps) {
+  const groupId = useId();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const attemptId = useRef<string | null>(null);
@@ -199,8 +203,8 @@ export default function PlantCareCheckIn({ plant, plantName, profile, trigger, o
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="max-w-xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary" /> Hur mår {plantName}?</DialogTitle>
-          <p className="text-sm text-muted-foreground">En kontroll tar under 20 sekunder och lär appen vad just den här växten behöver.</p>
+          <DialogTitle className="break-words">Hur mår {plantName}?</DialogTitle>
+          <DialogDescription>Välj hur jorden känns och hur växten mår.</DialogDescription>
         </DialogHeader>
 
         <fieldset disabled={saveMutation.isPending} className="space-y-6">
@@ -212,49 +216,61 @@ export default function PlantCareCheckIn({ plant, plantName, profile, trigger, o
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{profile.recommendation}</p>
           </div>
 
-          <section>
-            <p className="text-sm font-semibold mb-2">1. Hur känns jorden?</p>
-            <div className="grid grid-cols-2 gap-2">
+          <fieldset className="min-w-0">
+            <legend className="mb-2 text-sm font-semibold">Hur känns jorden?</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
               {SOIL_OPTIONS.map(option => (
-                <button key={option.value} type="button" onClick={() => setSoil(option.value)} className={`rounded-2xl border p-3 text-left transition-all ${soil === option.value ? 'border-primary bg-primary/8 ring-1 ring-primary/20' : 'border-border hover:border-primary/30'}`}>
-                  <div className="flex items-center justify-between"><span className="text-lg">{option.emoji}</span>{soil === option.value && <Check className="h-4 w-4 text-primary" />}</div>
-                  <p className="mt-1 text-sm font-medium">{option.label}</p><p className="text-[10px] text-muted-foreground mt-0.5">{option.help}</p>
-                </button>
+                <label key={option.value} className={choiceClass}>
+                  <input type="radio" name={groupId + '-soil'} value={option.value} checked={soil === option.value}
+                    onChange={() => setSoil(option.value)} className={inputClass} />
+                  <span>
+                    <span className="block font-medium">{option.label}</span>
+                    <span className="block text-xs text-muted-foreground">{option.help}</span>
+                  </span>
+                </label>
               ))}
             </div>
-          </section>
+          </fieldset>
 
-          <section>
-            <p className="text-sm font-semibold mb-2">2. Hur ser växten ut?</p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <fieldset className="min-w-0">
+            <legend className="mb-2 text-sm font-semibold">Hur ser växten ut?</legend>
+            <div className="grid grid-cols-2 gap-2">
               {HEALTH_OPTIONS.map(option => (
-                <button key={option.value} type="button" onClick={() => setHealth(option.value)} className={`rounded-2xl border px-2 py-3 text-center transition-all ${health === option.value ? 'border-primary bg-primary/8 ring-1 ring-primary/20' : 'border-border hover:border-primary/30'}`}>
-                  <span className="text-xl">{option.emoji}</span><p className="mt-1 text-xs font-medium">{option.label}</p>
-                </button>
+                <label key={option.value} className={choiceClass}>
+                  <input type="radio" name={groupId + '-health'} value={option.value} checked={health === option.value}
+                    onChange={() => setHealth(option.value)} className={inputClass} />
+                  <span>{option.label}</span>
+                </label>
               ))}
             </div>
-          </section>
+          </fieldset>
 
-          <section>
-            <p className="text-sm font-semibold mb-2">Ser du något särskilt? <span className="font-normal text-muted-foreground">Valfritt</span></p>
+          <fieldset className="min-w-0">
+            <legend className="mb-2 text-sm font-semibold">Symtom <span className="font-normal text-muted-foreground">(valfritt)</span></legend>
             <div className="flex flex-wrap gap-2">
               {SYMPTOMS.map(symptom => (
-                <button key={symptom.value} type="button" onClick={() => toggleSymptom(symptom.value)} className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${symptoms.includes(symptom.value) ? 'border-destructive/30 bg-destructive/8 text-destructive' : 'border-border text-muted-foreground hover:text-foreground'}`}>
-                  {symptom.label}
-                </button>
+                <label key={symptom.value} className={choiceClass}>
+                  <input type="checkbox" value={symptom.value} checked={symptoms.includes(symptom.value)}
+                    onChange={() => toggleSymptom(symptom.value)} className={inputClass} />
+                  <span>{symptom.label}</span>
+                </label>
               ))}
             </div>
-          </section>
+          </fieldset>
 
           {!shouldWait && soil && (
-            <section>
-              <p className="text-sm font-semibold mb-2">Hur mycket vatten gav du?</p>
-              <div className="grid grid-cols-3 gap-2">
+            <fieldset className="min-w-0">
+              <legend className="mb-2 text-sm font-semibold">Hur mycket vatten gav du?</legend>
+              <div className="flex flex-wrap gap-2">
                 {[['little', 'Lite'], ['normal', 'Lagom'], ['thorough', 'Ordentligt']].map(([value, label]) => (
-                  <button key={value} type="button" onClick={() => setWaterAmount(value)} className={`rounded-xl border px-3 py-2 text-xs ${waterAmount === value ? 'border-primary bg-primary/8 text-primary' : 'border-border'}`}>{label}</button>
+                  <label key={value} className={choiceClass}>
+                    <input type="radio" name={groupId + '-water'} value={value} checked={waterAmount === value}
+                      onChange={() => setWaterAmount(value)} className={inputClass} />
+                    <span>{label}</span>
+                  </label>
                 ))}
               </div>
-            </section>
+            </fieldset>
           )}
 
           <Textarea aria-label="Anteckning om växtkontrollen" maxLength={5000} value={note} onChange={event => setNote(event.target.value)} placeholder="Egen anteckning, till exempel nya blad eller ändrad placering (valfritt)" />
@@ -271,12 +287,12 @@ export default function PlantCareCheckIn({ plant, plantName, profile, trigger, o
             <span><span className="flex items-center gap-1.5 text-sm font-medium"><BellRing className="h-4 w-4 text-primary" /> Påminn mig om nästa jordkontroll</span><span className="mt-1 block text-xs text-muted-foreground">Tidpunkten anpassas efter måendet, jorden och den inlärda rytmen.</span></span>
           </label>
 
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="outline" onClick={() => saveMutation.mutate(false)} disabled={!soil || !health || saveMutation.isPending}>
-              {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Leaf className="h-4 w-4" />} Spara kontroll
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <Button variant={shouldWait ? 'default' : 'outline'} onClick={() => saveMutation.mutate(false)} disabled={!soil || !health || saveMutation.isPending}>
+              {saveMutation.isPending && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />} Spara kontroll
             </Button>
-            <Button onClick={() => saveMutation.mutate(true)} disabled={!soil || !health || saveMutation.isPending} className="gap-2">
-              {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : shouldWait ? <Sparkles className="h-4 w-4" /> : <Droplets className="h-4 w-4" />}
+            <Button variant={shouldWait ? 'outline' : 'default'} onClick={() => saveMutation.mutate(true)} disabled={!soil || !health || saveMutation.isPending} className="gap-2">
+              {saveMutation.isPending && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}
               {shouldWait ? 'Vattna ändå' : 'Vattnad nu'}
             </Button>
           </div>
