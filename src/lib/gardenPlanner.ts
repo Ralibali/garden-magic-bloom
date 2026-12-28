@@ -84,6 +84,11 @@ const groups: Record<
     color: "bg-yellow-100 text-yellow-900",
   },
 };
+/** Crop families used for rotation, in display order. */
+export const CROP_FAMILIES = Object.entries(groups).map(([family, group]) => ({
+  family,
+  label: group.label,
+}));
 export function cropFamily(variety: string) {
   const key = deriveCropIdentity(variety).crop_key;
   const entry = Object.entries(groups).find(([, group]) =>
