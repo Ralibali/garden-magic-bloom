@@ -49,7 +49,7 @@ export default function Gro() {
 
       <section className="max-w-4xl mx-auto px-4 py-12 sm:py-16">
         <header className="text-center mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/8 text-primary text-xs font-medium mb-4">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/5 text-primary text-xs font-medium mb-4">
             <Bot className="h-3.5 w-3.5" /> Personlig AI-coach
           </div>
           <h1 className="text-4xl sm:text-5xl font-serif text-foreground mb-4 leading-tight">

@@ -85,7 +85,7 @@ export default function VaxterIndex() {
 
       <section className="max-w-5xl mx-auto px-4 py-10 sm:py-14">
         <header className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/8 text-primary text-xs font-medium mb-4">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/5 text-primary text-xs font-medium mb-4">
             <Sprout className="h-3.5 w-3.5" /> Växtbibliotek
           </div>
           <h1 className="text-3xl sm:text-4xl font-serif text-foreground mb-3">Odla allt – från ärta till äpple</h1>

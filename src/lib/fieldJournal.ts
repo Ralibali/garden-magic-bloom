@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// Utan detta provar zod `new Function`, som sajtens Content-Security-Policy stoppar och Chrome loggar som ett fel.
+z.config({ jitless: true });
+
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   const parsed = new Date(`${value}T12:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;

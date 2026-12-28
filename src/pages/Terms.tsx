@@ -57,8 +57,8 @@ export default function Terms() {
           <h2 className="font-serif text-lg text-foreground mt-6 mb-2">1. Tjänsteleverantör</h2>
           <p className="text-sm text-foreground leading-relaxed">
             Tjänsten Odlingsdagboken (”tjänsten”, ”appen”, ”vi”, ”oss”) tillhandahålls av Aurora Media.<br />
-            Kontakt: <a href="mailto:info@auroramedia.se" className="text-primary hover:underline">info@auroramedia.se</a><br />
-            Webbplats: {nativeApp ? 'www.odlingsdagboken.com' : <a href="https://www.odlingsdagboken.com" className="text-primary hover:underline">www.odlingsdagboken.com</a>}
+            Kontakt: <a href="mailto:info@auroramedia.se" className="text-primary underline underline-offset-2">info@auroramedia.se</a><br />
+            Webbplats: {nativeApp ? 'www.odlingsdagboken.com' : <a href="https://www.odlingsdagboken.com" className="text-primary underline underline-offset-2">www.odlingsdagboken.com</a>}
           </p>
           <p className="text-sm text-foreground leading-relaxed">
             Aurora Media är personuppgiftsansvarig för behandlingen av personuppgifter i tjänsten och
@@ -106,7 +106,7 @@ export default function Terms() {
           <h2 className="font-serif text-lg text-foreground mt-6 mb-2">4. Ångerrätt (distansavtalslagen 2005:59)</h2>
           <p className="text-sm text-foreground leading-relaxed">
             Som konsument har du 14 dagars ångerrätt från det att avtalet ingicks. Vill du ångra dig, kontakta
-            <a href="mailto:info@auroramedia.se" className="text-primary hover:underline"> info@auroramedia.se</a> inom
+            <a href="mailto:info@auroramedia.se" className="text-primary underline underline-offset-2"> info@auroramedia.se</a> inom
             14 dagar. Standardformulär finns hos Konsumentverket.
           </p>
           <p className="text-sm text-foreground leading-relaxed">
@@ -160,10 +160,10 @@ export default function Terms() {
             <li>Rätt till <strong>dataportabilitet</strong> (art. 20) – exportera din data som CSV/PDF/JSON via Inställningar.</li>
             <li>Rätt att <strong>återkalla samtycke</strong> när som helst utan att det påverkar tidigare laglig behandling.</li>
             <li>Rätt att inte omfattas av helt automatiserat beslutsfattande med rättslig verkan – något sådant beslutsfattande sker inte i tjänsten.</li>
-            <li>Rätt att <strong>lämna klagomål</strong> till <a href="https://www.imy.se" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Integritetsskyddsmyndigheten (IMY)</a>.</li>
+            <li>Rätt att <strong>lämna klagomål</strong> till <a href="https://www.imy.se" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">Integritetsskyddsmyndigheten (IMY)</a>.</li>
           </ul>
           <p className="text-sm text-foreground leading-relaxed mt-2">
-            Kontakta oss på <a href="mailto:info@auroramedia.se" className="text-primary hover:underline">info@auroramedia.se</a> för att utöva dina rättigheter. Vi svarar utan onödigt dröjsmål, senast inom en månad.
+            Kontakta oss på <a href="mailto:info@auroramedia.se" className="text-primary underline underline-offset-2">info@auroramedia.se</a> för att utöva dina rättigheter. Vi svarar utan onödigt dröjsmål, senast inom en månad.
           </p>
 
           <h3 className="font-serif text-base text-foreground mt-4 mb-1">5.5 Överföring utanför EU/EES</h3>
@@ -197,7 +197,7 @@ export default function Terms() {
           </p>
 
           {/* ---------------------------------------------------------------- */}
-          <h2 className="font-serif text-lg text-foreground mt-6 mb-2">7. Cookies och liknande tekniker (LEK 2022:482)</h2>
+          <h2 id="cookies" className="scroll-mt-24 font-serif text-lg text-foreground mt-6 mb-2">7. Cookies och liknande tekniker (LEK 2022:482)</h2>
           <p className="text-sm text-foreground leading-relaxed">
             Vi använder cookies och lokal lagring i följande kategorier:
           </p>
@@ -261,7 +261,7 @@ export default function Terms() {
           <h2 className="font-serif text-lg text-foreground mt-6 mb-2">11. Anmäl olagligt innehåll (DSA)</h2>
           <p className="text-sm text-foreground leading-relaxed">
             Enligt EU:s förordning om digitala tjänster (DSA) kan du anmäla innehåll du anser vara olagligt genom att mejla
-            <a href="mailto:info@auroramedia.se" className="text-primary hover:underline"> info@auroramedia.se</a>. Ange exakt URL, en beskrivning av
+            <a href="mailto:info@auroramedia.se" className="text-primary underline underline-offset-2"> info@auroramedia.se</a>. Ange exakt URL, en beskrivning av
             varför innehållet är olagligt samt dina kontaktuppgifter. Vi bekräftar mottagandet utan onödigt dröjsmål och fattar
             beslut samt informerar berörda parter enligt art. 16–17 DSA. Beslut kan överklagas till oss inom sex månader.
           </p>
@@ -292,15 +292,15 @@ export default function Terms() {
           <h2 className="font-serif text-lg text-foreground mt-6 mb-2">15. Tvistelösning</h2>
           <p className="text-sm text-foreground leading-relaxed">
             Svensk lag tillämpas. Är du missnöjd, kontakta oss först. Tvist kan därefter prövas av
-            <a href="https://www.arn.se" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline"> Allmänna reklamationsnämnden (ARN)</a>,
+            <a href="https://www.arn.se" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2"> Allmänna reklamationsnämnden (ARN)</a>,
             Box 174, 101 23 Stockholm, eller av allmän domstol.
           </p>
 {/* ---------------------------------------------------------------- */}
           <h2 className="font-serif text-lg text-foreground mt-6 mb-2">16. Kontakt</h2>
           <p className="text-sm text-foreground leading-relaxed">
             Aurora Media / Odlingsdagboken<br />
-            E-post: <a href="mailto:info@auroramedia.se" className="text-primary hover:underline">info@auroramedia.se</a><br />
-            Webbplats: <a href="https://www.odlingsdagboken.com" className="text-primary hover:underline">www.odlingsdagboken.com</a>
+            E-post: <a href="mailto:info@auroramedia.se" className="text-primary underline underline-offset-2">info@auroramedia.se</a><br />
+            Webbplats: <a href="https://www.odlingsdagboken.com" className="text-primary underline underline-offset-2">www.odlingsdagboken.com</a>
           </p>
         </CardContent>
       </Card>
