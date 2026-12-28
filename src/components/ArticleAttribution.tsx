@@ -4,15 +4,14 @@ import { ShieldCheck, Calendar } from 'lucide-react';
 interface Props {
   updatedAt?: string | null;
   publishedAt?: string | null;
-  reviewer?: string;
 }
 
 /**
- * E-E-A-T-signal: shows authorship, review status and last-updated date.
+ * E-E-A-T-signal: shows authorship and last-updated date.
  * Renders semantic <address> + <time datetime> for AI/Google extraction.
  * Place near the bottom of long-form content (above CTA).
  */
-export function ArticleAttribution({ updatedAt, publishedAt, reviewer = 'Christoffer Hansson' }: Props) {
+export function ArticleAttribution({ updatedAt, publishedAt }: Props) {
   const fmt = (iso?: string | null) => {
     if (!iso) return null;
     const d = new Date(iso);
@@ -31,11 +30,10 @@ export function ArticleAttribution({ updatedAt, publishedAt, reviewer = 'Christo
         <ShieldCheck className="h-5 w-5 text-primary shrink-0 mt-0.5" />
         <div className="space-y-2 text-sm">
           <p className="font-medium text-foreground">
-            Skriven och granskad av Odlingsdagbokens redaktion
+            Skriven av Odlingsdagbokens redaktion
           </p>
           <address className="not-italic text-muted-foreground leading-relaxed">
-            Faktagranskad av <strong className="text-foreground font-medium">{reviewer}</strong>, grundare av Odlingsdagboken.
-            Läs mer om oss på <Link to="/om-oss" className="text-primary underline underline-offset-2">om oss-sidan</Link>.
+            Hittar du ett fel? Hör av dig, så rättar vi det. Kontakt finns på <Link to="/om-oss" className="text-primary underline underline-offset-2">om oss-sidan</Link>.
           </address>
           {(updated || published) && (
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground pt-1">

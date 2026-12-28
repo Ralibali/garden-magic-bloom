@@ -12,6 +12,7 @@ import { registerUrl } from '@/lib/authReturn';
 import CalendarZonePicker from '@/components/CalendarZonePicker';
 import CalendarPdfDownload from '@/components/CalendarPdfDownload';
 import PersonalizeZoneCta from '@/components/PersonalizeZoneCta';
+import { YearCalendar } from '@/components/YearCalendar';
 import { useOdlingszon } from '@/hooks/useOdlingszon';
 import { getMonthActivities } from '@/lib/calendarMonth';
 import { guideSeasonYear } from '@/lib/guideRoutes';
@@ -138,6 +139,8 @@ export default function OdlingskalenderIndex() {
             </Link>
           ))}
         </div>
+
+        <div className="mt-14"><YearCalendar zone={zone} /></div>
 
         <section className="mt-14 grid gap-4 sm:grid-cols-3">
           <Link to="/sakalender" className="rounded-2xl border border-border/60 bg-card/60 p-5 hover:shadow-md transition-shadow">

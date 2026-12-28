@@ -117,6 +117,10 @@ export function buildFrostGuide(year = guideSeasonYear()): FrostGuide {
       answer: `Tidigast veckan efter den normala sista frosten – i zon 3 alltså runt vecka ${z3.plantOutWeek}. Nätterna bör hålla sig över cirka tio grader, och plantorna behöver härdas av ute en vecka först.`,
     },
     {
+      question: 'När kommer första frosten på hösten?',
+      answer: `Kalendern räknar med första höstfrosten runt vecka ${z1.firstFrostWeek} i zon 1, vecka ${z3.firstFrostWeek} (${z3.firstFrostDates}) i zon 3 och vecka ${z8.firstFrostWeek} i zon 8. Skörda tomater, gurka, squash och basilika innan dess eller täck dem med fiberduk under kalla nätter.`,
+    },
+    {
       question: 'Vad räknas som en frostnatt?',
       answer: 'Meteorologisk frost innebär att lufttemperaturen på två meters höjd understiger 0 °C. Marken kan få frost även när luften högre upp är varmare. Redan runt +2 °C i prognosen kan det bli frost vid marken en klar och vindstilla natt, särskilt i svackor.',
     },

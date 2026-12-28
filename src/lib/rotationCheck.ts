@@ -1,8 +1,12 @@
 import { CROP_FAMILIES } from './gardenPlanner';
 
 export const ROTATION_PATH = '/verktyg/vaxtfoljd';
-export const ROTATION_TITLE = 'Växtföljd: kolla dina bäddar';
-export const ROTATION_DESCRIPTION = 'Skriv vad som växte i varje bädd i fjol och vad du planerar i år. Verktyget visar var samma växtfamilj hamnar två år i rad och vilka familjer som passar i stället.';
+export const ROTATION_TITLE = 'Växtföljd – schema för fyra år och koll av dina bäddar';
+export const ROTATION_DESCRIPTION = 'Se ett färdigt schema för växtföljd i fyra bäddar. Skriv vad som växte i fjol och få veta om samma växtfamilj hamnar två år i rad.';
+
+const ROTATION_GROUPS = ['Ärtor, bönor', 'Kål', 'Potatis, squash', 'Morot, lök'];
+/** Rad = år, kolumn = bädd. Varje bädd går genom grupperna i samma ordning. */
+export const ROTATION_SCHEDULE = ROTATION_GROUPS.map((_, year) => ROTATION_GROUPS.map((__, bed) => ROTATION_GROUPS[(bed + year) % ROTATION_GROUPS.length]));
 
 /** Common crops per family, so users can find the right family without knowing botany. */
 export const FAMILY_EXAMPLES: Record<string, string> = {

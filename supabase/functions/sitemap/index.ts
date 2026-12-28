@@ -70,6 +70,7 @@ Deno.serve(async (req) => {
     { loc: "/" },
     { loc: "/verktyg/jordkalkylator-pallkrage" },
     { loc: "/verktyg/vaxtfoljd" },
+    { loc: "/verktyg/vaxtavstand" },
     { loc: "/odlingsplan" },
     { loc: "/odlingsakuten" },
     { loc: "/gro" },

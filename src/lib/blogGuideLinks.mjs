@@ -111,7 +111,7 @@ export const BLOG_GUIDE_LINKS = [
       },
       {
         heading: 'Praktisk tillämpning med pallkragar',
-        html: '<p>Rita bäddarna i en <a href="/odlingsplan">odlingsplan</a> och använd samma namn på skissen, skyltarna och i anteckningarna. Guiden till <a href="/blogg/plantmarkning-flyttlogg">plantmärkning och flyttlogg</a> hjälper dig att följa en planta även när den byter plats. Du kan börja med de etiketter och det skrivmaterial du redan har.</p>',
+        html: '<p>Rita bäddarna i en <a href="/odlingsplan">odlingsplan</a> och använd samma namn på skissen, skyltarna och i anteckningarna. Guiden till <a href="/blogg/plantmarkning-flyttlogg">plantmärkning och flyttlogg</a> hjälper dig att följa en planta även när den byter plats. Behöver du ett färdigt upplägg finns ett <a href="/verktyg/vaxtfoljd">schema för växtföljd i fyra år</a>. Du kan börja med de etiketter och det skrivmaterial du redan har.</p>',
       },
       {
         heading: 'Digital hjälp med växtföljden',

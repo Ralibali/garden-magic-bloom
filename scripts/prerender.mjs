@@ -7,7 +7,7 @@ import { withPublicIndexes } from './public-index-pages.mjs';
 import { fetchPublicRows } from './public-content-fetch.mjs';
 import { renderBlogContent } from './blog-content.mjs';
 import { CHILI_GUIDE_SLUG, CHILI_GUIDE_H1, CHILI_GUIDE_SEO_TITLE } from '../src/lib/chiliGuideTitle.mjs';
-import { loadSeasonContent, seasonPages } from './season-pages.mjs';
+import { loadSeasonContent, monthCalendarHtml, seasonPages, yearCalendarHtml } from './season-pages.mjs';
 import { sharedPostHead, writeLegacyRoutes } from './public-redirects.mjs';
 import { renderSitemap } from './sitemap.mjs';
 import { assertSitemapIndexable } from './assert-sitemap.mjs';
@@ -85,7 +85,7 @@ async function loadDynamicPages(guideLib, season) {
         order: 'name.asc,slug.asc',
       }),
       fetchTable('seo_months', {
-        select: 'slug,title,intro,month_name,created_at,updated_at',
+        select: 'slug,title,intro,month_name,content_html,created_at,updated_at',
         published: 'eq.true',
         order: 'month_number.asc,slug.asc',
       }),
@@ -161,7 +161,10 @@ async function loadDynamicPages(guideLib, season) {
     }
 
     for (const month of months || []) {
-      pages.push(calendarMonthFirstByte(month, '/odlingskalender'));
+      pages.push({
+        ...calendarMonthFirstByte(month, '/odlingskalender'),
+        contentHtml: `<p>${escapeHtml(month.intro || '')}</p>${monthCalendarHtml(season, month.slug)}${renderBlogContent(month.content_html)}<p><a href="/odlingskalender">Hela odlingskalendern</a> · <a href="/sakalender">Såkalender efter odlingszon</a></p>`,
+      });
     }
 
     return { pages, published: { plants: plants || [], posts: postSummaries, months: months || [] } };
@@ -207,6 +210,8 @@ export async function prerenderDist(dist = join(root, 'dist')) {
   const { pages: cmsPages, published } = await loadDynamicPages(guideLib, season);
   const staticPages = withPublicIndexes([{ route: '/', ...home }, pricing, ...staticPagesForYear()], published);
   const plantIndex = staticPages.find(page => page.route === '/vaxter');
+  const calendarIndex = staticPages.find(page => page.route === '/odlingskalender');
+  calendarIndex.contentHtml += yearCalendarHtml(season);
   const plantNames = new Map([...published.plants, ...season.growingGuides].map(p => [p.slug, p.name]));
   plantIndex.contentHtml = `<p>${escapeHtml(plantIndex.description)}</p><ul>${Array.from(plantNames, ([slug, name]) => `<li><a href="/vaxter/${escapeHtml(encodeURIComponent(slug))}">${escapeHtml(name)}</a></li>`).join('')}</ul>`;
   // Såtids- och frostsidorna kräver ingen databas – bara såmatrisen – men länkar till publicerade CMS-sidor.

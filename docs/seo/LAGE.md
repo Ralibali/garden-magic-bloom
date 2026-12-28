@@ -36,6 +36,9 @@ Såtiderna för 2027 är alltså live, i HTML och med en väg till kontot.
 - `/blogg/guide-dokumentation-jordforbattring` svarar nu på hur du förbättrar jorden. Anteckningsmallen ligger kvar längre ned.
 - `/blogg/odla-pallkrage`, `/blogg/odla-chili` och `/blogg/odla-tomater` pekar på den fylligare guiden i samma ämne.
 - Bedöm inte de ändrade sidorna förrän de har legat ute i cirka 90 dagar. Rätta sakfel direkt.
+- Nya verktyg: `/verktyg/vaxtavstand` och `/verktyg/vaxtfoljd`. Odlingskalendern och månadssidorna har nu hela innehållet i första HTML-svaret.
+- Växtavstånden har en källa per gröda i `src/lib/plantSpacing.ts`. Lägg inte till värden utan källa.
+- Uppsala saknas i `ZONE_PLACES`. Lägg till orten när zonen är kontrollerad mot Svensk Trädgårds karta.
 - Nästa artikel ligger i `content/editorial/queue/jord-till-pallkrage.json`.
 
 ## Prioriterade åtgärder
