@@ -5,12 +5,12 @@ import Premium from '@/pages/Premium';
 
 const state = vi.hoisted(() => ({
   user: { id: 'A', subscription_status: 'free', access_type: 'free', can_manage_subscription: false } as Record<string, unknown>,
-  refreshProfile: vi.fn(), toast: vi.fn(), trackOnce: vi.fn(), invoke: vi.fn(),
+  refreshProfile: vi.fn(), toast: vi.fn(), trackOnce: vi.fn(), trackEvent: vi.fn(), invoke: vi.fn(),
 }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: state.user, refreshProfile: state.refreshProfile }) }));
 vi.mock('@/hooks/use-toast', () => ({ toast: state.toast }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: state.invoke } } }));
-vi.mock('@/lib/analytics', () => ({ trackEvent: vi.fn() }));
+vi.mock('@/lib/analytics', () => ({ trackEvent: state.trackEvent }));
 vi.mock('@/lib/plausible', () => ({ track: vi.fn(), trackOnce: state.trackOnce }));
 vi.mock('@/lib/native', () => ({ isNativeApp: () => false }));
 
@@ -31,7 +31,9 @@ describe('return from Plus checkout', () => {
     state.refreshProfile.mockResolvedValue({ id: 'A', access_type: 'stripe', is_premium: true, can_manage_subscription: true });
     fireEvent.click(screen.getByRole('button', { name: 'Kontrollera igen' }));
     await waitFor(() => expect(state.toast).toHaveBeenCalledOnce());
-    expect(state.trackOnce).toHaveBeenCalledExactlyOnceWith('Premium Purchased', expect.anything(), 'purchase:A:yearly');
+    expect(await screen.findByText(/Din Plus-tillgång är uppdaterad/)).toBeInTheDocument();
+    expect(state.trackOnce).not.toHaveBeenCalled();
+    expect(state.trackEvent).not.toHaveBeenCalled();
   });
   it('shows a service error without revealing backend details and can retry', async () => {
     state.refreshProfile.mockRejectedValue(new Error('private service detail'));

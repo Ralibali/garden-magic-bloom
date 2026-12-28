@@ -9,7 +9,7 @@ import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/useAuth';
 import { Link, useSearchParams } from 'react-router-dom';
 import { trackEvent } from '@/lib/analytics';
-import { track, trackOnce } from '@/lib/plausible';
+import { track } from '@/lib/plausible';
 import { PremiumCheckoutError, startPremiumCheckout } from '@/lib/premiumCheckout';
 
 const YEARLY_PRICE_ID = 'price_1T99UJHzffTezY826uLS56sV';
@@ -22,6 +22,26 @@ const features = [
   { icon: TrendingUp, title: 'Skördens uppskattade värde', text: 'Se hur mycket årets skörd ungefär motsvarar i butiksvärde.' },
 ];
 
+function isHostedCheckout(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.startsWith('https://checkout.stripe.com/') || /[\s\\]/.test(value)) return false;
+  const url = new URL(value);
+  return url.origin === 'https://checkout.stripe.com' && /^\/[\w-]+(?:\/[\w-]+)*\/?$/.test(url.pathname);
+}
+
+function checkoutMessage(error: unknown): string {
+  if (error instanceof PremiumCheckoutError) {
+    if (error.status === 401) return 'Logga in igen och försök skaffa Plus.';
+    if (error.status === 403) return 'Bekräfta din e-postadress först.';
+    if (error.status === 409) return 'Vi kunde inte bekräfta rätt abonnemang. Mejla info@auroramedia.se för hjälp eller uppsägning.';
+    if (error.code === 'PRICE_UNAVAILABLE') return 'Det valda priset är inte tillgängligt.';
+    if (error.status === 503 || error.status === 504) {
+      return `Betalningstjänsten är tillfälligt otillgänglig (HTTP ${error.status}). Försök igen om en stund.`;
+    }
+  }
+  if (error instanceof Error && error.message === 'Ingen betalningslänk returnerades.') return error.message;
+  return 'Betalningen kunde inte startas. Försök igen.';
+}
+
 function PremiumContent() {
   const { user, refreshProfile } = useAuth();
   const activeAccount = useRef(user?.id);
@@ -33,9 +53,11 @@ function PremiumContent() {
   const [loading, setLoading] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [withdrawalConsent, setWithdrawalConsent] = useState(false);
+  const [renewal, setRenewal] = useState(false);
   const isPremium = user?.subscription_status === 'premium';
   const ownsBilling = user?.can_manage_subscription === true;
   const canOrder = !isPremium || user?.access_type === 'trial';
+  const priceSummary = renewal ? '99 kr nu och sedan 99 kr per år' : 'Första beställningen ger 14 dagar gratis, sedan 99 kr per år';
   const checkoutReturn = searchParams.get('success') === 'true';
 
   useEffect(() => {
@@ -45,11 +67,9 @@ function PremiumContent() {
     setVerification('checking');
     void refreshProfile().then(profile => {
       if (!active || version !== operation.current) return;
-      // A signup trial or an admin grant does not confirm a checkout payment.
+      // The profile confirms access, not a payment. A return URL can be revisited.
       if (profile.can_manage_subscription && ['stripe', 'stripe_trial'].includes(profile.access_type || '')) {
         setVerification('confirmed');
-        void trackEvent('subscription_activated', { plan: 'yearly', price_sek: 99 });
-        trackOnce('Premium Purchased', { plan: 'plus', billing_interval: 'yearly' }, `purchase:${profile.id}:yearly`);
         toast({ title: 'Välkommen till Plus! 🌱', description: 'Din uppgradering är aktiv.' });
         setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('success'); return next; }, { replace: true });
       } else setVerification('pending');
@@ -72,13 +92,22 @@ function PremiumContent() {
       localStorage.setItem('plus-withdrawal-consent', JSON.stringify({ at: consentAt, price_sek: 99, plan: 'yearly-99' }));
     } catch {}
     try {
-      const data = await startPremiumCheckout(YEARLY_PRICE_ID);
+      const data = await startPremiumCheckout(YEARLY_PRICE_ID, renewal);
       if (activeAccount.current !== accountId) return;
-      if (!data?.url) throw new Error('Ingen betalningslänk returnerades.');
+      if (!isHostedCheckout(data?.url)) throw new Error('Ingen betalningslänk returnerades.');
+      if (data.offer !== (renewal ? 'renew-now-99-v1' : 'plus-trial-v1')) {
+        throw new Error('Köpvillkoren kunde inte verifieras.');
+      }
       window.location.href = data.url;
     } catch (error: unknown) {
       if (activeAccount.current !== accountId) return;
-      const message = error instanceof Error ? error.message : 'Betalningen kunde inte startas. Försök igen.';
+      if (error instanceof PremiumCheckoutError && error.status === 409 && error.code === 'returning_customer') {
+        setRenewal(true);
+        setWithdrawalConsent(false);
+        setLoading(false);
+        return;
+      }
+      const message = checkoutMessage(error);
       const metadata = error instanceof PremiumCheckoutError ? { status: error.status, code: error.code } : {};
       void trackEvent('checkout_failed', { message, ...metadata });
       toast({ title: 'Kunde inte starta betalningen', description: message, variant: 'destructive' });
@@ -96,9 +125,9 @@ function PremiumContent() {
       if (error) throw error;
       if (!data?.url) throw new Error('Kundportalen kunde inte öppnas.');
       window.location.href = data.url;
-    } catch (error: any) {
+    } catch {
       if (activeAccount.current !== accountId) return;
-      toast({ title: 'Kunde inte öppna abonnemanget', description: error?.message || 'Försök igen.', variant: 'destructive' });
+      toast({ title: 'Kunde inte öppna abonnemanget', description: 'Mejla info@auroramedia.se för hjälp eller uppsägning.', variant: 'destructive' });
       setPortalLoading(false);
     }
   };
@@ -112,6 +141,7 @@ function PremiumContent() {
       </section>}
       {verification === 'confirmed' && !checkoutReturn && <p role="status" className="rounded-xl bg-primary/10 p-4 text-sm">Din Plus-tillgång är uppdaterad. Du kan fortsätta till din odling.</p>}
       <section className="rounded-2xl border bg-card p-5 space-y-2" aria-label="Ditt abonnemang"><h2 className="font-semibold">{subscriptionLabel(user)}</h2><p className="text-sm text-muted-foreground">{subscriptionDescription(user)}</p></section>
+      <p className="text-sm">Har du redan ett abonnemang som inte visas här? Mejla <a className="underline" href="mailto:info@auroramedia.se">info@auroramedia.se</a> för hjälp eller uppsägning.</p>
       <section className="relative overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/12 via-card to-accent/10 p-6 sm:p-10">
         <div className="relative grid lg:grid-cols-[1.3fr_.7fr] gap-8 items-center">
           <div>
@@ -119,7 +149,7 @@ function PremiumContent() {
             <h1 className="font-serif text-4xl sm:text-5xl leading-tight mb-4">{canOrder ? 'Lär dig mer av varje bädd och varje säsong' : 'Plus är en del av din odling'}</h1>
             <p className="text-muted-foreground text-lg max-w-2xl">Plus tar bort gränsen på tre bäddar och tio sådder och låser upp mer Gro och full statistik.</p>
             {canOrder && <div className="flex flex-wrap gap-x-5 gap-y-2 mt-5 text-sm text-muted-foreground">
-              <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-primary" /> 14 dagar gratis, sen 99 kr/år</span>
+              <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-primary" /> {priceSummary}</span>
               <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-primary" /> Förnyas automatiskt – avsluta när du vill</span>
               <span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-primary" /> Inget kort krävs för att skapa konto</span>
             </div>}
@@ -144,7 +174,13 @@ function PremiumContent() {
                 </div>
               ) : checkoutReturn ? <p className="mt-4 text-sm text-muted-foreground">Kontrollera betalningsstatus ovan för att fortsätta.</p> : (
                 <>
-                  <label className="flex items-start gap-2 text-left text-[11px] text-muted-foreground leading-relaxed mb-4 cursor-pointer">
+                  {renewal && (
+                    <p role="alert" className="mb-4 text-left text-sm font-medium">
+                      Du har redan haft ett Plus-abonnemang. Om du beställer igen betalar du 99 kr i kassan i dag.
+                      Ingen ny provperiod ingår. Du har fortfarande 14 dagars ångerrätt.
+                    </p>
+                  )}
+                  <label id="plus-bestallning" className="scroll-mt-24 flex items-start gap-2 text-left text-sm text-muted-foreground leading-relaxed mb-4 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={withdrawalConsent}
@@ -152,14 +188,15 @@ function PremiumContent() {
                       className="mt-0.5 shrink-0"
                     />
                     <span>
-                      Jag begär att Plus-tjänsten aktiveras direkt och godkänner att ångerrätten enligt distansavtalslagen upphör i den utsträckning tjänsten fullgörs under 14-dagarsperioden. Jag har läst <a href="/terms" target="_blank" rel="noreferrer" className="text-primary hover:underline">villkoren</a> och accepterar att prenumerationen förnyas med 99 kr/år tills jag säger upp den.
+                      {renewal && 'Jag godkänner att betala 99 kr nu utan ny provperiod. '}
+                      Jag vill att Plus startar direkt. Jag har fortfarande 14 dagars ångerrätt. Jag har läst <a href="/terms" target="_blank" rel="noreferrer" className="text-primary hover:underline">villkoren</a> och accepterar att prenumerationen förnyas med 99 kr/år tills jag säger upp den.
                     </span>
                   </label>
-                  <Button className="w-full h-11" onClick={checkout} disabled={loading || !withdrawalConsent}>
+                  <Button className="w-full min-h-11 h-auto whitespace-normal" onClick={checkout} disabled={loading || !withdrawalConsent}>
                     {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Crown className="h-4 w-4 mr-2" />}
                     Beställ med betalningsskyldighet
                   </Button>
-                  <p className="mt-2 text-[10.5px] text-muted-foreground">Ingen debitering under de första 14 dagarna. Därefter 99 kr/år tills du avslutar.</p>
+                  <p className="mt-2 text-sm text-muted-foreground">{renewal ? 'Du betalar 99 kr nu. Därefter förnyas Plus årsvis tills du säger upp.' : 'Första gången du beställer betalar du 0 kr i dag. Efter 14 dagar från beställningen dras 99 kr om du inte sagt upp abonnemanget.'}</p>
                 </>
               )}
             </CardContent>
@@ -189,11 +226,11 @@ function PremiumContent() {
 
       {canOrder && !checkoutReturn && (
         <section className="rounded-3xl bg-primary text-primary-foreground p-6 sm:p-9 text-center">
-          <h2 className="font-serif text-3xl mb-3">Testa hela upplevelsen i 14 dagar</h2>
-          <p className="text-primary-foreground/80 max-w-xl mx-auto mb-3">Börja med din egen odling och avgör sedan om historiken, Gro och statistiken ger dig tillräckligt värde.</p>
-          <p className="text-primary-foreground/70 text-xs max-w-xl mx-auto mb-5">Efter 14 dagar debiteras 99 kr/år via Stripe. Du kan avsluta när som helst från kundportalen. Bekräfta samtycket i kortet ovan innan du fortsätter till betalning.</p>
-          <Button variant="secondary" size="lg" onClick={checkout} disabled={loading || !withdrawalConsent}>
-            {loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}Fortsätt till betalning
+          <h2 className="font-serif text-3xl mb-3">Hantera ditt Plus-abonnemang</h2>
+          <p className="text-primary-foreground/80 max-w-xl mx-auto mb-3">{priceSummary}.</p>
+          <p className="text-primary-foreground/70 text-xs max-w-xl mx-auto mb-5">Du kan avsluta förnyelsen från kundportalen. Läs villkoren och bekräfta ditt val i kortet ovan.</p>
+          <Button asChild variant="secondary" size="lg">
+            <a href="#plus-bestallning">Till beställningen</a>
           </Button>
         </section>
       )}

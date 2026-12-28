@@ -10,7 +10,7 @@ export const pricingFaq = [
   { q: 'Är Odlingsdagboken gratis?', a: 'Ja. Gratisversionen innehåller upp till tre bäddar och tio sådder, obegränsad skördelogg, dashboard, påminnelser, väder och växtbibliotek.' },
   { q: 'Vad kostar Plus?', a: 'Plus kostar 99 kronor per år, vilket motsvarar ungefär åtta kronor per månad.' },
   { q: 'Vad får jag i Plus?', a: 'Plus låser upp obegränsade bäddar och sådder, fler frågor till Gro, statistik, säsongsjämförelser, växtföljd och skördens uppskattade värde.' },
-  { q: 'Får jag prova innan jag betalar?', a: 'Ja. Nya konton får 14 dagars Plus utan att ange betalkort vid registreringen.' },
+  { q: 'Får jag prova innan jag betalar?', a: 'Ja. Nya konton får 14 dagars Plus utan betalkort. Den som sedan beställer Plus för första gången får 14 avgiftsfria dagar räknat från beställningen. Vid återköp betalar du direkt.' },
   { q: 'Kan jag avsluta?', a: 'Ja. Ett aktivt abonnemang kan hanteras via Stripe-kundportalen inne i appen.' },
 ];
 
@@ -44,4 +44,3 @@ export const plusFeatures = [
   'Växtföljd och historik mellan säsonger',
   'Alla Plus-funktioner under provperioden',
 ];
-

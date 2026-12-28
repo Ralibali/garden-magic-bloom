@@ -5,6 +5,7 @@ type ErrorCode = string | number;
 
 export type PremiumCheckoutData = {
   url?: string;
+  offer?: string;
   error?: string;
   message?: string;
 };
@@ -53,6 +54,7 @@ async function decodeResult(result: { data: unknown; error: unknown }) {
     }
   }
   const data: PremiumCheckoutData = {
+    ...(typeof body.offer === 'string' ? { offer: body.offer } : {}),
     ...(typeof body.url === 'string' ? { url: body.url } : {}),
     ...(typeof body.error === 'string' ? { error: body.error } : {}),
     ...(typeof body.message === 'string' ? { message: body.message } : {}),
@@ -70,8 +72,9 @@ function isAuthenticationFailure(result: Awaited<ReturnType<typeof decodeResult>
 }
 
 /** Only a confirmed authentication rejection can safely retry checkout automatically. */
-export async function startPremiumCheckout(priceId: string): Promise<PremiumCheckoutData> {
-  let result = await decodeResult(await supabase.functions.invoke('create-checkout', { body: { priceId } }));
+export async function startPremiumCheckout(priceId: string, renewal = false): Promise<PremiumCheckoutData> {
+  const body = renewal ? { priceId, offer: 'renew-now-99-v1' } : { priceId };
+  let result = await decodeResult(await supabase.functions.invoke('create-checkout', { body }));
 
   if (isAuthenticationFailure(result)) {
     let accessToken: string | undefined;
@@ -84,7 +87,7 @@ export async function startPremiumCheckout(priceId: string): Promise<PremiumChec
     if (!accessToken) throw new PremiumCheckoutError(LOGIN_MESSAGE, result.status, result.code);
 
     result = await decodeResult(await supabase.functions.invoke('create-checkout', {
-      body: { priceId },
+      body,
       headers: { Authorization: `Bearer ${accessToken}` },
     }));
     if (isAuthenticationFailure(result)) throw new PremiumCheckoutError(LOGIN_MESSAGE, result.status, result.code);

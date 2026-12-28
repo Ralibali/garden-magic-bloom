@@ -21,7 +21,7 @@ export default function Priser() {
       <section className="od-prices juice-container" aria-labelledby="plans-heading">
         <header className="od-prices-intro">
           <h1 id="plans-heading">{PRICING_META.heading}</h1>
-          <p>Prova Plus i 14 dagar när du skapar konto. Inget betalkort behövs.</p>
+          <p>Prova Plus i 14 dagar när du skapar konto. Inget betalkort behövs och inget abonnemang startar automatiskt.</p>
         </header>
 
         <div className="od-plans">
@@ -36,7 +36,7 @@ export default function Priser() {
           <article className="od-plan od-plan-plus">
             <h2>Plus</h2>
             <p className="od-plan-price">99 kr <span>/ år</span></p>
-            <p className="od-plan-summary">Obegränsat med bäddar och sådder. Jämför dina säsonger.</p>
+            <p className="od-plan-summary">Vid din första beställning av Plus börjar 14 dagar utan avgift, även om du redan har provat appen. Sedan betalar du 99 kr per år tills du avslutar. Vid återköp betalar du direkt.</p>
             <Link to={isAuthenticated ? '/app/premium' : signup} className="juice-button">
               {isAuthenticated ? 'Till Plus' : 'Prova Plus'}
             </Link>
