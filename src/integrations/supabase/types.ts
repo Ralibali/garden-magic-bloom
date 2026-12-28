@@ -225,6 +225,28 @@ export type Database = {
         }
         Relationships: []
       }
+      calendar_feed_tokens: {
+        Row: {
+          created_at: string
+          last_accessed_at: string | null
+          token_hash: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          last_accessed_at?: string | null
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          last_accessed_at?: string | null
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       click_events: {
         Row: {
           created_at: string
@@ -1079,6 +1101,7 @@ export type Database = {
           terms_accepted_at: string | null
           updated_at: string
           user_id: string
+          weekly_email_enabled: boolean
         }
         ComputedFields: never
         Insert: {
@@ -1101,6 +1124,7 @@ export type Database = {
           terms_accepted_at?: string | null
           updated_at?: string
           user_id: string
+          weekly_email_enabled?: boolean
         }
         Update: {
           climate_zone?: number | null
@@ -1122,6 +1146,7 @@ export type Database = {
           terms_accepted_at?: string | null
           updated_at?: string
           user_id?: string
+          weekly_email_enabled?: boolean
         }
         Relationships: []
       }
@@ -2069,6 +2094,13 @@ export type Database = {
         }
         Returns: undefined
       }
+      calendar_feed_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          last_accessed_at: string
+        }[]
+      }
       change_garden_reminder: {
         Args: { p_action: string; p_expected?: Json; p_item: Json }
         Returns: Json
@@ -2111,6 +2143,10 @@ export type Database = {
           p_token: string
         }
         Returns: Json
+      }
+      create_calendar_feed_token: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       create_garden_care_pass: {
         Args: {
@@ -2246,9 +2282,14 @@ export type Database = {
         Args: { p_free_question: boolean; p_user: string }
         Returns: string
       }
+      resolve_calendar_feed: { Args: { p_token_hash: string }; Returns: string }
       resolve_garden_billing_email: {
         Args: { p_email: string }
         Returns: string
+      }
+      revoke_calendar_feed_token: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       revoke_garden_care_pass: {
         Args: { p_pass_id: string }
