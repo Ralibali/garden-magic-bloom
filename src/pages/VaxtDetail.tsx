@@ -14,7 +14,7 @@ import DOMPurify from 'dompurify';
 import { formatMonthRange, CATEGORY_LABEL, ORG_AUTHOR, ORG_PUBLISHER, buildBreadcrumbs, rangeOrSingle } from '@/lib/seoData';
 import { ArticleAttribution } from '@/components/ArticleAttribution';
 import CalendarCrossLink from '@/components/CalendarCrossLink';
-import { guideCropForVaxt, SATIDER_PATH } from '@/lib/sowingGuide';
+import { guideCropForVaxt, guideSeasonYear, SATIDER_PATH } from '@/lib/sowingGuide';
 import PublicNotFound from '@/components/PublicNotFound';
 import AddPlantCta from '@/components/AddPlantCta';
 import { plantCtaCrop, readPrerenderBoot } from '@/lib/prerenderBoot';
@@ -299,6 +299,8 @@ function CmsPlantDetail() {
             </Link>
           ) : null;
         })()}
+
+        <p className="mb-10 text-foreground/85">Planera fler grödor i <Link to={SATIDER_PATH} className="text-primary underline">såkalendern {guideSeasonYear()} för din odlingszon</Link>.</p>
 
         {/* FAQ */}
         {faqArr.length > 0 && (
