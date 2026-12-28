@@ -10,7 +10,7 @@ import { FROST_PATH, guideSeasonYear, POPULAR_CROP_NAMES, queryName, SATIDER_PAT
 import { HOME_FAQS, HOME_META, HOME_SCHEMA } from '@/lib/homeContent';
 
 const features = [
-  { icon: CalendarDays, title: 'Så vid rätt tid', copy: 'Hitta såtider för din zon, planera säsongen och samla dina egna påminnelser.', to: '/sakalender', link: 'Prova såkalendern' },
+  { icon: CalendarDays, title: 'Så vid rätt tid', copy: 'Hitta såtider för din zon, planera säsongen och samla dina egna påminnelser.', to: '/sakalender', link: 'Öppna gratis såkalender' },
   { icon: BookOpen, title: 'Minns det som växer', copy: 'Samla anteckningar, bilder och små upptäckter. Låt årets erfarenheter följa med till nästa.', to: '/funktioner', link: 'Upptäck dagboken' },
   { icon: Sprout, title: 'Lär av varje skörd', copy: 'Logga vad du skördar och från vilken bädd. Se vad som fungerar hemma hos just dig.', to: '/hur-det-fungerar', link: 'Så fungerar det' },
 ];

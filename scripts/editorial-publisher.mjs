@@ -23,7 +23,7 @@ export function validateArticle(article, config, now = new Date()) {
   if (typeof article.description !== 'string' || article.description.length < 60 || article.description.length > 180) fail('invalid description');
   if (!config.categories.includes(article.category)) fail('invalid category');
   if (!Array.isArray(article.tags) || article.tags.length > 8 || article.tags.some(t => typeof t !== 'string' || t.length > 60)) fail('invalid tags');
-  if (article.author !== 'ChatGPT' || article.status !== 'ready') fail('article must be written and checked before publication');
+  if (!['ChatGPT', 'Claude'].includes(article.author) || article.status !== 'ready') fail('article must be written and checked before publication');
   if (typeof article.search_intent !== 'string' || article.search_intent.trim().length < 20) fail('search intent required');
   for (const field of ['published_at', 'sources_checked_at', 'quality_checked_at']) {
     const time = Date.parse(article[field]);

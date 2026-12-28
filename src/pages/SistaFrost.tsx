@@ -73,9 +73,6 @@ export default function SistaFrost() {
           ) : null}
         </section>
 
-        <LocalZoneExample />
-        <p className="mb-6"><Link className="text-primary underline" to={`${SATIDER_PATH}/tomat`}>Välj zon och planera dina tomater</Link></p>
-
         <section aria-labelledby="zones-heading" className="mb-10">
           <h2 id="zones-heading" className="mb-3 font-serif text-2xl text-foreground">Sista och första frost per odlingszon</h2>
           <div className="overflow-x-auto rounded-2xl border border-border/70 bg-card/70">
@@ -108,6 +105,9 @@ export default function SistaFrost() {
           </div>
           <p className="mt-2 text-xs text-muted-foreground">Riktvärden ur såkalendern, datum för {guide.year}. Frost kan komma senare i din trädgård.</p>
         </section>
+
+        <LocalZoneExample />
+        <p className="mb-6"><Link className="text-primary underline" to={`${SATIDER_PATH}/tomat`}>Välj zon och planera dina tomater</Link></p>
 
         <section className="mb-10 flex flex-col gap-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/6 via-card to-accent/5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>

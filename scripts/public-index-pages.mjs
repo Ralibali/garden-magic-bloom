@@ -32,7 +32,8 @@ export function withPublicIndexes(pages, { posts = [], months = [] } = {}) {
         const monthName = byMonth.get(slug)?.month_name || slug;
         return { name: monthName.charAt(0).toUpperCase() + monthName.slice(1), path: '/odlingskalender/' + slug };
       });
-      return renderIndex(page, entries);
+      const index = renderIndex(page, entries);
+      return { ...index, contentHtml: index.contentHtml + '<p>Vill du se veckorna för en viss gröda? Öppna <a href="/sakalender">såkalendern efter odlingszon</a> eller se <a href="/sista-frost">sista frost per zon och ort</a>.</p>' };
     }
     return page;
   });

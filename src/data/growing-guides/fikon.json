@@ -1,9 +1,9 @@
 {
   "slug": "fikon",
   "name": "Fikon",
-  "title": "Odla fikon i kruka eller på friland – skörd och övervintring",
-  "description": "Välj fikon för svenskt klimat. Lär dig rota sticklingar, spara fruktanlagen när du beskär och känna när ett fikon är moget att plocka.",
-  "intro": "Titta på grenspetsarna när fikonträdet tappar bladen. Där kan det sitta små gröna kulor som redan nu bär på nästa sommars skörd. För den som odlar fikon i Sverige är platsen där trädet står i januari därför minst lika viktig som den varma väggen där det står i juli.",
+  "title": "Odla fikon i Sverige – kruka eller friland, skörd och vinter",
+  "description": "Går det att odla fikon i Sverige? Ja, på friland i milda lägen i zon 1 och i kruka i kallare zoner. Så väljer du sort, övervintrar och skördar.",
+  "intro": "Ja, det går att odla fikon i Sverige. I zon 1 kan en härdigare sort som ‘Brown Turkey’ stå på friland mot en varm vägg. I kallare zoner odlar du i kruka och låter trädet vila svalt och frostfritt över vintern. Skörden kommer oftast på sensommaren eller tidigt på hösten. Spara de små, ärtstora anlagen vid grenspetsarna, för de kan bli nästa sommars fikon.",
   "image": "/plants/fikon-1200.webp",
   "facts": [
     {
@@ -101,6 +101,18 @@
     {
       "question": "Vilka fikon ska vara kvar på trädet inför vintern?",
       "answer": "Spara de små, ärtstora fruktanlagen nära grenspetsarna. Större frukter som sitter hårda och omogna kvar sent på hösten brukar inte utvecklas färdigt efter vintern."
+    },
+    {
+      "question": "Kan man odla fikon från frö?",
+      "answer": "Ja, men du vet inte vad du får. Frön från ett köpt fikon ger plantor med olika egenskaper, och frukten kanske aldrig hinner mogna här. Vill du ha skörd väljer du en planta med sortnamn eller en stickling från ett träd som ger mogen frukt."
+    },
+    {
+      "question": "Hur blir ett fikon till?",
+      "answer": "Det vi kallar frukt är en ihålig blomställning med många små blommor på insidan. Sorter som ‘Brown Turkey’ och ‘Gudhjem’ utvecklar fikon utan pollinering. Därför räcker ett träd."
+    },
+    {
+      "question": "Vad är bornholmsfikon?",
+      "answer": "Det är ett namn på fikon från Bornholm. Sorten ‘Gudhjem’ kommer därifrån och får grönaktiga frukter med rött fruktkött. Be om sortnamnet när du köper, så vet du vilken planta du får."
     }
   ],
   "sources": [

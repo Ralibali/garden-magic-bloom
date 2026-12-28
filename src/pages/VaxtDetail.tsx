@@ -28,7 +28,7 @@ export default function VaxtDetail() {
   const guide = growingGuides.find(item => item.slug === slug);
   if (!guide) return <CmsPlantDetail />;
   return <PublicLayout>
-    <Seo title={guide.title + ' | Odlingsdagboken'} description={guide.description} path={`/vaxter/${guide.slug}`} ogType="article" ogImage={guide.image || undefined} jsonLd={growingGuideSchema(guide)} />
+    <Seo title={guide.title} description={guide.description} path={`/vaxter/${guide.slug}`} ogType="article" ogImage={guide.image || undefined} jsonLd={growingGuideSchema(guide)} />
     <article className="mx-auto max-w-3xl px-4 py-10 sm:py-14">
       <Link to="/vaxter" className="text-primary underline">Alla växtguider</Link>
       <h1 className="mb-5 mt-5 font-serif text-4xl sm:text-5xl">{guide.title}</h1>

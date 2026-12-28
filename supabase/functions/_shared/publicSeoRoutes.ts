@@ -3,6 +3,9 @@ import journal from './journal-consolidation.json' with { type: 'json' };
 export const BLOG_DESTINATIONS: Record<string, string> = Object.fromEntries([
   ['vilken-klimatzon-har-jag', '/odlingszon'],
   ...['basilika', 'gurka', 'groddar'].map(slug => [`odla-${slug}`, `/vaxter/${slug}`]),
+  ['odla-chili', '/vaxter/chili'],
+  ['odla-tomater', '/blogg/odla-tomater-guide'],
+  ['odla-pallkrage', '/blogg/pallkrage-odling-nyborjarguide'],
   ...journal.flatMap(group => group.aliases.map(slug => [slug, `/blogg/${group.target}`])),
 ]);
 

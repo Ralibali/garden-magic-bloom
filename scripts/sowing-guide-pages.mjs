@@ -95,13 +95,11 @@ export function indexPageMarkup(lib, year) {
 export async function satiderPages({ plants = [] } = {}, now = new Date(), lib = null) {
   lib = lib ?? await loadSowingGuideLib();
   const year = lib.guideSeasonYear(now);
-  const index = lib.buildSowingGuideIndex(year, lib.REFERENCE_ZONE);
-  const total = index.reduce((sum, group) => sum + group.crops.length, 0);
   const pages = [{
     route: lib.SATIDER_PATH,
-    title: `Såkalender ${year} – personlig såkalender för din zon`,
+    title: lib.sowingCalendarTitle(year),
     heading: `Såkalender ${year} för din odlingszon`,
-    description: `När ska man så tomater, sätta potatis eller så morötter? Se såtider för ${total} grödor i din odlingszon, vecka för vecka med datum för ${year}.`,
+    description: lib.sowingCalendarDescription(year),
     schemaType: 'CollectionPage',
     contentHtml: indexPageMarkup(lib, year),
   }];
@@ -145,11 +143,11 @@ export function frostPageMarkup(lib, guide) {
   return [
     `<nav aria-label="Brödsmulor"><a href="/">Odlingsdagboken</a> / Sista frost</nav>`,
     `<p><strong>${esc(guide.quickAnswer)}</strong></p>`,
-    localZoneMarkup(lib),
-    `<p><a href="${lib.SATIDER_PATH}/tomat">Välj zon och planera dina tomater</a></p>`,
     `<h2>Sista och första frost per odlingszon</h2>`,
     calendarTable(`Planeringsveckor för vårfrost och höstfrost per zon ${guide.year}`, '<th scope="col">Sista vårfrost</th><th scope="col">Första höstfrost</th><th scope="col">Frostfritt</th><th scope="col">Tomater ut</th>', rows),
     `<p><small>Riktvärden ur såkalendern, datum för ${guide.year}. Frost kan komma senare i din trädgård.</small></p>`,
+    `<p><a href="${lib.SATIDER_PATH}/tomat">Välj zon och planera dina tomater</a></p>`,
+    localZoneMarkup(lib),
     `<aside data-cta="frost-alert"><h2>Få frostvarning innan det är för sent</h2><p>Odlingsdagboken bevakar prognosen för din plats och varnar när en kall natt är på väg.</p><p><a href="${esc(alert)}">Slå på frostvarning</a></p></aside>`,
     `<h2>Sista frost ort för ort</h2><ul>${places}</ul>`,
     `<h2>Frostkänsliga grödor – när kan de ut?</h2><ul>${crops}<li><a href="${lib.SATIDER_PATH}">Alla såtider</a></li></ul>`,
