@@ -9,8 +9,8 @@ import { legacyBlogTarget } from './legacyBlog';
 
 const revision = '2026-11-30T00:00:00.000Z';
 const seasonArticles = [
-  { ...frame, revision: '2026-12-28T00:00:00.000Z' },
-  { ...soil, revision: '2026-12-28T00:00:00.000Z' },
+  { ...frame, revision: '2026-12-30T00:00:00.000Z' },
+  { ...soil, revision: '2026-12-30T00:00:00.000Z' },
   { ...seedlings, revision: '2026-12-28T00:00:00.000Z' },
   { ...potatoes, revision: '2026-12-28T00:00:00.000Z' },
   { ...planningApps, revision: '2026-12-08T00:00:00.000Z' },
