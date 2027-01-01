@@ -140,7 +140,10 @@ export function registerUrlForIntent(intent: ProductIntent): string {
 }
 
 export function navigationForIntent(intent: ProductIntent): { path: string; state: Record<string, unknown> } {
-  if (intent.kind === 'plan-beds') return { path: '/app/beds', state: { soilDraft: soilBedDraft(intent.bed) } };
+  if (intent.kind === 'plan-beds') {
+    const state = isSoilBed(intent.bed) ? { soilDraft: soilBedDraft(intent.bed), soilBed: intent.bed } : {};
+    return { path: '/app/beds', state };
+  }
   if (intent.kind === 'add-plant') {
     return {
       path: '/app/sowings',
